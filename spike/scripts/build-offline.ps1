@@ -1,0 +1,96 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[a-z0-9]+(-[a-z0-9]+)*$')][string]$Name,
+    [Parameter(Mandatory)][ValidatePattern('^[a-z0-9-]+(/[a-z0-9-]+)*$')][string]$Source,
+    [Parameter(Mandatory)][string]$Bounds
+)
+
+$ErrorActionPreference = 'Stop'
+$java = (Get-Command java -CommandType Application).Source
+$version = & $java --version
+if ($LASTEXITCODE -ne 0 -or $version[0] -notmatch '^(?:openjdk|java) (\d+)' -or [int]$Matches[1] -lt 21) {
+    throw 'Java 21 or later is required.'
+}
+$culture = [Globalization.CultureInfo]::InvariantCulture
+$bbox = @($Bounds.Split(',') | ForEach-Object {
+    [double]::Parse($_, [Globalization.NumberStyles]::Float, $culture)
+})
+if ($bbox.Count -ne 4 -or ($bbox | Where-Object { [double]::IsNaN($_) }) -or
+    $bbox[0] -lt -180 -or $bbox[2] -gt 180 -or $bbox[1] -lt -85.051129 -or $bbox[3] -gt 85.051129 -or
+    $bbox[0] -ge $bbox[2] -or $bbox[1] -ge $bbox[3]) {
+    throw 'Bounds must specify west,south,east,north in Web Mercator coverage.'
+}
+
+$cache = Join-Path $env:LOCALAPPDATA 'travel-map'
+$output = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../dist-tiles'))
+$sourcePath = switch ($Source) {
+    'bayern' { 'europe/germany/bayern' }
+    default { if ($Source.Contains('/')) { $Source } else { "europe/$Source" } }
+}
+$dataset = $sourcePath.Replace('/', '_') + '.osm.pbf'
+$jar = Join-Path $cache 'planetiler-0.10.2.jar'
+$osm = Join-Path $cache $dataset
+$jarDigest = 'f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d'
+
+function Get-CachedFile([string]$Url, [string]$Path, [string]$Sha256) {
+    $file = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    if ($file -and $file.Length -gt 0 -and $file.LastWriteTimeUtc -gt [datetime]::UtcNow.AddDays(-7)) {
+        if (!$Sha256 -or (Get-FileHash -LiteralPath $Path).Hash -eq $Sha256) { return }
+    }
+    $partial = "$Path.partial"
+    & curl.exe --fail --location --retry 2 --output $partial $Url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $Url" }
+    if ($Sha256 -and (Get-FileHash -LiteralPath $partial).Hash -ne $Sha256) {
+        throw "Checksum mismatch: $Url"
+    }
+    Move-Item -Force -LiteralPath $partial -Destination $Path
+}
+
+[IO.Directory]::CreateDirectory($cache) | Out-Null
+[IO.Directory]::CreateDirectory($output) | Out-Null
+# Planetiler and the manifest writer share a workspace across runs.
+$lock = [IO.File]::Open((Join-Path $cache 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+try {
+    $manifest = Join-Path $output 'manifest.json'
+    $regions = if (Test-Path -LiteralPath $manifest) {
+        Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+    Get-CachedFile "https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar" $jar $jarDigest
+    Get-CachedFile "https://download.geofabrik.de/$sourcePath-latest.osm.pbf" $osm
+    $staged = Join-Path $output "$Name.building.pmtiles"
+    Push-Location -LiteralPath $cache
+    try {
+        & $java '-Xmx2g' -jar $jar --download --force "--osm-path=$osm" "--bounds=$Bounds" "--output=$staged"
+        if ($LASTEXITCODE -ne 0) { throw "Planetiler exited with code $LASTEXITCODE." }
+    } finally {
+        Pop-Location
+    }
+    $file = Get-Item -LiteralPath $staged
+    if ($file.Length -lt 127) { throw 'Planetiler produced an incomplete PMTiles archive.' }
+    $region = [ordered]@{
+        name = $Name
+        file = "$Name.pmtiles"
+        bbox = $bbox
+        sizeBytes = $file.Length
+        builtAt = [datetime]::UtcNow.ToString('o', $culture)
+    }
+    $entries = @($regions | Where-Object { $_ -and $_.name -ne $Name }) + @($region)
+    $json = ConvertTo-Json -InputObject $entries -Depth 4
+    [IO.File]::WriteAllText("$manifest.partial", $json, [Text.UTF8Encoding]::new($false))
+    $dest = Join-Path $output $region.file
+    $backup = Join-Path $cache ([guid]::NewGuid().ToString() + '.pmtiles')
+    $hadPrevious = Test-Path -LiteralPath $dest
+    if ($hadPrevious) { [IO.File]::Replace($staged, $dest, $backup) }
+    else { [IO.File]::Move($staged, $dest) }
+    try {
+        Move-Item -Force -LiteralPath "$manifest.partial" -Destination $manifest
+    } catch {
+        if ($hadPrevious) { Move-Item -Force -LiteralPath $backup -Destination $dest }
+        else { [IO.File]::Delete($dest) }
+        throw
+    }
+    if ($hadPrevious) { [IO.File]::Delete($backup) }
+    $json
+} finally {
+    $lock.Dispose()
+}
