@@ -85,7 +85,7 @@ const firebaseConfig = {
 - 2026-11-24：分工為 Claude 規劃與驗收、Codex 實作；ChatGPT 端只使用 Codex。
 
 ## 實作紀錄
-（由 Codex 在每個 PR 完成時更新這一節）
+- 2026-11-24：已從最新的 `origin/main` 建立 `pr0-spike` 分支，完整任務與執行順序已存於 `docs/tasks/pr0.md`。11 項驗證皆尚未執行。
 
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
