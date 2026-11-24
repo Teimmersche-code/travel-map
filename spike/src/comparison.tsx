@@ -80,6 +80,25 @@ export function Comparison({ record }: { record: (result: string) => void }) {
     return () => { maps.current = []; for (const map of instances) map.remove() }
   }, [archive, online, record])
 
+  function recordViewport() {
+    for (const map of maps.current) {
+      const label = map.getContainer() === localBox.current ? '檔案底圖' : '線上底圖'
+      if (!map.loaded()) {
+        record(label + '尚在載入，請稍後再次記錄')
+        continue
+      }
+      const center = map.getCenter()
+      const features = map.queryRenderedFeatures()
+      const roads = features.filter(feature => feature.sourceLayer === 'transportation')
+      const buildings = features.filter(feature => feature.sourceLayer === 'building')
+      const names = features.filter(feature => feature.sourceLayer === 'transportation_name')
+        .map(feature => feature.properties.name).filter(Boolean)
+      record(label + '，中心 ' + center.lng.toFixed(4) + ', ' + center.lat.toFixed(4) +
+        '，縮放 ' + map.getZoom().toFixed(1) + '；畫面內交通圖徵 ' + roads.length +
+        '、建築圖徵 ' + buildings.length + '、街道標籤 ' + [...new Set(names)].slice(0, 4).join('、'))
+    }
+  }
+
   function selectFile(selected?: File) {
     inputVersion.current++
     setLoading(false)
@@ -116,6 +135,7 @@ export function Comparison({ record }: { record: (result: string) => void }) {
     <button disabled={loading} onClick={loadHosted}>讀取 Hosting 上的薩爾斯堡檔案</button>
     <label><input type="checkbox" checked={online} onChange={e => setOnline(e.target.checked)}/> 顯示線上底圖</label>
     <div>{Object.entries(places).map(([name, center]) => <button key={name} onClick={() => maps.current[0]?.jumpTo({ center, zoom: 14 })}>{name}</button>)}</div>
+    <button onClick={recordViewport}>記錄目前視角與圖徵</button>
     {error && <p role="alert">{error}</p>}
     <div className="maps">
       {online && <div><h3>OpenFreeMap 線上底圖</h3><div ref={onlineBox} className="map"/></div>}
