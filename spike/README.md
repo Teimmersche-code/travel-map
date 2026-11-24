@@ -24,3 +24,13 @@ npm run preview
 5. 比對部署檔時可點「讀取 Hosting 上的薩爾斯堡檔案」。此操作會讀取清單與當前畫面需要的檔案區段。開發與預覽皆固定使用 5173；需測 Service Worker 或 `/tiles/` 時使用建置後的 preview。
 
 產生的地圖使用 OpenStreetMap 資料與 OpenMapTiles schema。Positron 樣式、glyphs 和 sprites 源自 OpenFreeMap。測試頁保留來源標示。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [OpenMapTiles](https://openmaptiles.org/) · [OpenFreeMap 授權說明](https://openfreemap.org/)
+
+### 跨國打包補驗
+
+Osmosis 安裝核准後，將官方 ZIP 解壓，使 Windows 啟動檔位於 `%LOCALAPPDATA%\travel-map\tools\osmosis-0.49.2\bin\osmosis.bat`。巴伐利亞資料下載另行核准。兩者就緒後，從 repo 根目錄用 PowerShell 執行下列命令。新檔名保留前次奧地利單檔，方便重做同視角比對。
+
+```powershell
+& .\spike\scripts\build-offline.ps1 -Name salzburg-bayern -Source austria,bayern -Bounds '12.90,47.70,13.20,47.88'
+```
+
+在比對頁「本機 PMTiles」選取 `dist-tiles/salzburg-bayern.pmtiles`，依第 3 步記錄兩個視角。若合併失敗，先回報錯誤；合併及比圖成功後，再以相同雙來源、另一個檔名與較大範圍產生約 40 MB 的實機測試檔。

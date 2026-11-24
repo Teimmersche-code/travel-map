@@ -53,6 +53,22 @@ Windows 使用 Temurin 21、Planetiler 0.10.2 及 Geofabrik 奧地利 PBF，依 
 
 **判定與正式架構影響**　同一份樣式能在薩爾斯堡正確顯示兩個來源。指定 bbox 超出奧地利來源的實際覆蓋，Freilassing 的結果使整個範圍只能有條件通過。Planetiler 在處理部分邊界關聯時也回報缺少邊線；直接比圖與本機圖磚資料均確認德國側細節稀少。若需德國側離線覆蓋，可另打包巴伐利亞分區，或經擁有者確認後評估跨境資料源。此次保留 §9 原流程。
 
+### 跨國範圍補驗
+
+擁有者要求同一個 PMTiles 涵蓋奧地利與巴伐利亞。2026-11-24 查詢 Geofabrik 的 HTTP HEAD，`bayern-latest.osm.pbf` 指向 `bayern-261123.osm.pbf`，大小為 858,975,397 bytes。奧地利檔沿用前次建置的快取。[Geofabrik 巴伐利亞下載頁](https://download.geofabrik.de/europe/germany/bayern.html)
+
+查證本專案固定的 Planetiler 0.10.2，其 `addOsmSource` 會在註冊第二個 OSM 輸入時拋出例外。因此選用先合併兩份原始 PBF，再交給原本的 OpenMapTiles profile 與同一組 bounds。[Planetiler 0.10.2 原始碼](https://github.com/onthegomap/planetiler/blob/v0.10.2/planetiler-core/src/main/java/com/onthegomap/planetiler/Planetiler.java#L189-L195)
+
+候選工具中，Osmium Tool 有 conda-forge 的 Windows 套件；本機已有 Java 21，可直接執行 Osmosis 的 Windows 發行包，故腳本採用 Osmosis 0.49.2。官方 ZIP 為 14,184,219 bytes。兩個讀取程序各讀一份依 OSM 類型與 ID 排序的 PBF，`--merge` 依物件版本處理重疊資料，`--write-pbf` 產生單一合併檔。腳本用兩個輸入的 SHA-256 識別快取，讓不同 bounds 可重用同一份合併資料。[Osmium Tool 套件](https://osmcode.org/osmium-tool/) · [Osmosis 發行包](https://github.com/openstreetmap/osmosis/releases/tag/0.49.2) · [Osmosis 合併規則](https://wiki.openstreetmap.org/wiki/Osmosis/Detailed_Usage_0.48#--merge_(--m))
+
+| 補驗項目 | 目前紀錄 |
+|---|---|
+| 額外安裝 | Osmosis 0.49.2，待核准解壓到本機使用者快取 |
+| 合併耗時與 PBF 大小 | 待核准下載、安裝後實測 |
+| 原範圍重建耗時與 PMTiles 大小變化 | 奧地利單檔基準為 8,567,892 bytes；跨國檔待測 |
+| Freilassing 同視角比較 | 沿用上表中心與縮放 14，比對街網、建築、可見街名 |
+| 第 1 項約 40 MB 測試檔 | 待合併與比圖確認，再用合併來源擴大範圍打包 |
+
 ## 5. Transitous 涵蓋範圍
 
 手動查詢三組市區與兩組城際路線，各自記錄 CORS、分段及路徑。
@@ -134,5 +150,4 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 
 ## 未解決的疑問
 
-- §9.1、§10.0 第 4 項：擁有者是否接受本次驗證以奧地利境內為有效範圍，另案處理德國側覆蓋？
-- §10.0 第 1 項：範例檔為 8.57 MB，與約 40 MB 的實機儲存驗收有落差。建議保留本檔作第 4 項證據，另外以同一份奧地利快取及相同流程擴大 bbox，實測打包至約 40 MB 後供 iPhone 使用。待擁有者決定。
+- §10.0 第 4、1 項：跨國合併能否補齊 Freilassing，以及多大的 bbox 可產出約 40 MB 的實機檔，待實測。若合併失敗，須先向擁有者回報，再決定後續資料來源。
