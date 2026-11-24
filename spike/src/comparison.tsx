@@ -107,7 +107,7 @@ export function Comparison({ record }: { record: (result: string) => void }) {
     setFile(selected)
   }
 
-  async function loadHosted() {
+  async function loadHosted(name: 'salzburg' | 'salzburg-bayern') {
     const version = ++inputVersion.current
     setLoading(true)
     setError('')
@@ -115,8 +115,8 @@ export function Comparison({ record }: { record: (result: string) => void }) {
       const listing = await fetch('/tiles/manifest.json')
       if (!listing.ok) throw new Error('無法讀取離線檔清單')
       const regions: { name: string, file: string, sizeBytes: number }[] = await listing.json()
-      const region = regions.find(entry => entry.name === 'salzburg')
-      if (!region || region.file !== 'salzburg.pmtiles') throw new Error('清單內沒有薩爾斯堡檔案')
+      const region = regions.find(entry => entry.name === name)
+      if (!region || region.file !== name + '.pmtiles') throw new Error('清單內沒有 ' + name + '.pmtiles')
       if (version !== inputVersion.current) return
       // Range requests on explicit selection. Use a local file for the offline comparison.
       const url = location.origin + '/tiles/' + region.file
@@ -132,7 +132,8 @@ export function Comparison({ record }: { record: (result: string) => void }) {
   return <section>
     <p>選擇本機產生的 PMTiles，拖曳或縮放其中一張圖，另一張會跟著移動。也可以讀取 Hosting 上的檔案比對。</p>
     <label>本機 PMTiles <input type="file" accept=".pmtiles" onChange={e => selectFile(e.target.files?.[0])}/></label>
-    <button disabled={loading} onClick={loadHosted}>讀取 Hosting 上的薩爾斯堡檔案</button>
+    <button disabled={loading} onClick={() => loadHosted('salzburg-bayern')}>讀取 Hosting 跨境比對檔</button>
+    <button disabled={loading} onClick={() => loadHosted('salzburg')}>讀取 Hosting 奧地利基準檔</button>
     <label><input type="checkbox" checked={online} onChange={e => setOnline(e.target.checked)}/> 顯示線上底圖</label>
     <div>{Object.entries(places).map(([name, center]) => <button key={name} onClick={() => maps.current[0]?.jumpTo({ center, zoom: 14 })}>{name}</button>)}</div>
     <button onClick={recordViewport}>記錄目前視角與圖徵</button>

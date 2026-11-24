@@ -92,6 +92,8 @@ const firebaseConfig = {
 
 - 2026-11-24：依擁有者決定補驗奧地利與巴伐利亞合併打包。確認 Planetiler 0.10.2 限單一 OSM 檔，已準備 Osmosis 合併流程。待分別核准巴伐利亞資料下載（858.98 MB）與 Osmosis 安裝（14.18 MB）後執行，並比對原範圍與約 40 MB 測試檔。
 
+- 2026-11-25：Osmosis 在 Windows 合併奧地利與巴伐利亞 PBF，耗時 4 分 10 秒。Planetiler 重建原範圍，產物 10,088,267 bytes。Freilassing 的道路、街名與建築在 Chrome 同視角比對已補齊，第 4 項 Windows 跨國補驗通過。第 1 項測試檔 41,688,360 bytes 已用本機合併快取完成，兩份跨國檔均通過完整圖磚解碼及本機 preview 檢查。等待 Firebase Hosting 部署核准，iPhone 仍未測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

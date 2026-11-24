@@ -21,16 +21,22 @@ npm run preview
 2. 在「本機 PMTiles」選取 `dist-tiles/salzburg.pmtiles`。預期兩圖出現相同視角。移動或縮放任一張，確認另一張同步。
 3. 點「薩爾斯堡」，等兩張圖的街道和文字出現，按「記錄目前視角與圖徵」。再點「Freilassing（德國側）」並重複記錄。結果會列出每張圖的中心、縮放級別、交通與建築圖徵數，以及可見街名。這些數字會隨畫面大小改變，請在同一裝置比較。
 4. 在「觀察紀錄」填寫結果，再點「複製結果」。清單的位元組數須與實際檔案一致。Windows 瀏覽器離線時可取消「顯示線上底圖」，選本機檔檢查文字及圖示；iPhone 持久儲存與隔兩天冷啟動另由第 1 項驗證。
-5. 比對部署檔時可點「讀取 Hosting 上的薩爾斯堡檔案」。此操作會讀取清單與當前畫面需要的檔案區段。開發與預覽皆固定使用 5173；需測 Service Worker 或 `/tiles/` 時使用建置後的 preview。
+5. 比對部署檔時可點「讀取 Hosting 跨境比對檔」或「讀取 Hosting 奧地利基準檔」。此操作會讀取清單與當前畫面需要的檔案區段。開發與預覽皆固定使用 5173，測 Service Worker 或 `/tiles/` 時請使用建置後的 preview。
 
 產生的地圖使用 OpenStreetMap 資料與 OpenMapTiles schema。Positron 樣式、glyphs 和 sprites 源自 OpenFreeMap。測試頁保留來源標示。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [OpenMapTiles](https://openmaptiles.org/) · [OpenFreeMap 授權說明](https://openfreemap.org/)
 
 ### 跨國打包補驗
 
-Osmosis 安裝核准後，將官方 ZIP 解壓，使 Windows 啟動檔位於 `%LOCALAPPDATA%\travel-map\tools\osmosis-0.49.2\bin\osmosis.bat`。巴伐利亞資料下載另行核准。兩者就緒後，從 repo 根目錄用 PowerShell 執行下列命令。新檔名保留前次奧地利單檔，方便重做同視角比對。
+Osmosis 安裝核准後，從官方 GitHub 發行頁下載 ZIP，解壓到使用者快取，使 Windows 啟動檔位於 `%LOCALAPPDATA%\travel-map\tools\osmosis-0.49.2\bin\osmosis.bat`。腳本以完整路徑啟動。巴伐利亞資料下載另行核准。兩者就緒後，從 repo 根目錄用 PowerShell 執行下列命令，可同時保留前次奧地利單檔供比對。[Osmosis 官方發行頁](https://github.com/openstreetmap/osmosis/releases/tag/0.49.2)
 
 ```powershell
 & .\spike\scripts\build-offline.ps1 -Name salzburg-bayern -Source austria,bayern -Bounds '12.90,47.70,13.20,47.88'
 ```
 
 在比對頁「本機 PMTiles」選取 `dist-tiles/salzburg-bayern.pmtiles`，依第 3 步記錄兩個視角。若合併失敗，先回報錯誤；合併及比圖成功後，再以相同雙來源、另一個檔名與較大範圍產生約 40 MB 的實機測試檔。
+
+```powershell
+& .\spike\scripts\build-offline.ps1 -Name salzburg-chiemgau -Source austria,bayern -Bounds '12.26,47.53,13.27,47.99' -CacheOnly
+```
+
+`-CacheOnly` 沿用已驗證的現有來源及合併 PBF，並關閉 Planetiler 下載。快取缺檔時會停止。建置後的實機測試檔路徑為 `/tiles/salzburg-chiemgau.pmtiles`。

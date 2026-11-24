@@ -5,7 +5,7 @@
 | 1 | iPhone 離線底圖 | 未測 | — | — |
 | 2 | 主畫面 Google 登入 | 未測 | — | — |
 | 3 | Firestore 離線快取 | 未測 | — | — |
-| 4 | Planetiler 離線檔 | 有條件通過（Windows） | 未測 | 2026-11-24 |
+| 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | 未測 | 2026-11-24、2026-11-25 |
 | 5 | Transitous 涵蓋範圍 | 未測 | — | — |
 | 6 | Nominatim 定位 | 未測 | — | — |
 | 7 | 照片處理 | 未測 | — | — |
@@ -18,7 +18,7 @@
 
 在主畫面 App 下載約 40 MB 的檔案，記錄儲存方式與大小。飛航模式冷啟動後縮放，隔兩天重測。
 
-觀察及遇到的問題：待測。
+Windows 已備妥 `/tiles/salzburg-chiemgau.pmtiles`（41,688,360 bytes）。本機 preview 整檔下載與 Range 讀取通過。iPhone 的 OPFS／替代儲存、飛航模式冷啟動與兩日保留待實測。
 
 對正式架構的影響：離線檔的儲存方式待兩次實測。
 
@@ -51,7 +51,7 @@ Windows 使用 Temurin 21、Planetiler 0.10.2 及 Geofabrik 奧地利 PBF，依 
 
 在本機 preview 讀取部署副本後，將 Chrome 設為離線、重新載入測試頁、再次選取本機檔案，街名、河道、路牌和機場圖示仍可見。離線讀取並解碼雙倍解析度圖集成功（264 個圖示，1024 × 526）。Service Worker 實際快取 768 個 glyph 分段與 4 個圖示資源，PMTiles 項目為 0。這次重新選檔僅驗證桌面瀏覽器離線繪圖，第 1 項的 iPhone 儲存、冷啟動與兩天保留均待實測。
 
-**判定與正式架構影響**　同一份樣式能在薩爾斯堡正確顯示兩個來源。指定 bbox 超出奧地利來源的實際覆蓋，Freilassing 的結果使整個範圍只能有條件通過。Planetiler 在處理部分邊界關聯時也回報缺少邊線；直接比圖與本機圖磚資料均確認德國側細節稀少。若需德國側離線覆蓋，可另打包巴伐利亞分區，或經擁有者確認後評估跨境資料源。此次保留 §9 原流程。
+**奧地利單檔基準**　同一份樣式能在薩爾斯堡顯示兩個來源。指定 bbox 超出奧地利來源的實際覆蓋，Freilassing 的結果使單檔基準有條件通過。Planetiler 在處理部分邊界關聯時也回報缺少邊線。跨國補驗見下節。
 
 ### 跨國範圍補驗
 
@@ -59,15 +59,22 @@ Windows 使用 Temurin 21、Planetiler 0.10.2 及 Geofabrik 奧地利 PBF，依 
 
 查證本專案固定的 Planetiler 0.10.2，其 `addOsmSource` 會在註冊第二個 OSM 輸入時拋出例外。因此選用先合併兩份原始 PBF，再交給原本的 OpenMapTiles profile 與同一組 bounds。[Planetiler 0.10.2 原始碼](https://github.com/onthegomap/planetiler/blob/v0.10.2/planetiler-core/src/main/java/com/onthegomap/planetiler/Planetiler.java#L189-L195)
 
-候選工具中，Osmium Tool 有 conda-forge 的 Windows 套件；本機已有 Java 21，可直接執行 Osmosis 的 Windows 發行包，故腳本採用 Osmosis 0.49.2。官方 ZIP 為 14,184,219 bytes。兩個讀取程序各讀一份依 OSM 類型與 ID 排序的 PBF，`--merge` 依物件版本處理重疊資料，`--write-pbf` 產生單一合併檔。腳本用兩個輸入的 SHA-256 識別快取，讓不同 bounds 可重用同一份合併資料。[Osmium Tool 套件](https://osmcode.org/osmium-tool/) · [Osmosis 發行包](https://github.com/openstreetmap/osmosis/releases/tag/0.49.2) · [Osmosis 合併規則](https://wiki.openstreetmap.org/wiki/Osmosis/Detailed_Usage_0.48#--merge_(--m))
+Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工具來自 `openstreetmap/osmosis` 官方 Release 的 ZIP，大小為 14,184,219 bytes，本次下載的 SHA-256 為 `6950f1dfdbe4337ad193b0501309351426c403fab770061c9ddca9a28aefc26d`。兩個讀取程序各讀一份依 OSM 類型與 ID 排序的 PBF，`--merge` 依物件版本處理重疊資料，`--write-pbf` 產生單一合併檔。腳本用兩個輸入的 SHA-256 識別快取，讓不同 bounds 可重用同一份合併資料。[Osmosis 發行包](https://github.com/openstreetmap/osmosis/releases/tag/0.49.2) · [Osmosis 合併規則](https://wiki.openstreetmap.org/wiki/Osmosis/Detailed_Usage_0.48#--merge_(--m))
 
 | 補驗項目 | 目前紀錄 |
 |---|---|
-| 額外安裝 | Osmosis 0.49.2，待核准解壓到本機使用者快取 |
-| 合併耗時與 PBF 大小 | 待核准下載、安裝後實測 |
-| 原範圍重建耗時與 PMTiles 大小變化 | 奧地利單檔基準為 8,567,892 bytes；跨國檔待測 |
-| Freilassing 同視角比較 | 沿用上表中心與縮放 14，比對街網、建築、可見街名 |
-| 第 1 項約 40 MB 測試檔 | 待合併與比圖確認，再用合併來源擴大範圍打包 |
+| 額外安裝 | Osmosis 0.49.2，僅解壓至 `%LOCALAPPDATA%\travel-map\tools\osmosis-0.49.2` |
+| 來源 | 奧地利快取 816,371,523 bytes。巴伐利亞下載 858,975,397 bytes，耗時 4 分 15 秒，MD5 與 Geofabrik 公布的 `78e7a07a576a3842f2d1c8ebba374ceb` 相符。兩份 PBF 的複寫時間皆為 `2026-11-23T21:21:17Z`。 |
+| 合併耗時與 PBF 大小 | 4 分 10.37 秒，產生 1,666,207,832 bytes |
+| 原範圍重建耗時與 PMTiles 大小變化 | Planetiler 耗時 1 分 44.67 秒。產物 `salzburg-bayern.pmtiles` 為 10,088,267 bytes，比奧地利單檔增加 1,520,375 bytes（17.7%）。檔內有 281 個圖磚位址，縮放層級 0–14。 |
+| Freilassing 同視角比較 | 已補齊市區的路網與街名。合併檔繪製交通 304、建築 19，線上為 304、20，奧地利單檔為 4、0。 |
+| 第 1 項約 40 MB 測試檔 | 沿用同一份合併 PBF，第一次擴大打包為 33,229,591 bytes。將範圍調整為 `12.26,47.53,13.27,47.99` 後，Planetiler 耗時 1 分 49.05 秒，產生 `salzburg-chiemgau.pmtiles`（41,688,360 bytes）。 |
+
+同一視角下，Freilassing 的市中心、Münchener Straße、Ludwig-Zeller-Straße 和 B304 路牌在合併檔與線上圖都可見。薩爾斯堡市中心與基準檔的畫面計數相同（交通 568、建築 120）。Chrome 離線重載後可用合併檔再次出圖，雙倍解析度圖集也能解碼。
+
+兩份跨國 PMTiles 已逐一解碼全部圖磚（原範圍 281 個，擴大範圍 2,130 個），均包含薩爾斯堡市中心與 Freilassing 的交通及建築。 `npm run build` 通過，本機 preview 對兩檔的整檔下載與 HTTP 206 Range 讀取均成功。下載副本與原檔的 SHA-256 一致，Service Worker 預快取清單未列入 PMTiles。
+
+**正式架構建議**　跨國範圍採用複寫時間一致的 Geofabrik 摘要，以 Osmosis 依版本合併，再維持單一 PBF 輸入交給 Planetiler。可用 Freilassing 路網與街名作國界覆蓋的抽查案例。
 
 ## 5. Transitous 涵蓋範圍
 
@@ -134,9 +141,11 @@ Windows 使用 Temurin 21、Planetiler 0.10.2 及 Geofabrik 奧地利 PBF，依 
 | 項目 | 實測大小（bytes） |
 |---|---:|
 | salzburg.pmtiles | 8,567,892 |
+| salzburg-bayern.pmtiles | 10,088,267 |
+| salzburg-chiemgau.pmtiles（第 1 項實機測試） | 41,688,360 |
 | glyphs（768 個 PBF） | 104,594,877 |
 | sprites（一般與雙倍解析度，各一份 PNG 與 JSON） | 223,885 |
-| spike 本體（HTML、JS、CSS、manifest、App 圖示、Service Worker 等 9 個檔案） | 1,583,209 |
+| spike 本體（HTML、JS、CSS、manifest、App 圖示、Service Worker 等 9 個檔案） | 1,583,312 |
 
 以上為部署目錄檔案長度。字型授權文件另計 12,900 bytes，區域清單另計。手機首次安裝所需的網路傳輸量須依 Hosting 的實際回應壓縮計算。
 
@@ -150,4 +159,4 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 
 ## 未解決的疑問
 
-- §10.0 第 4、1 項：跨國合併能否補齊 Freilassing，以及多大的 bbox 可產出約 40 MB 的實機檔，待實測。若合併失敗，須先向擁有者回報，再決定後續資料來源。
+- §10.0 第 1 項：Firebase Hosting 部署待擁有者核准。iPhone 的存檔方式、飛航模式重開與兩日保留待實測。

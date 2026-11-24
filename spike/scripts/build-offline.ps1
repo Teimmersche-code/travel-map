@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-z0-9]+(-[a-z0-9]+)*$')][string]$Name,
     [Parameter(Mandatory)][ValidateCount(1,2)][ValidatePattern('^[a-z0-9-]+(/[a-z0-9-]+)*$')][string[]]$Source,
-    [Parameter(Mandatory)][string]$Bounds
+    [Parameter(Mandatory)][string]$Bounds,
+    [switch]$CacheOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,9 +40,10 @@ $jarDigest = 'f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d'
 
 function Get-CachedFile([string]$Url, [string]$Path, [string]$Sha256) {
     $file = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
-    if ($file -and $file.Length -gt 0 -and $file.LastWriteTimeUtc -gt [datetime]::UtcNow.AddDays(-7)) {
+    if ($file -and $file.Length -gt 0 -and ($CacheOnly -or $file.LastWriteTimeUtc -gt [datetime]::UtcNow.AddDays(-7))) {
         if (!$Sha256 -or (Get-FileHash -LiteralPath $Path).Hash -eq $Sha256) { return }
     }
+    if ($CacheOnly) { throw "Required file missing or invalid in local cache: $Path" }
     $partial = "$Path.partial"
     & curl.exe --fail --location --retry 2 --output $partial $Url
     if ($LASTEXITCODE -ne 0) { throw "Download failed: $Url" }
@@ -73,6 +75,7 @@ try {
         if ((Test-Path -LiteralPath $osm -PathType Leaf) -and (Get-Item -LiteralPath $osm).Length -gt 0) {
             Write-Host "Reusing merged PBF: $osm"
         } else {
+            if ($CacheOnly) { throw "Merged PBF missing or invalid in local cache: $osm" }
             $timer = [Diagnostics.Stopwatch]::StartNew()
             $partial = "$osm.partial"
             & $osmosis --read-pbf "file=$($inputs[0])" --read-pbf "file=$($inputs[1])" --merge conflictResolutionMethod=version --write-pbf "file=$partial"
@@ -87,7 +90,8 @@ try {
     Push-Location -LiteralPath $cache
     try {
         $timer = [Diagnostics.Stopwatch]::StartNew()
-        & $java '-Xmx2g' -jar $jar --download --force "--osm-path=$osm" "--bounds=$Bounds" "--output=$staged"
+        $downloadOption = if ($CacheOnly) { '--download=false' } else { '--download' }
+        & $java '-Xmx2g' -jar $jar $downloadOption --force "--osm-path=$osm" "--bounds=$Bounds" "--output=$staged"
         if ($LASTEXITCODE -ne 0) { throw "Planetiler exited with code $LASTEXITCODE." }
         Write-Host "Planetiler elapsed: $($timer.Elapsed)."
     } finally {
