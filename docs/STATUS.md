@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6、9、10 項主機驗證完成，待部署與 iPhone 實測。
+**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6、9、10 項已部署（Hosting 與 Worker），待 iPhone 實測。
 
 - 規格書版本：`docs/SPEC.md` v1.5（2026-11-24 定稿）
 - 出發日：2027-04-30
@@ -9,7 +9,7 @@
 - PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
 
 ## 下一步（只有一件）
-擁有者核准 Codex 部署 Firebase Hosting（`travel-map-ba5ce`）與 Cloudflare Worker（`travel-map-shortlink`），然後在 iPhone 實測第 5、6、9、10 項，依 `spike/README.md` 各項步驟。
+擁有者在 iPhone 實測第 5、6、9、10 項，依 `spike/README.md` 各項步驟（Hosting 與 Worker 皆已部署）。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. 第 5、6、9、10 項 iPhone 實測（11/27 前完成）。
@@ -37,12 +37,12 @@
 | 2 | 主畫面 App 的 Google 登入 | 未開始 |
 | 3 | Firestore 離線快取 | 未開始 |
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
-| 5 | Transitous 涵蓋範圍 | 主機驗證完成（CORS 可用）；待部署與 iPhone 實測 |
-| 6 | Nominatim 搜尋與地址定位 | 主機驗證完成（單一裝置直連、節流、快取）；待部署與 iPhone 實測 |
+| 5 | Transitous 涵蓋範圍 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
+| 6 | Nominatim 搜尋與地址定位 | 已部署，主機驗證完成（單一裝置直連、節流、快取）；待 iPhone 實測 |
 | 7 | 照片處理 | 未開始 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
-| 9 | Google Maps 短網址解析 | 單元測試 6 項通過、模擬轉址驗證完成；待 Worker 部署與實際轉址驗證 |
-| 10 | Photon 打字建議 | 主機驗證完成（CORS 可用）；待部署與 iPhone 實測 |
+| 9 | Google Maps 短網址解析 | Worker 已部署並修正（Google 封鎖 Cloudflare 讀取地圖頁，改為取得完整網址即回傳）；8 項單元測試通過，Windows Chrome 實際轉址 2 筆通過；待 iPhone 5 筆短網址（含奧地利、德國）實測 |
+| 10 | Photon 打字建議 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
 | 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過；iPhone 首次加入（2026-11-25 13:46 台北）與當天冷啟動通過，UID 不變（末四碼 `Z1z2`）；待 11/27 13:46 後重測，之後做 popup／redirect 連結 Google |
 
 ## 環境資訊
@@ -92,6 +92,9 @@ const firebaseConfig = {
   - 部署前先列出現有 Workers，確認名稱不重複
   - 禁止執行任何刪除指令（`wrangler delete` 等）
   - 不修改其他 Workers 與帳號設定
+- Wrangler（4.168.0，經 npx 執行）OAuth 憑證存於 `%APPDATA%\xdg.config\.wrangler\config\default.toml`。Codex 沙箱無法寫入此目錄，**wrangler 指令一律在沙箱外執行**（需擁有者核准），更新後的權杖才能寫回
+- 登入 Cloudflare 網站 ≠ `wrangler login`。憑證失效時：在主機旁可自行執行 `npx wrangler login`；不在主機旁時，請 Codex 在沙箱外執行 `npx wrangler login --device --browser=false`，用手機開網址輸入代碼授權
+- 2026-11-25 已重新登入（原憑證為 2026-08-12，refresh token 已失效）
 
 ### 實機測試
 - 測試裝置：iPhone 12 Pro，iOS 27.0.1
@@ -114,9 +117,12 @@ const firebaseConfig = {
 - 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
 - **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
 - 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
+- PR 3：Google Maps 網址 place 段落的名稱可能包含完整地址（「名稱, 地址, 城市 郵遞區號 國家」），決定是否只取第一段當名稱（位置確認步驟可修改）。
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-26：第 9 項 Worker 改為「轉址目的地已是完整 Maps 網址即回傳，不再請求」。原因：Google 對 Cloudflare 出口 IP 讀取 `www.google.com/maps` 回傳 `/sorry/` 封鎖頁；`maps.app.goo.gl` 轉址本身未被封鎖。不需改規格。
+- 2026-11-26：接受短網址解析的長期風險（本 App 為長期多次使用，`maps.app.goo.gl` 未來也可能封鎖 Cloudflare）。設計原則：失效時明確顯示；可改走 Safari 繞路（Google Maps App 分享 →「以 Safari 開啟」→ 網頁版再分享，擁有者已在 iPhone 確認可取得含 `!3d!4d` 的完整網址）或名稱／地址搜尋；解析服務保持可替換（其他免費主機或 iPhone 捷徑「展開 URL」）。目前不加入捷徑測試。
 - 2026-11-25：第 6 項維持瀏覽器直連 Nominatim 與本機節流（單一裝置測試即符合政策）；跨裝置節流列為 PR 3 前的規格議題。
 - 2026-11-25：PR 0 測試順序調整（方案 A）：iPhone 上只有一個主畫面 App，在其中登入 Google 會取代第 11 項的匿名身分，使兩天重測失效。因此第 2、3、7 項的 iPhone 實測移到 11/27 第 11 項重測之後；11/27 前先做不需登入的第 5、6、9、10 項。擁有者要求推進速度不放慢，第 2、3、7 項的實作與主機驗證照常先進行。
 - 2026-11-25：第 11 項由擁有者一人分飾兩角：擁有者用 Windows Chrome，旅伴用 iPhone 主畫面 App（匿名身分）。
@@ -175,3 +181,4 @@ const firebaseConfig = {
 | 2026-11-24 | 可行性評估、規格討論、環境建置 | 規格書 v0.1 → v1.5 定稿；GitHub、Claude 專案、Codex、Firebase、Cloudflare、Windows 開發環境全部就緒 |
 | 2026-11-24～25 | PR 0 指令撰寫與執行（第 1、4、11 項） | PR 0 指令定稿；第 4 項跨國合併通過；第 1 項首次與冷啟動通過；第 11 項 Rules 收緊後部署；發現 SPEC §9 多來源、§13 Range 備援兩項規格議題 |
 | 2026-11-25 | PR 0 實機測試：第 11 項 | iPhone 首次匿名加入與當天冷啟動通過；測試順序改為方案 A（11/27 前做 5、6、9、10，2、3、7 的 iPhone 實測移到第 11 項重測後）；Nominatim 跨裝置節流列為 PR 3 前規格議題 |
+| 2026-11-25～26 | PR 0：第 5、6、9、10 項部署與第 9 項修正 | Hosting、Worker 部署；Wrangler 憑證問題排除（舊憑證失效、沙箱外執行）；第 9 項 Google 封鎖 Cloudflare 讀取地圖頁，Worker 修正後 Windows 通過；接受短網址長期風險 |
