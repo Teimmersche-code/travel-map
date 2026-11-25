@@ -100,6 +100,8 @@ const firebaseConfig = {
 
 - 2026-11-25：再次透過 `firebase use` 確認 `travel-map-ba5ce`，依核准僅部署 Firebase Hosting。正式站第 4 項已採手動整檔下載及本機選檔，開頁驗證的 `/tiles/` 請求及 PMTiles 預快取皆為 0。[新版比對頁](https://travel-map-ba5ce.web.app/#test-4)
 
+- 2026-11-25：第 1 項測試頁與操作步驟已完成。Windows Chrome 用本機 gzip 串流驗證 41,688,360 bytes 檔案及四種儲存方式，離線重新開頁無地圖下載，可讀回並縮放。截短下載和截短已存檔均能辨識。新版等 Hosting 部署核准，iPhone 實機仍未測。第 11 項於第 1 項部署後進行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

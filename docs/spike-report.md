@@ -20,6 +20,12 @@
 
 Windows 已備妥 `/tiles/salzburg-chiemgau.pmtiles`（41,688,360 bytes）。本機 preview 整檔下載與 Range 讀取通過。iPhone 的 OPFS／替代儲存、飛航模式冷啟動與兩日保留待實測。
 
+2026-11-25 實作測試頁。按下載時先呼叫 `storage.estimate()` 與 `storage.persist()`，再讀清單和整個檔案。gzip 或缺少可靠 `Content-Length` 時，以清單的 `sizeBytes` 顯示解碼後的進度。存入後讀回實際尺寸比對，並保留清單尺寸與存入時間供離線重開時驗證。
+
+Windows Chrome 使用本機副本，模擬無 `Content-Length` 的 gzip 回應。分別驗證 OPFS `createWritable`、OPFS Worker `createSyncAccessHandle`、Cache Storage 與 IndexedDB Blob，依序模擬前面的寫法不可用，四組均能存入完整的 41,688,360 bytes。關頁後離線重新開頁，每組均能讀回檔案及縮放地圖。初次進頁、自動讀回及手動檢查都發出 0 次 `/tiles/` 請求。另驗證重新下載收到少 1 byte 時顯示「不完整」並保留原檔，已存 OPFS 檔被截短後，手動檢查會顯示「不完整」並停止繪圖。
+
+Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。以上為本機主機驗證。新版等待 Hosting 部署核准，實際 iPhone 儲存方式及隔兩天重測結果留待實機填寫。
+
 對正式架構的影響：離線檔的儲存方式待兩次實測。
 
 ## 2. 主畫面 Google 登入

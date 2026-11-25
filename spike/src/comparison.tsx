@@ -1,39 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import maplibregl, { type StyleSpecification } from 'maplibre-gl'
-import { FileSource, PMTiles, Protocol } from 'pmtiles'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import positron from './positron.json'
+import maplibregl from 'maplibre-gl'
+import { basemapStyle, freilassing, salzburg, useLocalArchive } from './basemap'
 
 const places = {
-  '薩爾斯堡': [13.045, 47.8],
-  'Freilassing（德國側）': [12.981, 47.841]
-} satisfies Record<string, [number, number]>
-
-const protocol = new Protocol()
-let nextArchiveId = 0
-
-class LocalFileSource extends FileSource {
-  private readonly key = 'local-' + ++nextArchiveId
-
-  override getKey() {
-    return this.key
-  }
-}
-
-maplibregl.addProtocol('pmtiles', async (request, controller) => {
-  const key = request.url.match(/^pmtiles:\/\/(local-\d+)(?:\/\d+\/\d+\/\d+)?$/)?.[1]
-  if (!key || !protocol.get(key)) throw new Error('請先選擇本機 PMTiles 檔案')
-  return protocol.tile(request, controller)
-})
-
-function style(archive?: string): StyleSpecification {
-  const original = structuredClone(positron) as unknown as StyleSpecification
-  // Positron declares an unused raster source. None of its 55 layers uses it.
-  const vector = original.sources.openmaptiles
-  original.sources = { openmaptiles: archive ? { type: 'vector', url: 'pmtiles://' + archive } : vector }
-  original.glyphs = location.origin + '/basemap/fonts/{fontstack}/{range}.pbf'
-  original.sprite = location.origin + '/basemap/sprites/ofm'
-  return original
+  '薩爾斯堡': salzburg,
+  'Freilassing（德國側）': freilassing
 }
 
 export function Comparison({ record }: { record: (result: string) => void }) {
@@ -42,30 +13,15 @@ export function Comparison({ record }: { record: (result: string) => void }) {
   const maps = useRef<maplibregl.Map[]>([])
   const [file, setFile] = useState<File>()
   const [online, setOnline] = useState(navigator.onLine)
-  const [archive, setArchive] = useState<string>()
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!file) return
-    const source = new LocalFileSource(file)
-    const reader = new PMTiles(source)
-    let active = true
-    reader.getHeader().then(header => {
-      if (!active) return
-      if (header.tileType !== 1) throw new Error('檔案未含 MVT 向量圖磚')
-      protocol.add(reader)
-      setArchive(source.getKey())
-      record('本機檔案 ' + file.name + '，' + file.size + ' bytes，縮放層級 ' + header.minZoom + '–' + header.maxZoom)
-    }).catch(reason => { if (active) setError(String(reason)) })
-    return () => { active = false; protocol.tiles.delete(source.getKey()) }
-  }, [file, record])
+  const archive = useLocalArchive(file, record, setError)
 
   useEffect(() => {
     const instances: maplibregl.Map[] = []
     let syncing = false
     const attach = (box: HTMLDivElement, label: string, source?: string) => {
       const map = new maplibregl.Map({
-        container: box, style: style(source), center: places['薩爾斯堡'], zoom: 13,
+        container: box, style: basemapStyle(source), center: salzburg, zoom: 13,
         attributionControl: false
       })
       instances.push(map)
@@ -114,7 +70,6 @@ export function Comparison({ record }: { record: (result: string) => void }) {
 
   function selectFile(selected?: File) {
     setError('')
-    setArchive(undefined)
     setFile(selected)
   }
 

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { initializeApp } from 'firebase/app'
 import { indexedDBLocalPersistence, initializeAuth, onAuthStateChanged } from 'firebase/auth'
 import { Comparison } from './comparison'
+import { OfflineMap } from './offline-map'
 import { firebaseConfig } from './firebase-config'
 import './spike.css'
 
@@ -50,7 +51,8 @@ function TestPage({ id }: { id: number }) {
     'iOS ' + ios, displayMode(), ...results, note].filter(Boolean).join('\n')
   return <article>
     <a href="#">回到測試首頁</a><h2>{id}. {items[id - 1]}</h2>
-    {id === 4 ? <Comparison record={record}/> : <p>依驗證順序，這一項尚未開放測試。</p>}
+    {id === 1 ? <OfflineMap record={record}/> :
+      id === 4 ? <Comparison record={record}/> : <p>依驗證順序，這一項尚未開放測試。</p>}
     <label>觀察紀錄<textarea value={note} onChange={e => setNote(e.target.value)} placeholder="例如地圖上的街名、水域、國界兩側差異"/></label>
     <pre>{report}</pre>
     <button onClick={async () => {
