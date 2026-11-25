@@ -44,9 +44,9 @@ Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。2026-11-25 �
 
 記錄 popup、redirect 與兩種 authDomain 的四種組合，再確認關閉重開後的登入狀態。
 
-觀察及遇到的問題：待測。
+Windows Chrome 搭配 Authentication Emulator，popup、redirect 與兩種網域的四組介面流程均完成模擬 Google 登入，關閉分頁並在同一瀏覽器情境重開後，皆讀回同一 UID 與 Google provider。Emulator 以本機頁面模擬 OAuth，因此正式 Google 回跳、Safari 跨站儲存及 iPhone 主畫面冷啟動仍待實測。
 
-對正式架構的影響：正式登入方式及網域待實測。
+對正式架構的影響：正式登入方式及網域待四組實測；`web.app` 測試前須先加入對應的 OAuth 重新導向 URI。[第 2 項操作手冊](../spike/README.md#第-2-項主畫面-google-登入)
 
 ## 3. Firestore 離線快取
 

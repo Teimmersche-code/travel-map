@@ -26,6 +26,15 @@
 2. 點「檢查已存檔案」，預期顯示相同大小及時間。再次拖曳、縮放並切換至 Freilassing，確認街道、文字和路牌仍可見。記下結果，再按「複製結果」貼回。
 3. 首次成功後隔兩天，從主畫面重做同一套飛航模式冷啟動。保留原 App 和該網站的資料。重測時使用「檢查已存檔案」，保留原存入時間供比對，並複製結果。若檔案遺失或不完整，先回報畫面。線上按「重新下載」會再次整檔傳輸約 42 MB。
 
+## 第 2 項　主畫面 Google 登入
+
+等第 11 項的 iPhone 匿名重測與 Google 帳號連結都完成後，再測本項。先在 Google Cloud 主控台的 OAuth 用戶端加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`，並在 Firebase Authentication 確認 `travel-map-ba5ce.web.app` 是授權網域。從 `web.app` 安裝並開啟主畫面 App，才能在選用同一個 `authDomain` 時測到同站流程。[Firebase redirect 文件](https://firebase.google.com/docs/auth/web/redirect-best-practices)
+
+1. 從主畫面開啟 App，確認頁首 `navigator.standalone=true`。進入「主畫面 Google 登入」，以第 2 項的測試帳號驗證流程。若原先已登入 Google，先點「登出 Google」。
+2. 選 `travel-map-ba5ce.firebaseapp.com`。等頁面重新載入後，核對頁首的 `authDomain`，再點「Google 登入（popup）」。預期在 App 看到 Google 登入成功與 UID 末四碼。若回到 Safari 分頁或失敗，記下實際行為與錯誤，並複製結果。
+3. 從 App 切換器關閉 App，再由主畫面圖示開啟。回到本項點「比對上次登入身分」。預期顯示同一 Google 帳號及相同 UID 末四碼。記下實際 iOS 版本，複製冷啟動結果。
+4. 先登出，依相同步驟測同一網域的 redirect，再把網域切換為 `travel-map-ba5ce.web.app` 測 popup 和 redirect。四組各自複製登入與冷啟動結果。測完選定要供第 3、7 項使用的一組登入方式及網域，再用相同 Google 測試帳號保持登入。
+
 ## 第 4 項　Windows 打包與比對
 
 以下命令從 repo 根目錄執行。下載前請擁有者先核准用量。2026-11-24 查得首次打包共約 2.36 GB，其中奧地利 OSM 816 MB、Planetiler 93 MB、世界水域 934 MB、Natural Earth 433 MB、湖泊中心線 81 MB。另有字型及圖示來源包約 61.63 MB。估計需預留 10–15 GB 給快取、建置暫存與輸出。[Geofabrik 奧地利](https://download.geofabrik.de/europe/austria.html) · [Planetiler v0.10.2](https://github.com/onthegomap/planetiler/releases/tag/v0.10.2) · [OpenFreeMap 公開資產](https://assets.openfreemap.com/files.txt)

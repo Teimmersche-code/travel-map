@@ -182,6 +182,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 9 項修正 Worker，遇到通過驗證的 Google Maps 完整網址時直接回傳。八項單元測試全數通過，`/sorry/` 目標仍回 HTTP 502。確認帳號內只有一個同名 Worker 後更新 `travel-map-shortlink`。Windows Chrome 從正式頁面用兩筆公開地標短網址皆取得 HTTP 200，顯示名稱及 `!3d…!4d…` 座標，另驗證 `@lat,lng` 備用解析。五筆 iPhone 短網址仍待實測。[第 9 項報告](spike-report.md#9-google-maps-短網址)
 
+- 2026-11-26：第 2 項完成 popup、redirect 與兩個 `authDomain` 的切換。Windows Chrome 搭配 Auth Emulator 跑通四種組合及關頁重開後的 UID 比對。正式 Google 與 iPhone 主畫面仍待實測。[第 2 項報告](spike-report.md#2-主畫面-google-登入)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
