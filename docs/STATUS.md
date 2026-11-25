@@ -98,6 +98,8 @@ const firebaseConfig = {
 
 - 2026-11-25：移除 spike 的 Hosting PMTiles 逐段讀取，改為手動整檔下載後選取本機檔。新版已重新建置，待核准發布。補查 HEAD 看到 gzip，無法確認 Range 失敗的根因。流量估算與 SPEC §13 備援限制見 [技術驗證報告](spike-report.md)。
 
+- 2026-11-25：再次透過 `firebase use` 確認 `travel-map-ba5ce`，依核准僅部署 Firebase Hosting。正式站第 4 項已採手動整檔下載及本機選檔，開頁驗證的 `/tiles/` 請求及 PMTiles 預快取皆為 0。[新版比對頁](https://travel-map-ba5ce.web.app/#test-4)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

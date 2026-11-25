@@ -91,9 +91,9 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 正式站回應有 `Accept-Ranges: bytes`。以 `Accept-Encoding: gzip` 送出一次 HEAD，回應包含 `Content-Encoding: gzip`、`Vary: x-fh-requested-host, accept-encoding`。這次 HEAD 有 611 bytes 回應標頭及 0 bytes 內容。部署後先前的小範圍請求顯示，gzip 與 identity 兩種編碼都可能回應 HTTP 200。Hosting 或 CDN 的壓縮及轉碼可能影響 Range 行為，根因尚未確認。
 
-新版 spike 的 PMTiles 協定僅接受已註冊的本機檔案。比對頁保留手動整檔下載連結，使用者下載完成後自行選檔。重新建置後，以 Windows Chrome 驗證開頁、選檔、切換比對視角及離線重載都發出 0 次 `/tiles/` 請求，Service Worker 也未預快取 PMTiles。新版待擁有者核准發布。SPEC §13 的自建 PMTiles Hosting 備援需要有效的遠端逐段讀取，本次測得的 Hosting 回應無法直接支援此備援。
+新版 spike 的 PMTiles 協定僅接受已註冊的本機檔案。比對頁保留手動整檔下載連結，使用者下載完成後自行選檔。重新建置後，以 Windows Chrome 驗證開頁、選檔、切換比對視角及離線重載都發出 0 次 `/tiles/` 請求，Service Worker 也未預快取 PMTiles。2026-11-25 經擁有者核准將新版發布至 Firebase Hosting。正式站的程式與 `sw.js` 均與本機建置一致，Chrome 開頁確認顯示手動下載連結與本機選檔，共發出 0 次 `/tiles/` 請求。SPEC §13 的自建 PMTiles Hosting 備援需要有效的遠端逐段讀取，本次測得的 Hosting 回應無法直接支援此備援。[新版比對頁](https://travel-map-ba5ce.web.app/#test-4)
 
-#### 2026-11-25 官方站流量估算
+#### 2026-11-25 初次部署及 Range 調查流量估算
 
 | 驗證內容 | 程式讀取或可重建的內容量 |
 |---|---:|
@@ -189,4 +189,4 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## 未解決的疑問
 
 - §10.0 第 1 項：iPhone 整檔下載、存檔方式、飛航模式重開與兩日保留待實測。
-- SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。新版比對頁改用整檔下載後選取本機檔案，修正待部署核准。
+- SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。
