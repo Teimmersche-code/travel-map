@@ -1,19 +1,22 @@
 # 專案狀態
 
 ## 目前階段
-**準備期已完成**：開發環境、帳號、專案設定都已就緒，下一步開始 PR 0。
+**PR 0（技術驗證）進行中**：第 4 項通過；第 1 項首次與冷啟動通過，待兩天重測；第 11 項 Emulator 測試通過、Rules 已部署，待 iPhone 實測。
 
 - 規格書版本：`docs/SPEC.md` v1.5（2026-11-24 定稿）
 - 出發日：2027-04-30
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
+- PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
 
 ## 下一步（只有一件）
-由 Claude 撰寫 PR 0（技術驗證）的 Codex 指令。
+擁有者在 iPhone 執行第 11 項實測（主畫面 App 以邀請碼匿名加入），依 `spike/README.md` 第 11 項步驟。
+
+之後的順序：第 2、3、5、6、7、9、10 項 → **2026-11-27 10:40（台北）之後**重測第 1 項，第 11 項自首次成功起算兩天後重測 → 第 8 項（App Check）於 PR 0 收尾時執行。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
-| 0 | 技術驗證 | 未開始 |
+| 0 | 技術驗證 | 進行中 |
 | 1 | 專案骨架、PWA、底圖樣式 | 未開始 |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
@@ -21,6 +24,21 @@
 | 5 | 離線 | 未開始 |
 | 6 | 照片、準備離線 | 未開始 |
 | 7 | 多行程、封存、細節修整 | 未開始 |
+
+### PR 0 各項進度
+| # | 項目 | 狀態 |
+|---|---|---|
+| 1 | iPhone 離線底圖 | 首次下載與飛航模式冷啟動通過（iPhone 12 Pro、iOS 27.0.1、OPFS createWritable、persist() true）；待 11/27 10:40 後重測 |
+| 2 | 主畫面 App 的 Google 登入 | 未開始 |
+| 3 | Firestore 離線快取 | 未開始 |
+| 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
+| 5 | Transitous 涵蓋範圍 | 未開始 |
+| 6 | Nominatim 搜尋與地址定位 | 未開始 |
+| 7 | 照片處理 | 未開始 |
+| 8 | App Check | 未開始（PR 0 收尾時執行） |
+| 9 | Google Maps 短網址解析 | 未開始 |
+| 10 | Photon 打字建議 | 未開始 |
+| 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過、Rules 已部署；iPhone 實測與兩天重測待執行 |
 
 ## 環境資訊
 
@@ -33,19 +51,22 @@
 ### Windows 主機
 - Repo 路徑：`C:\Users\teimm\Projects\travel-map`
 - 已安裝：Git 2.54、Node.js v24、npm 11、Java 21（Temurin）、GitHub CLI 2.105（已登入）、Firebase CLI 15.37（已登入）
+- PR 0 期間新增（皆在使用者快取 `%LOCALAPPDATA%\travel-map\`，未加入系統 PATH）：Osmosis 0.49.2、Planetiler 0.10.2、Firestore Emulator 1.22.0，以及奧地利、巴伐利亞 OSM 原始資料與合併後的 PBF
 - 注意：Firebase CLI 帳號下還有其他專案（`lineage-mvp`）。部署前必須確認目標是 `travel-map-ba5ce`，並以 `.firebaserc` 固定預設專案
 
 ### Codex
 - 使用 Codex Windows 桌面版，專案資料夾指向上述 repo 路徑
 - 「要求核准」保持開啟
-- 模型建議：一般工作 GPT-6.2 Sol（中 / 高）；PR 0、PR 5、Security Rules 可考慮 Astra
+- 模型：PR 0 前段用 GPT-6.2 Astra（高），遇額度上限後改用 GPT-6.2 Sol（高），運作正常。一般工作建議 Sol（高）；PR 5、正式 Security Rules 可考慮 Astra
 
 ### Firebase
 - 專案 ID：`travel-map-ba5ce`（Spark 方案，未綁卡）
 - Google Analytics：未啟用；Gemini in Firebase：未啟用
 - 網頁應用程式：`travel-map-web`，已連結 Hosting 網站 `travel-map-ba5ce`
 - Authentication：已啟用 Google、匿名
-- Firestore：Standard 版、`(default)`、位置 `asia-east1`、正式版模式（全部拒絕）
+- Firestore：Standard 版、`(default)`、位置 `asia-east1`
+- **目前部署中的是 PR 0 spike 的 Hosting 與 Firestore Rules**（不再是「全部拒絕」）。spike Rules 只開放：Google 帳號建立行程、持有效邀請碼加入、Google 帳號本人寫入 `spikeUsers`（照片 ID 限 0–4）。PR 2 將整份替換
+- Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
 - 前端設定（可公開，見 SPEC §6.1）：
 
 ```js
@@ -67,15 +88,31 @@ const firebaseConfig = {
   - 禁止執行任何刪除指令（`wrangler delete` 等）
   - 不修改其他 Workers 與帳號設定
 
+### 實機測試
+- 測試裝置：iPhone 12 Pro，iOS 27.0.1
+- 主畫面 App 必須在「加入主畫面」時開啟「打開為網頁 App」，測試前確認頁首 `standalone=true`
+- 新版 Safari 的 UA 中 OS 版本為固定值（顯示 18.7），實際版本以「設定 → 一般 → 關於本機」為準
+- 公開 repo 與報告中只記錄機型與 iOS 版本，不記錄序號等裝置識別資訊
+
 ## 待確認議題
-（階段驗收時再確認）
-- PR 0 的 11 項技術驗證結果，特別是：iPhone 離線底圖、主畫面 App 的 Google 登入、Transitous 對慕尼黑 / 薩爾斯堡 / 維也納的涵蓋、Google Maps 短網址解析。
+（PR 0 收尾時一併討論）
 - **延後到 PR 0 收尾時設定**：
-  - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：等確定開發用的本機連接埠後再設定，避免開發期間被擋
+  - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：開發用本機連接埠已固定（見 spike-report.md）
   - App Check 強制驗證（SPEC §6.1、PR 0 第 8 項）：Firebase 主控台的「設定 App Check」提示先不要按
-- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項（iPhone 主畫面 App 的 Google 登入）需確認是否要改為 `travel-map-ba5ce.web.app`。
+- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項需確認是否改為 `travel-map-ba5ce.web.app`（改用時須在 Google Cloud 的 OAuth 用戶端加入重新導向 URI）。
+- **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
+- **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
+- **spike Rules 的過渡期**：spike Rules 在 PR 2 前持續生效。PR 0 收尾時決定是否先改回全部拒絕。
+- **規格變更提案（Claude 將於 PR 0 收尾時提出）**：建立行程限定擁有者的 Google 帳號（SPEC §2「不對外開放」），讓陌生 Google 帳號無法建立行程、占用 Firestore 額度。
+- 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
+- 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-25：spike 的 `spikeUsers` 測試區收緊為僅 Google 帳號本人可寫入、照片 ID 限 0–4，避免匿名身分灌入資料。
+- 2026-11-25：停用 spike 中從 Hosting 遠端逐段讀取 `.pmtiles` 的模式，只保留整檔下載後本機讀取，避免 Range 不支援時耗盡 Hosting 每日傳輸額度。
+- 2026-11-25：Codex 遇額度上限後，改用 GPT-6.2 Sol（高）繼續 PR 0。
+- 2026-11-24：第 4 項不接受「只記錄德國側缺圖」，改為在 PR 0 先驗證奧地利＋巴伐利亞合併打包（已通過）；spike 以 Osmosis 0.49.2 合併。
+- 2026-11-24：Firestore 位置選定 `asia-east1`（規劃期多在台灣，旅途中由離線快取補足）。
 - 2026-11-24：Cloudflare 沿用既有帳號（不另開帳號），以命名與禁止刪除規則隔離。
 - 2026-11-24：API key 限制與 App Check 延後到 PR 0 收尾時設定。
 - 2026-11-24：Codex 使用 Windows 桌面版，直接在本機 repo 工作。
@@ -114,3 +151,4 @@ const firebaseConfig = {
 | 日期 | 主題 | 結果 |
 |---|---|---|
 | 2026-11-24 | 可行性評估、規格討論、環境建置 | 規格書 v0.1 → v1.5 定稿；GitHub、Claude 專案、Codex、Firebase、Cloudflare、Windows 開發環境全部就緒 |
+| 2026-11-24～25 | PR 0 指令撰寫與執行（第 1、4、11 項） | PR 0 指令定稿；第 4 項跨國合併通過；第 1 項首次與冷啟動通過；第 11 項 Rules 收緊後部署；發現 SPEC §9 多來源、§13 Range 備援兩項規格議題 |
