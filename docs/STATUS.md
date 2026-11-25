@@ -94,6 +94,8 @@ const firebaseConfig = {
 
 - 2026-11-25：Osmosis 在 Windows 合併奧地利與巴伐利亞 PBF，耗時 4 分 10 秒。Planetiler 重建原範圍，產物 10,088,267 bytes。Freilassing 的道路、街名與建築在 Chrome 同視角比對已補齊，第 4 項 Windows 跨國補驗通過。第 1 項測試檔 41,688,360 bytes 已用本機合併快取完成，兩份跨國檔均通過完整圖磚解碼及本機 preview 檢查。等待 Firebase Hosting 部署核准，iPhone 仍未測。
 
+- 2026-11-25：確認目標為 `travel-map-ba5ce` 後，依擁有者核准部署 Firebase Hosting。正式站清單、三份 PMTiles 的 ETag 與檔頭均核對一致。已發布的 Service Worker 共 782 筆預快取、其中 PMTiles 0 筆。Hosting 的 Range 請求回應 HTTP 200，遠端逐段比對未通過。Firestore Rules 待第 11 項 Emulator 全數通過後另外核准。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

@@ -76,6 +76,19 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 **正式架構建議**　跨國範圍採用複寫時間一致的 Geofabrik 摘要，以 Osmosis 依版本合併，再維持單一 PBF 輸入交給 Planetiler。可用 Freilassing 路網與街名作國界覆蓋的抽查案例。
 
+### Firebase Hosting 部署
+
+2026-11-25 先以 `firebase use --project travel-map-ba5ce` 確認專案，再執行 `firebase deploy --only hosting --project travel-map-ba5ce`。首頁回應 HTTP 200，正式站的 `sw.js` 與本機建置逐位元組相同。其 782 筆預快取項目中有 0 筆 PMTiles。[正式站](https://travel-map-ba5ce.web.app/) · [Service Worker](https://travel-map-ba5ce.web.app/sw.js)
+
+| `/tiles/` 檔案 | 大小（bytes） |
+|---|---:|
+| `manifest.json` | 694 |
+| `salzburg.pmtiles` | 8,567,892 |
+| `salzburg-bayern.pmtiles` | 10,088,267 |
+| `salzburg-chiemgau.pmtiles` | 41,688,360 |
+
+線上清單與本機副本相同，三份 PMTiles 的 ETag 與 CLI 發布紀錄一致，檔頭 127 bytes 也與本機副本相同。正式 Hosting 對三檔的 `Range: bytes=0-126` 請求回應 HTTP 200，且沒有 `Content-Range`。遠端 PMTiles 逐段讀取因此未通過。Windows 本機選檔比對已通過。第 1 項原定流程為整檔下載後從本機儲存讀取，正式站整檔下載及 iPhone 儲存仍待該項實測。[地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
+
 ## 5. Transitous 涵蓋範圍
 
 手動查詢三組市區與兩組城際路線，各自記錄 CORS、分段及路徑。
@@ -159,4 +172,5 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 
 ## 未解決的疑問
 
-- §10.0 第 1 項：Firebase Hosting 部署待擁有者核准。iPhone 的存檔方式、飛航模式重開與兩日保留待實測。
+- §10.0 第 1 項：iPhone 整檔下載、存檔方式、飛航模式重開與兩日保留待實測。
+- 正式 Hosting 已發布，但逐段讀取回應 HTTP 200。比對頁的 Hosting 讀取按鈕待處理。若需重跑第 4 項，使用已驗證的本機選檔流程。
