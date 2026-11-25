@@ -179,7 +179,11 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 本機 Chrome 已以兩種 `navigator.standalone` 狀態驗證介面。Safari 邀請入口可複製代碼，畫面沒有加入按鈕。主畫面入口能從剪貼簿取得同站連結，填名稱並勾選確認後才可送出，換成外站連結會停用送出。
 
-Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案為 136,707,194 bytes，SHA-256 與 CLI 發行資訊相符。`npm run test:emulator` 在本機執行 **28 項，全部通過**，涵蓋 Google 建立、有效邀請、過期／不存在／撤銷邀請、欄位竄改、並行加入時的三人上限、邀請讀寫權限，以及第 3、7 項使用的本人資料路徑。Rules 與新版 Hosting 的發布仍待核准。
+Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案為 136,707,194 bytes，SHA-256 與 CLI 發行資訊相符。最終 `npm run test:emulator` 在本機執行 **31 項，全部通過**，涵蓋 Google 建立、有效邀請、過期／不存在／撤銷邀請、欄位竄改、並行加入時的三人上限及邀請讀寫權限。
+
+第 3、7 項共用的 `spikeUsers/{uid}` 與照片資料維持本人可讀。新增、修改或刪除須由該 UID 以 Google 登入。測試驗證匿名本人仍可讀取，寫入筆記和照片皆被拒絕。Google 本人可寫入照片 ID `0` 至 `4`，ID `5`、`04` 與其他字串被拒。照片資料大小 900,000 bytes 可寫入，900,001 bytes 被拒。
+
+測試通過後，以 `firebase use` 確認 `travel-map-ba5ce`，依擁有者核准發布 Hosting 與 Firestore Rules。Firebase CLI 回報 Rules 編譯及發布成功。正式站首頁、邀請路徑、前端程式與 Service Worker 均核對成功，驗證未下載地圖檔。[第 11 項正式測試頁](https://travel-map-ba5ce.web.app/#test-11)
 
 另以 Windows Chrome 和 Auth／Firestore Emulator 測試實際頁面。擁有者能用模擬 Google 帳號建立行程及邀請。兩個獨立模擬主畫面情境均能匿名加入，關頁重開後 UID 與成員身分仍在，分別使用 popup 和 redirect 連結模擬 Google 帳號後也保持相同 UID，且 Firestore 確認仍為成員。正式 Google 登入、iPhone 冷啟動及隔兩天驗收仍待實機。
 
@@ -215,5 +219,7 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## 未解決的疑問
 
 - §10.0 第 1 項：iPhone 首次下載與飛航模式冷啟動已通過。2026-11-27 10:40 台北時間之後重測兩天保留，再更新最終結果。
-- §10.0 第 11 項：Rules 與新版 Hosting 待發布核准。iPhone 匿名身分保留及 Google 連結待實測。
+- §10.0 第 11 項：iPhone 匿名加入、身分保留及 Google 連結待實測。
+- SPEC §6.2：匿名身分連結 Google 後，`memberAuth` 目前仍為 `'code'`。規格未定義升級後是否更新加入方式，留待 PR 2 決定。
+- SPEC §7.6、第 7 項：規格的前端壓縮門檻為「≤ 900 KB」。本次 Rules 的每張照片上限為 **900,000 bytes**。第 7 項的壓縮程式須使用相同的 900,000 bytes 上限，並在實測報告註明此門檻。
 - SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。

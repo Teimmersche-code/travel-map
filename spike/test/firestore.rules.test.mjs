@@ -208,27 +208,72 @@ test('only owner can manage members and archive, and owner cannot bypass invite 
   await assertSucceeds(deleteDoc(tripDoc(ownerDb)))
 })
 
-test('signed-in user can read and write their own offline note but not another user’s', async () => {
-  const mine = doc(dbFor(guest), 'spikeUsers', guest)
+test('Google user can create, read, update and delete their own offline note', async () => {
+  const mine = doc(dbFor(guest, 'google.com'), 'spikeUsers', guest)
   await assertSucceeds(setDoc(mine, { note: '虛構測試' }))
   await assertSucceeds(updateDoc(mine, { note: '修改' }))
   assert.equal((await assertSucceeds(getDoc(mine))).data().note, '修改')
-  const foreign = doc(dbFor(other), 'spikeUsers', guest)
+  const foreign = doc(dbFor(other, 'google.com'), 'spikeUsers', guest)
   await assertFails(getDoc(foreign))
   await assertFails(updateDoc(foreign, { note: '他人' }))
+  await assertFails(deleteDoc(foreign))
+  await assertSucceeds(deleteDoc(mine))
 })
 
 const photoData = (size) => ({
   data: Bytes.fromUint8Array(new Uint8Array(size)), width: 1, height: 1,
   caption: '', order: 0, createdAt: serverTimestamp(), createdBy: guest
 })
-test('photo sample only accepts owner bytes at or below 900 KB', async () => {
-  const photo = doc(dbFor(guest), 'spikeUsers', guest, 'photos', 'fictional-photo')
+const photoDoc = (db, id) => doc(db, 'spikeUsers', guest, 'photos', id)
+
+test('photo sample only accepts Google owner bytes at or below 900000', async () => {
+  const photo = photoDoc(dbFor(guest, 'google.com'), '0')
   await assertSucceeds(setDoc(photo, photoData(900000)))
   await assertSucceeds(getDoc(photo))
   await assertFails(setDoc(photo, photoData(900001)))
   await assertFails(updateDoc(photo, { createdBy: other }))
-  const foreign = doc(dbFor(other), 'spikeUsers', guest, 'photos', 'fictional-photo')
+  const foreign = photoDoc(dbFor(other, 'google.com'), '0')
   await assertFails(getDoc(foreign))
   await assertFails(setDoc(foreign, photoData(10)))
+  await assertFails(deleteDoc(foreign))
+  await assertSucceeds(deleteDoc(photo))
+})
+
+test('anonymous owner can read their own note and photos but cannot create, update or delete', async () => {
+  const anon = dbFor(guest)
+  const google = dbFor(guest, 'google.com')
+  const note = doc(anon, 'spikeUsers', guest)
+  const photo = photoDoc(anon, '0')
+
+  await assertFails(setDoc(note, { note: '拒絕新增' }))
+  await assertFails(setDoc(photo, photoData(10)))
+  await assertSucceeds(setDoc(doc(google, 'spikeUsers', guest), { note: '可讀取的樣本' }))
+  await assertSucceeds(setDoc(photoDoc(google, '0'), photoData(10)))
+
+  assert((await assertSucceeds(getDoc(note))).exists())
+  assert((await assertSucceeds(getDoc(photo))).exists())
+  await assertFails(updateDoc(note, { note: '拒絕修改' }))
+  await assertFails(updateDoc(photo, { caption: '拒絕修改' }))
+  await assertFails(deleteDoc(note))
+  await assertFails(deleteDoc(photo))
+})
+
+test('Google owner can fill all five numbered photo slots but cannot create a sixth or use other IDs', async () => {
+  const google = dbFor(guest, 'google.com')
+  const ids = ['0', '1', '2', '3', '4']
+  for (const id of ['5', 'fictional-photo', '04']) {
+    await assertFails(setDoc(photoDoc(google, id), photoData(10)))
+  }
+  for (const id of ids) await assertSucceeds(setDoc(photoDoc(google, id), photoData(10)))
+  await assertFails(setDoc(photoDoc(google, '5'), photoData(10)))
+  const photos = await assertSucceeds(getDocs(collection(dbFor(guest), 'spikeUsers', guest, 'photos')))
+  assert.deepEqual(photos.docs.map(photo => photo.id).sort(), ids)
+  await assertSucceeds(updateDoc(photoDoc(google, '4'), { caption: '第五個欄位' }))
+})
+
+test('Google owner cannot update or delete a photo outside the five numbered slots', async () => {
+  await seed(db => setDoc(photoDoc(db, '5'), photoData(10)))
+  const photo = photoDoc(dbFor(guest, 'google.com'), '5')
+  await assertFails(updateDoc(photo, { caption: '拒絕修改' }))
+  await assertFails(deleteDoc(photo))
 })

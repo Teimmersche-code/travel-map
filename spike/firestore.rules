@@ -102,13 +102,23 @@ service cloud.firestore {
         return signedIn() && request.auth.uid == uid;
       }
 
-      allow read, delete: if ownsData();
-      allow create, update: if ownsData() && request.resource.data.keys().hasOnly(['note'])
+      function mayWriteData() {
+        return ownsData() && provider() == 'google.com';
+      }
+
+      allow read: if ownsData();
+      allow delete: if mayWriteData();
+      allow create, update: if mayWriteData() && request.resource.data.keys().hasOnly(['note'])
         && request.resource.data.note is string;
 
       match /photos/{photoId} {
-        allow read, delete: if ownsData();
-        allow create, update: if ownsData()
+        function mayWritePhoto() {
+          return mayWriteData() && photoId in ['0', '1', '2', '3', '4'];
+        }
+
+        allow read: if ownsData();
+        allow delete: if mayWritePhoto();
+        allow create, update: if mayWritePhoto()
           && request.resource.data.keys().hasOnly(['data', 'width', 'height', 'caption', 'order', 'createdAt', 'createdBy'])
           && request.resource.data.createdBy == uid
           && request.resource.data.data is bytes && request.resource.data.data.size() <= 900000

@@ -108,6 +108,8 @@ const firebaseConfig = {
 
 - 2026-11-25：第 1 項 iPhone 12 Pro（實際 iOS 27.0.1）首次下載與飛航模式冷啟動通過。OPFS `createWritable` 存入完整的 41,688,360 bytes，冷啟動未重新下載。結果為有條件通過，預定 2026-11-27 10:40 台北時間之後重測。[實測紀錄](spike-report.md#1-iphone-離線底圖)
 
+- 2026-11-25：`spikeUsers` 筆記及照片改為僅 Google 登入的本人可寫入，照片 ID 限 0 至 4。31 項 Emulator Rules 測試全數通過。確認 `travel-map-ba5ce` 後依核准發布 Hosting 及 Firestore Rules。第 11 項 iPhone 首次加入、兩天保留及 Google 連結待實測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
