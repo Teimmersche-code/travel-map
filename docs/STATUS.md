@@ -188,6 +188,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 7 項完成照片 JPEG 壓縮、EXIF 檢查及 Firestore Bytes 讀回。Windows Chrome 將含合成 EXIF 的 JPEG 從 2,476,868 bytes 壓至 253,928 bytes，讀回內容一致、重新載入後可顯示。iPhone 選取及解碼原生 HEIC 仍待實測。[第 7 項報告](spike-report.md#7-照片處理)
 
+- 2026-11-26：依擁有者核准將第 2、3、7 項發布到 `travel-map-ba5ce` 的 Firebase Hosting。正式站首頁、程式、Service Worker 與地圖清單和本機建置逐位元組一致。783 筆預快取中有 0 筆 PMTiles。iPhone 上的 Google 登入仍等第 11 項匿名重測與 Google 連結完成後再做。[操作手冊](../spike/README.md)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

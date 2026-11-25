@@ -14,6 +14,8 @@
 | 10 | Photon 打字建議 | 未測 | — | — |
 | 11 | 邀請碼加入 | 有條件通過 | 27.0.1 | 2026-11-25 |
 
+2026-11-26 第 2、3、7 項經核准發布到 `travel-map-ba5ce` 的 Firebase Hosting。首頁、程式、Service Worker 與地圖清單均與本機建置逐位元組一致。Service Worker 有 783 筆預快取，PMTiles 為 0 筆。這三項的表列結果以 iPhone 實機為準。[正式網站](https://travel-map-ba5ce.web.app/)
+
 ## 1. iPhone 離線底圖
 
 在主畫面 App 下載約 40 MB 的檔案，記錄儲存方式與大小。飛航模式冷啟動後縮放，隔兩天重測。
