@@ -21,7 +21,7 @@ npm run preview
 2. 在「本機 PMTiles」選取 `dist-tiles/salzburg.pmtiles`。預期兩圖出現相同視角。移動或縮放任一張，確認另一張同步。
 3. 點「薩爾斯堡」，等兩張圖的街道和文字出現，按「記錄目前視角與圖徵」。再點「Freilassing（德國側）」並重複記錄。結果會列出每張圖的中心、縮放級別、交通與建築圖徵數，以及可見街名。這些數字會隨畫面大小改變，請在同一裝置比較。
 4. 在「觀察紀錄」填寫結果，再點「複製結果」。清單的位元組數須與實際檔案一致。Windows 瀏覽器離線時可取消「顯示線上底圖」，選本機檔檢查文字及圖示；iPhone 持久儲存與隔兩天冷啟動另由第 1 項驗證。
-5. 比對部署檔時可點「讀取 Hosting 跨境比對檔」或「讀取 Hosting 奧地利基準檔」。此操作會讀取清單與當前畫面需要的檔案區段。開發與預覽皆固定使用 5173，測 Service Worker 或 `/tiles/` 時請使用建置後的 preview。
+5. 若裝置已有檔案，直接在「本機 PMTiles」選取。若需要部署版本，點「下載跨境比對檔（約 10 MB）」一次，等整個檔案下載完成，再用「本機 PMTiles」選它。開啟比對頁、移動地圖和選檔都只會從本機讀取 PMTiles。開發與預覽皆固定使用 5173，測 Service Worker 或 `/tiles/` 時請使用建置後的 preview。
 
 產生的地圖使用 OpenStreetMap 資料與 OpenMapTiles schema。Positron 樣式、glyphs 和 sprites 源自 OpenFreeMap。測試頁保留來源標示。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [OpenMapTiles](https://openmaptiles.org/) · [OpenFreeMap 授權說明](https://openfreemap.org/)
 

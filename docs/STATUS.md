@@ -96,6 +96,8 @@ const firebaseConfig = {
 
 - 2026-11-25：確認目標為 `travel-map-ba5ce` 後，依擁有者核准部署 Firebase Hosting。正式站清單、三份 PMTiles 的 ETag 與檔頭均核對一致。已發布的 Service Worker 共 782 筆預快取、其中 PMTiles 0 筆。Hosting 的 Range 請求回應 HTTP 200，遠端逐段比對未通過。Firestore Rules 待第 11 項 Emulator 全數通過後另外核准。
 
+- 2026-11-25：移除 spike 的 Hosting PMTiles 逐段讀取，改為手動整檔下載後選取本機檔。新版已重新建置，待核准發布。補查 HEAD 看到 gzip，無法確認 Range 失敗的根因。流量估算與 SPEC §13 備援限制見 [技術驗證報告](spike-report.md)。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

@@ -89,6 +89,22 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 線上清單與本機副本相同，三份 PMTiles 的 ETag 與 CLI 發布紀錄一致，檔頭 127 bytes 也與本機副本相同。正式 Hosting 對三檔的 `Range: bytes=0-126` 請求回應 HTTP 200，且沒有 `Content-Range`。遠端 PMTiles 逐段讀取因此未通過。Windows 本機選檔比對已通過。第 1 項原定流程為整檔下載後從本機儲存讀取，正式站整檔下載及 iPhone 儲存仍待該項實測。[地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
+正式站回應有 `Accept-Ranges: bytes`。以 `Accept-Encoding: gzip` 送出一次 HEAD，回應包含 `Content-Encoding: gzip`、`Vary: x-fh-requested-host, accept-encoding`。這次 HEAD 有 611 bytes 回應標頭及 0 bytes 內容。部署後先前的小範圍請求顯示，gzip 與 identity 兩種編碼都可能回應 HTTP 200。Hosting 或 CDN 的壓縮及轉碼可能影響 Range 行為，根因尚未確認。
+
+新版 spike 的 PMTiles 協定僅接受已註冊的本機檔案。比對頁保留手動整檔下載連結，使用者下載完成後自行選檔。重新建置後，以 Windows Chrome 驗證開頁、選檔、切換比對視角及離線重載都發出 0 次 `/tiles/` 請求，Service Worker 也未預快取 PMTiles。新版待擁有者核准發布。SPEC §13 的自建 PMTiles Hosting 備援需要有效的遠端逐段讀取，本次測得的 Hosting 回應無法直接支援此備援。
+
+#### 2026-11-25 官方站流量估算
+
+| 驗證內容 | 程式讀取或可重建的內容量 |
+|---|---:|
+| 首頁、清單、Service Worker 各兩次（以解碼後檔案大小估計） | 157,226 bytes |
+| 5 次 curl Range 探測（每次到 2,048 bytes 時中止） | 10,240 bytes |
+| 3 份檔頭比對（每份取 127 bytes 後取消） | 381 bytes |
+| HEAD（含本次確認壓縮的請求） | 0 bytes 內容 |
+| 可重建的小計 | 約 167,847 bytes（0.17 MB） |
+
+上述估算含 ETag 及檔頭驗證。雜湊來自 CLI 本機發布紀錄和回應標頭。另有一次早期串流在判定 Range 回應異常後中止，其已接收但未讀取的位元組沒有量測。HTTP 標頭、壓縮和取消前的網路緩衝會影響實際用量。相對於每日 360 MB，這批可重建內容約占 0.05%。Firebase 的當日總用量及其他裝置用量待查。各次 Range 探測均中止，未完成任何 PMTiles 整檔下載。
+
 ## 5. Transitous 涵蓋範圍
 
 手動查詢三組市區與兩組城際路線，各自記錄 CORS、分段及路徑。
@@ -173,4 +189,4 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## 未解決的疑問
 
 - §10.0 第 1 項：iPhone 整檔下載、存檔方式、飛航模式重開與兩日保留待實測。
-- 正式 Hosting 已發布，但逐段讀取回應 HTTP 200。比對頁的 Hosting 讀取按鈕待處理。若需重跑第 4 項，使用已驗證的本機選檔流程。
+- SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。新版比對頁改用整檔下載後選取本機檔案，修正待部署核准。
