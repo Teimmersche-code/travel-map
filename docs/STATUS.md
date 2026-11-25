@@ -163,6 +163,8 @@ const firebaseConfig = {
 
 - 2026-11-25：完成第 5、6、9、10 項測試頁與操作步驟。Windows Chrome 完成本機操作、路徑繪製、節流、快取與 Worker handler 驗證。Transitous、Nominatim、Photon 的少量正式查詢確認 CORS 可讀，短網址六項單元測試通過。第 6 項維持擁有者單一裝置直連，跨裝置節流留待 PR 3 前討論。待一次核准 Hosting 與 `travel-map-shortlink` Worker 部署，四項 iPhone 實測仍未測。[技術驗證報告](spike-report.md)
 
+- 2026-11-25：依擁有者核准發布第 5、6、9、10 項。Firebase Hosting 在確認 `travel-map-ba5ce` 後發布，四頁可開啟，Service Worker 的 783 筆預快取中有 0 筆 PMTiles。擁有者重新授權 Wrangler 後，確認既有 3 個 Workers 無同名，發布 `travel-map-shortlink`。Worker 允許 Hosting 來源，拒絕其他來源及非 Google 網址。慕尼黑奧林匹克公園和維也納博物館的公開短網址在線上 Worker 均回傳 HTTP 502，同兩筆在 Windows 的相同處理程式皆能完成 302 → 200，使用模擬上游回應的本機 Workers 執行環境也能成功解析。第 9 項雲端實際轉址未通過，根因待查，iPhone 尚未測。[Hosting](https://travel-map-ba5ce.web.app/) · [Worker](https://travel-map-shortlink.viatharos.workers.dev/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
