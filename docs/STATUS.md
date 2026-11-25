@@ -8,6 +8,12 @@
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
 - PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
 
+## 交接規則（2026-11-26 起）
+- **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
+- **Claude 開新對話時**：先用 git 抓取 repo，讀最近修改過 `docs/STATUS.md` 的分支（`git log --all -1 -- docs/STATUS.md`），確認狀態後才回覆。不靠專案知識或舊對話搜尋判斷進度。舊對話只用來查本檔沒記到的討論細節，引用時要註明。
+- **寫入分工**：Codex 只寫「實作紀錄」；其他區塊由 Claude 直接 commit 並 push，不經擁有者轉交。詳見 `AGENTS.md`「分支與 STATUS 共同編輯」。
+- **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
+
 ## 下一步（只有一件）
 擁有者在 iPhone 實測第 5、6、9、10 項，依 `spike/README.md` 各項步驟（Hosting 與 Worker 皆已部署）。
 
@@ -121,6 +127,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-26：交接流程修正。原因：專案知識只同步 `main`，PR 0 期間一直是舊版；STATUS 由 Claude 撰寫、擁有者轉交 Codex 寫入，曾因指令不清而沒有寫進 repo；Claude 開新對話時先搜尋舊對話，誤判進度。改為：repo 為唯一依據，Claude 開場直接讀 repo，STATUS 除「實作紀錄」外由 Claude 直接 push。對話切分頻率維持不變（擁有者考量長對話的 token 效率與回覆品質）。
 - 2026-11-26：第 9 項 Worker 改為「轉址目的地已是完整 Maps 網址即回傳，不再請求」。原因：Google 對 Cloudflare 出口 IP 讀取 `www.google.com/maps` 回傳 `/sorry/` 封鎖頁；`maps.app.goo.gl` 轉址本身未被封鎖。不需改規格。
 - 2026-11-26：接受短網址解析的長期風險（本 App 為長期多次使用，`maps.app.goo.gl` 未來也可能封鎖 Cloudflare）。設計原則：失效時明確顯示；可改走 Safari 繞路（Google Maps App 分享 →「以 Safari 開啟」→ 網頁版再分享，擁有者已在 iPhone 確認可取得含 `!3d!4d` 的完整網址）或名稱／地址搜尋；解析服務保持可替換（其他免費主機或 iPhone 捷徑「展開 URL」）。目前不加入捷徑測試。
 - 2026-11-25：第 6 項維持瀏覽器直連 Nominatim 與本機節流（單一裝置測試即符合政策）；跨裝置節流列為 PR 3 前的規格議題。
