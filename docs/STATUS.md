@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6、9、10 項已部署（Hosting 與 Worker），待 iPhone 實測。
+**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6、9、10 項已部署（Hosting 與 Worker），待 iPhone 實測；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
 
 - 規格書版本：`docs/SPEC.md` v1.5（2026-11-24 定稿）
 - 出發日：2027-04-30
@@ -19,7 +19,7 @@
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. 第 5、6、9、10 項 iPhone 實測（11/27 前完成）。
-2. 同時，Codex 實作第 2、3、7 項並在 Windows 主機驗證；可部署，但 **iPhone 上的 Google 登入要等第 11 項重測完成後才做**。
+2. ~~Codex 實作第 2、3、7 項並在 Windows 主機驗證~~（2026-11-26 完成並部署）。**iPhone 上的 Google 登入要等第 11 項重測完成後才做**；第 2 項測 `web.app` 前，需先在 Google OAuth 用戶端加入對應的重新導向 URI（見 `spike/README.md`）。
 3. **2026-11-27**：10:40（台北）之後重測第 1 項；13:46（台北）之後重測第 11 項，接著做第 11 項的 popup／redirect 連結 Google。
 4. 第 2、3、7 項 iPhone 實測。
 5. 第 8 項（App Check）於 PR 0 收尾時執行。
@@ -40,12 +40,12 @@
 | # | 項目 | 狀態 |
 |---|---|---|
 | 1 | iPhone 離線底圖 | 首次下載與飛航模式冷啟動通過（iPhone 12 Pro、iOS 27.0.1、OPFS createWritable、persist() true）；待 11/27 10:40 後重測 |
-| 2 | 主畫面 App 的 Google 登入 | 未開始 |
-| 3 | Firestore 離線快取 | 未開始 |
+| 2 | 主畫面 App 的 Google 登入 | Windows Chrome＋Auth Emulator：popup／redirect × 兩個 authDomain 四組皆成功，關頁重開 UID 一致；已部署。匿名身分時登入按鈕停用，不影響第 11 項；待 iPhone 實測 |
+| 3 | Firestore 離線快取 | Windows：離線重開可讀、離線修改回線後另一情境收到新值；Rules 31 項通過；已部署；待 iPhone 實測 |
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
 | 5 | Transitous 涵蓋範圍 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
 | 6 | Nominatim 搜尋與地址定位 | 已部署，主機驗證完成（單一裝置直連、節流、快取）；待 iPhone 實測 |
-| 7 | 照片處理 | 未開始 |
+| 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
 | 9 | Google Maps 短網址解析 | Worker 已部署並修正（Google 封鎖 Cloudflare 讀取地圖頁，改為取得完整網址即回傳）；8 項單元測試通過，Windows Chrome 實際轉址 2 筆通過；待 iPhone 5 筆短網址（含奧地利、德國）實測 |
 | 10 | Photon 打字建議 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
