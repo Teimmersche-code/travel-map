@@ -52,7 +52,7 @@ Windows Chrome 搭配 Authentication Emulator，popup、redirect 與兩種網域
 
 在線讀取、飛航模式冷啟動、離線修改欄位、恢復網路，在 Windows Chrome 確認修改。
 
-觀察及遇到的問題：待測。
+Windows Chrome 與 Firestore Emulator 以兩個獨立瀏覽器情境登入同一模擬 Google 帳號。第一個情境讀取伺服器備註後，切成離線、關閉分頁並重開，從 IndexedDB 讀到同一備註。以 `updateDoc` 更新備註欄位後，第一個情境顯示 `hasPendingWrites=true`，第二個情境仍顯示原值。回線後第一個情境顯示伺服器來源及 `hasPendingWrites=false`，第二個情境自動收到新值。沿用既有的本人讀寫權限，31 項 Emulator Rules 測試全數通過。[第 3 項操作手冊](../spike/README.md#第-3-項firestore-離線快取)
 
 對正式架構的影響：離線讀寫與跨裝置同步待實測。
 

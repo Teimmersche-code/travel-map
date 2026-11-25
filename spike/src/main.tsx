@@ -4,6 +4,7 @@ import { onIdTokenChanged } from 'firebase/auth'
 import { Comparison } from './comparison'
 import { OfflineMap } from './offline-map'
 import { GoogleAuthTest, googleRedirectKey } from './google-auth-test'
+import { FirestoreCacheTest } from './firestore-cache-test'
 import { InviteTest } from './invite-test'
 import { TransitTest } from './transit-test'
 import { NominatimTest } from './nominatim-test'
@@ -68,6 +69,7 @@ function TestPage({ id, incoming }: { id: number, incoming?: InviteCode }) {
     <a href={incoming ? '/' + location.search : '#'}>回到測試首頁</a><h2>{id}. {items[id - 1]}</h2>
     {id === 1 ? <OfflineMap record={record}/> :
       id === 2 ? <GoogleAuthTest record={record}/> :
+      id === 3 ? <FirestoreCacheTest record={record}/> :
       id === 4 ? <Comparison record={record}/> :
       id === 5 ? <TransitTest record={record}/> :
       id === 6 ? <NominatimTest record={record}/> :

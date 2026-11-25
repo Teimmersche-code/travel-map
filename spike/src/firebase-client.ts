@@ -1,6 +1,9 @@
 import { initializeApp } from 'firebase/app'
 import { browserPopupRedirectResolver, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth'
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  CACHE_SIZE_UNLIMITED, connectFirestoreEmulator, initializeFirestore,
+  persistentLocalCache, persistentMultipleTabManager, type Firestore
+} from 'firebase/firestore'
 import { firebaseConfig } from './firebase-config'
 
 export const authDomains = [firebaseConfig.authDomain, 'travel-map-ba5ce.web.app'] as const
@@ -26,7 +29,11 @@ if (localEmulator) connectAuthEmulator(auth, 'http://127.0.0.1:9099')
 let firestore: Firestore | undefined
 export function spikeFirestore() {
   if (!firestore) {
-    firestore = getFirestore(app)
+    firestore = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED, tabManager: persistentMultipleTabManager()
+      })
+    })
     if (localEmulator) connectFirestoreEmulator(firestore, '127.0.0.1', 8080)
   }
   return firestore

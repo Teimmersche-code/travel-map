@@ -184,6 +184,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 2 項完成 popup、redirect 與兩個 `authDomain` 的切換。Windows Chrome 搭配 Auth Emulator 跑通四種組合及關頁重開後的 UID 比對。正式 Google 與 iPhone 主畫面仍待實測。[第 2 項報告](spike-report.md#2-主畫面-google-登入)
 
+- 2026-11-26：第 3 項完成 IndexedDB 持久快取與備註欄位更新。Windows Chrome 搭配 Emulator 確認離線關頁重開能讀取、離線更新進入待同步，回線後第二個獨立情境收到新值。31 項 Rules 測試全數通過，iPhone 飛航模式仍待實測。[第 3 項報告](spike-report.md#3-firestore-離線快取)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

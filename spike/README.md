@@ -35,6 +35,13 @@
 3. 從 App 切換器關閉 App，再由主畫面圖示開啟。回到本項點「比對上次登入身分」。預期顯示同一 Google 帳號及相同 UID 末四碼。記下實際 iOS 版本，複製冷啟動結果。
 4. 先登出，依相同步驟測同一網域的 redirect，再把網域切換為 `travel-map-ba5ce.web.app` 測 popup 和 redirect。四組各自複製登入與冷啟動結果。測完選定要供第 3、7 項使用的一組登入方式及網域，再用相同 Google 測試帳號保持登入。
 
+## 第 3 項　Firestore 離線快取
+
+1. 第 11 項重測與 Google 連結完成後，在 iPhone 主畫面 App 和 Windows Chrome 用同一個 Google 測試帳號登入，進入「Firestore 離線快取」。核對兩邊的 UID 末四碼。若尚無資料，在 iPhone 點「建立測試備註」。等兩邊顯示同一備註及「伺服器，hasPendingWrites=false」。
+2. iPhone 開啟飛航模式並關閉 Wi-Fi。從 App 切換器關掉 App，再由主畫面圖示開啟。回到「Firestore 離線快取」，預期顯示同一備註及「本機快取，hasPendingWrites=false」。
+3. 在 iPhone 輸入不同的虛構備註，點「更新備註欄位」。預期 iPhone 立即顯示新備註及 `hasPendingWrites=true`，Windows Chrome 仍顯示原備註。填實際 iOS 版本並複製離線結果。
+4. 關閉飛航模式並恢復網路，維持兩邊都在本頁。預期 iPhone 變成「伺服器，hasPendingWrites=false」，Windows Chrome 自動顯示相同的新備註。複製 iPhone 的回線結果。
+
 ## 第 4 項　Windows 打包與比對
 
 以下命令從 repo 根目錄執行。下載前請擁有者先核准用量。2026-11-24 查得首次打包共約 2.36 GB，其中奧地利 OSM 816 MB、Planetiler 93 MB、世界水域 934 MB、Natural Earth 433 MB、湖泊中心線 81 MB。另有字型及圖示來源包約 61.63 MB。估計需預留 10–15 GB 給快取、建置暫存與輸出。[Geofabrik 奧地利](https://download.geofabrik.de/europe/austria.html) · [Planetiler v0.10.2](https://github.com/onthegomap/planetiler/releases/tag/v0.10.2) · [OpenFreeMap 公開資產](https://assets.openfreemap.com/files.txt)
