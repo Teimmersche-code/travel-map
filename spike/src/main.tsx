@@ -5,6 +5,7 @@ import { Comparison } from './comparison'
 import { OfflineMap } from './offline-map'
 import { GoogleAuthTest, googleRedirectKey } from './google-auth-test'
 import { FirestoreCacheTest } from './firestore-cache-test'
+import { PhotoTest } from './photo-test'
 import { InviteTest } from './invite-test'
 import { TransitTest } from './transit-test'
 import { NominatimTest } from './nominatim-test'
@@ -73,6 +74,7 @@ function TestPage({ id, incoming }: { id: number, incoming?: InviteCode }) {
       id === 4 ? <Comparison record={record}/> :
       id === 5 ? <TransitTest record={record}/> :
       id === 6 ? <NominatimTest record={record}/> :
+      id === 7 ? <PhotoTest record={record}/> :
       id === 9 ? <ShortlinkTest record={record}/> :
       id === 10 ? <PhotonTest record={record}/> :
       id === 11 ? <InviteTest record={record} incoming={incoming} standalone={device.standalone === true}/> :

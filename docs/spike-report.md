@@ -145,7 +145,7 @@ Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才
 
 實機選取 HEIC，記錄輸入類型、JPEG 大小、EXIF 檢查與 Firestore 讀回結果。
 
-觀察及遇到的問題：待測。
+Windows Chrome 使用含合成 EXIF 的 2,476,868 bytes JPEG，經 Canvas 重編碼後為 253,928 bytes、1280 × 960 px，未發現 EXIF APP1 區段。寫入 Firestore Emulator 為 Bytes，從伺服器讀回後逐位元組相同，重新載入頁面也能讀回並顯示。沿用每張照片 900,000 bytes 的既有 Rules，Chrome 使用的合成 JPEG 只驗證壓縮及儲存流程。[第 7 項操作手冊](../spike/README.md#第-7-項照片處理)
 
 對正式架構的影響：iOS 照片解碼與壓縮上限待實測。
 

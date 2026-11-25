@@ -186,6 +186,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 3 項完成 IndexedDB 持久快取與備註欄位更新。Windows Chrome 搭配 Emulator 確認離線關頁重開能讀取、離線更新進入待同步，回線後第二個獨立情境收到新值。31 項 Rules 測試全數通過，iPhone 飛航模式仍待實測。[第 3 項報告](spike-report.md#3-firestore-離線快取)
 
+- 2026-11-26：第 7 項完成照片 JPEG 壓縮、EXIF 檢查及 Firestore Bytes 讀回。Windows Chrome 將含合成 EXIF 的 JPEG 從 2,476,868 bytes 壓至 253,928 bytes，讀回內容一致、重新載入後可顯示。iPhone 選取及解碼原生 HEIC 仍待實測。[第 7 項報告](spike-report.md#7-照片處理)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
