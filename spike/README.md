@@ -1,12 +1,12 @@
 # PR 0 技術驗證操作手冊
 
-測試順序依序為第 4 項、核准部署、第 1 與 11 項首次測試、第 2、3、5、6、7、9、10 項、第 1 與 11 項隔兩天重測，最後執行第 8 項。每項在測試頁填寫觀察、按「複製結果」並貼回給實作者。兩天從各項在 iPhone 首次成功時起算。[驗收標準](../docs/SPEC.md#100-pr-0技術驗證開工前必做)
+測試順序依序為第 4 項、核准部署、第 1 與 11 項首次測試、第 2、3、5、6、7、9、10 項、第 1 與 11 項隔兩天重測，最後執行第 8 項。每項在測試頁填寫觀察，從「設定 → 一般 → 關於本機」手動填寫實際 iOS 版本，再按「複製結果」貼回。頁首的 UA OS 版本及 Safari Version 僅供參考。兩天從各項在 iPhone 首次成功時起算。[驗收標準](../docs/SPEC.md#100-pr-0技術驗證開工前必做)
 
 ## 第 1 項　iPhone 離線底圖
 
 ### 首次下載
 
-1. 待第 1 項發布後，用 iPhone Safari 開啟正式網站。按「分享」→「加入主畫面」。若有「打開為網頁 App」選項，請開啟。回到主畫面，點「地圖驗證」圖示，確認頁首顯示主畫面模式，再點「iPhone 離線底圖」。[正式網站](https://travel-map-ba5ce.web.app/)
+1. 用 iPhone Safari 開啟正式網站。按「分享」→「加入主畫面」。若有「打開為網頁 App」選項，請開啟。回到主畫面，點「地圖驗證」圖示，確認頁首顯示主畫面模式，再點「iPhone 離線底圖」。[正式網站](https://travel-map-ba5ce.web.app/)
 2. 等畫面顯示「離線頁面已快取」及「開頁讀取既有檔案」。首次應顯示沒有已存檔案。已有檔案時可先點「檢查已存檔案」，有完整檔案就可以接著測冷啟動。
 3. 連上 Wi-Fi，按一次「首次下載（約 42 MB）」。確認頁面顯示下載 bytes 和總大小，並在完成後顯示「完整」、實際和清單大小各 **41,688,360 bytes**、採用的儲存方式與存入時間。若出現「不完整」或失敗，按「複製結果」回報。下載與儲存成功後，底圖應顯示薩爾斯堡街道及地名。
 4. 點「Freilassing（德國側）」確認德國側街網，再用兩指縮放或地圖的加減按鈕。填寫觀察後按「複製結果」，把首次結果貼回。
@@ -55,3 +55,34 @@ Osmosis 安裝核准後，從官方 GitHub 發行頁下載 ZIP，解壓到使用
 ```
 
 `-CacheOnly` 沿用已驗證的現有來源及合併 PBF，並關閉 Planetiler 下載。快取缺檔時會停止。建置後的實機測試檔路徑為 `/tiles/salzburg-chiemgau.pmtiles`。
+
+## 第 11 項　邀請碼加入
+
+### Windows 主機
+
+在 `spike/` 執行下列命令。首次安裝 Firestore Emulator 前先核准下載。測試只會連到本機的 `127.0.0.1:8080`，使用虛構資料。
+
+```powershell
+npm ci
+npm run test:emulator
+```
+
+若要在本機開測試頁，可另外啟動 Auth 與 Firestore Emulator，並從 `http://localhost:5173/?emulator=1#test-11` 開啟。此網址會使用本機的模擬帳號和資料。
+
+```powershell
+firebase emulators:start --only auth,firestore --project travel-map-ba5ce
+# 另一個終端機，在 spike/ 執行
+npm run preview
+```
+
+### iPhone 首次及隔兩天重測
+
+等第 11 項的 Hosting 與 Rules 各自核准並發布後，使用下列步驟。測試成員檢查時保持連線，頁面會向 Firestore 確認。
+
+1. 擁有者在網站首頁點「邀請碼加入」→「Google 登入」，以擁有者帳號登入。輸入虛構行程名稱與顯示名稱，點「建立測試行程」→「建立邀請」。預期看到行程的成員資格、約七天的邀請期限和邀請連結。使用「分享邀請」或「複製邀請連結」私下傳給測試旅伴。
+2. 旅伴在 iPhone Safari 開啟邀請連結。預期只看到主畫面安裝指引及「複製邀請碼」。點「複製邀請碼」，依指引加入主畫面並從圖示開啟 App。
+3. 從首頁點「邀請碼加入」→「我有邀請碼」→「從剪貼簿讀取」。允許 Safari 的貼上提示，或在欄位手動貼上。欄位可接受完整同站連結或 `行程 ID/邀請碼`。勾選確認並填虛構顯示名稱，再點「加入行程」。預期頁首顯示匿名身分，頁面顯示 Firestore 已確認成員資格。
+4. 從 App 切換器關閉 App，再由主畫面圖示開啟。點「邀請碼加入」後預期讀回同一 UID 和成員。點「檢查成員資格」，記錄結果並按「複製結果」。隔兩天再做一次冷啟動，確認匿名 UID 和成員資格還在。
+5. 匿名保留重測完成後，點「連結 Google（popup）」或「連結 Google（redirect）」。使用擁有者以外、尚未連結到其他 Firebase 使用者的 Google 帳號。預期回到 App 後 UID 不變，Firestore 仍確認為成員，且頁首顯示 Google。兩種方式各用獨立的匿名測試身分及不同的 Google 測試帳號，成功或失敗都請複製結果。
+
+目前使用 Firebase 預設 `authDomain`。iPhone 主畫面上的 popup 和 redirect 都須實測，redirect 可能受瀏覽器跨站儲存限制影響。[Firebase 帳號連結](https://firebase.google.com/docs/auth/web/account-linking) · [Firebase redirect 文件](https://firebase.google.com/docs/auth/web/redirect-best-practices)

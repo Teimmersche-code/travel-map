@@ -102,6 +102,10 @@ const firebaseConfig = {
 
 - 2026-11-25：第 1 項測試頁與操作步驟已完成。Windows Chrome 用本機 gzip 串流驗證 41,688,360 bytes 檔案及四種儲存方式，離線重新開頁無地圖下載，可讀回並縮放。截短下載和截短已存檔均能辨識。新版等 Hosting 部署核准，iPhone 實機仍未測。第 11 項於第 1 項部署後進行。
 
+- 2026-11-25：第 1 項已依核准發布至 `travel-map-ba5ce` Hosting。正式站首頁、程式及 Service Worker 與本機建置相同，iPhone 冷啟動與兩日重測待實機。[第 1 項](https://travel-map-ba5ce.web.app/#test-1)
+
+- 2026-11-25：第 11 項 Firestore Emulator 1.22.0 共 28 項 Rules 測試全數通過。Windows Chrome 以模擬帳號驗證擁有者邀請、匿名加入、重開及 popup／redirect 連結後 UID 和成員資格不變。另修正頁首版本讀值並加入實際 iOS 版本手填欄位。新版 Hosting 與 Rules 待核准部署，iPhone 實機仍未測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

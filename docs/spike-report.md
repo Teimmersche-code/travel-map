@@ -24,7 +24,7 @@ Windows 已備妥 `/tiles/salzburg-chiemgau.pmtiles`（41,688,360 bytes）。本
 
 Windows Chrome 使用本機副本，模擬無 `Content-Length` 的 gzip 回應。分別驗證 OPFS `createWritable`、OPFS Worker `createSyncAccessHandle`、Cache Storage 與 IndexedDB Blob，依序模擬前面的寫法不可用，四組均能存入完整的 41,688,360 bytes。關頁後離線重新開頁，每組均能讀回檔案及縮放地圖。初次進頁、自動讀回及手動檢查都發出 0 次 `/tiles/` 請求。另驗證重新下載收到少 1 byte 時顯示「不完整」並保留原檔，已存 OPFS 檔被截短後，手動檢查會顯示「不完整」並停止繪圖。
 
-Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。以上為本機主機驗證。新版等待 Hosting 部署核准，實際 iPhone 儲存方式及隔兩天重測結果留待實機填寫。
+Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。2026-11-25 在確認 `travel-map-ba5ce` 後，依核准只發布 Hosting。正式站首頁、程式及 Service Worker 與本機建置相同，這次核對未請求地圖檔。實際 iPhone 儲存方式、冷啟動及隔兩天重測結果留待實機填寫。[第 1 項測試頁](https://travel-map-ba5ce.web.app/#test-1)
 
 對正式架構的影響：離線檔的儲存方式待兩次實測。
 
@@ -163,13 +163,21 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 先跑 Emulator 測試，再以主畫面 App 加入、冷啟動、隔兩天重測，最後驗證升級後的 UID 與成員資格。
 
-觀察及遇到的問題：待測。
+第 11 項包含擁有者 Google 登入及建立虛構行程、7 天邀請、Safari 安裝引導及複製、主畫面剪貼簿確認及匿名加入、popup 和 redirect 連結。複製邀請碼時包含行程 ID，讓旅伴可定位行程文件。升級時保留原本的 `memberAuth` 加入方式，另用 Google provider、相同 UID 與 Firestore 讀回確認連結結果。
 
-對正式架構的影響：身分保存及升級方式待 Emulator 與 iPhone 驗證。
+本機 Chrome 已以兩種 `navigator.standalone` 狀態驗證介面。Safari 邀請入口可複製代碼，畫面沒有加入按鈕。主畫面入口能從剪貼簿取得同站連結，填名稱並勾選確認後才可送出，換成外站連結會停用送出。
+
+Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案為 136,707,194 bytes，SHA-256 與 CLI 發行資訊相符。`npm run test:emulator` 在本機執行 **28 項，全部通過**，涵蓋 Google 建立、有效邀請、過期／不存在／撤銷邀請、欄位竄改、並行加入時的三人上限、邀請讀寫權限，以及第 3、7 項使用的本人資料路徑。Rules 與新版 Hosting 的發布仍待核准。
+
+另以 Windows Chrome 和 Auth／Firestore Emulator 測試實際頁面。擁有者能用模擬 Google 帳號建立行程及邀請。兩個獨立模擬主畫面情境均能匿名加入，關頁重開後 UID 與成員身分仍在，分別使用 popup 和 redirect 連結模擬 Google 帳號後也保持相同 UID，且 Firestore 確認仍為成員。正式 Google 登入、iPhone 冷啟動及隔兩天驗收仍待實機。
+
+對正式架構的影響：本機已證實 Firestore 可以在不同登入 provider 下保留同一 UID 的行程權限。主畫面 App 的實際保存與可用的 Google 連結方式，須以 iPhone 重測結果決定。
 
 ## 最低 iOS 版本建議
 
-待記錄實際通過的裝置與系統版本。
+等待 iPhone 實測。頁首分別顯示 UA 推得的 OS 版本和 Safari `Version/`，兩者僅作為診斷資訊。驗收表的 iOS 版本以使用者從「設定 → 一般 → 關於本機」填寫的實際版本為準。
+
+以使用者提供的 UA 片段測試，`iPhone OS 18_7` 顯示 18.7，`Version/27.0.1` 顯示 27.0.1，手填值獨立保留在複製結果。沒有 `Version/` 時顯示「未提供」，實際版本空白時會在複製文字留下填寫處。
 
 ## 檔案大小紀錄
 
@@ -195,4 +203,5 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## 未解決的疑問
 
 - §10.0 第 1 項：iPhone 整檔下載、存檔方式、飛航模式重開與兩日保留待實測。
+- §10.0 第 11 項：Rules 與新版 Hosting 待發布核准。iPhone 匿名身分保留及 Google 連結待實測。
 - SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。

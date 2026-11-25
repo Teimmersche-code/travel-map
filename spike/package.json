@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build && node scripts/stage-tiles.mjs",
+    "test:rules": "node --test test/firestore.rules.test.mjs",
+    "test:emulator": "firebase emulators:exec --only firestore --project travel-map-ba5ce \"npm run test:rules\"",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -16,6 +18,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "~5.9.3",
