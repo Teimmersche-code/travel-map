@@ -12,7 +12,7 @@
 | 8 | App Check | 未測 | — | — |
 | 9 | Google Maps 短網址 | 未測 | — | — |
 | 10 | Photon 打字建議 | 未測 | — | — |
-| 11 | 邀請碼加入 | 未測 | — | — |
+| 11 | 邀請碼加入 | 有條件通過 | 27.0.1 | 2026-11-25 |
 
 ## 1. iPhone 離線底圖
 
@@ -187,7 +187,19 @@ Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案�
 
 另以 Windows Chrome 和 Auth／Firestore Emulator 測試實際頁面。擁有者能用模擬 Google 帳號建立行程及邀請。兩個獨立模擬主畫面情境均能匿名加入，關頁重開後 UID 與成員身分仍在，分別使用 popup 和 redirect 連結模擬 Google 帳號後也保持相同 UID，且 Firestore 確認仍為成員。正式 Google 登入、iPhone 冷啟動及隔兩天驗收仍待實機。
 
-對正式架構的影響：本機已證實 Firestore 可以在不同登入 provider 下保留同一 UID 的行程權限。主畫面 App 的實際保存與可用的 Google 連結方式，須以 iPhone 重測結果決定。
+### iPhone 實機首次結果
+
+裝置為 iPhone 12 Pro，實際 iOS 27.0.1。主畫面 App 的 `navigator.standalone` 與 `display-mode: standalone` 皆為 `true`。
+
+| 步驟 | 結果 |
+|---|---|
+| 擁有者在 Windows Chrome 以 Google 登入 | 成功建立虛構行程及邀請。成員資格、約 7 天期限及邀請連結均正常顯示。 |
+| iPhone Safari 開啟邀請連結 | `standalone=false`，只顯示安裝指引與「複製邀請碼」，畫面沒有加入按鈕。「已複製」提示正常。 |
+| 主畫面 App 首次加入 | 第一次讀取剪貼簿顯示「剪貼簿未包含本站邀請連結或邀請碼」，擁有者確認是剪貼簿未複製到邀請碼的操作失誤。重新複製後讀取成功，匿名登入並加入，Firestore 確認成員資格。首次成功於 `2026-11-25T05:46:23Z`。 |
+| 同日冷啟動 | 於 `2026-11-25T05:51:15Z` 從 App 切換器關閉後重開。開頁和手動檢查皆讀回同一 UID（末四碼 Z1z2），Firestore 確認成員資格。 |
+| 隔兩天重測及連結 Google | 待 2026-11-27 13:46 台北時間之後重測（滿兩天為 13:46:23）。確認仍為同一 UID（末四碼 Z1z2）及同一位成員後，再測 popup／redirect 連結 Google。 |
+
+對正式架構的影響：主畫面 App 匿名加入與同日冷啟動已驗證。兩天保存及可用的 Google 連結方式待實測，期間須保留目前的匿名身分。
 
 ## 最低 iOS 版本建議
 
@@ -219,7 +231,9 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## 未解決的疑問
 
 - §10.0 第 1 項：iPhone 首次下載與飛航模式冷啟動已通過。2026-11-27 10:40 台北時間之後重測兩天保留，再更新最終結果。
-- §10.0 第 11 項：iPhone 匿名加入、身分保留及 Google 連結待實測。
+- §10.0 第 11 項：iPhone 匿名加入及同日冷啟動已通過。2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。
+- 第 11 項剪貼簿提示：首次讀取失敗時，擁有者一開始以為按鈕沒反應，錯誤訊息可能不夠顯眼。留待 PR 2 檢討。
+- 第 6 項部署前待確認：SPEC §10.0 要求瀏覽器直連，§7.4 與 OSMF 政策要求同一應用程式的所有使用者合計每秒最多 1 次。前端本機節流無法跨裝置統一出站時間。若要在公開站強制全站上限，建議另設共用節流入口並確認是否調整直連驗收；也可由擁有者決定是否先做其他項目。[Nominatim 官方使用政策](https://operations.osmfoundation.org/policies/nominatim/)
 - SPEC §6.2：匿名身分連結 Google 後，`memberAuth` 目前仍為 `'code'`。規格未定義升級後是否更新加入方式，留待 PR 2 決定。
 - SPEC §7.6、第 7 項：規格的前端壓縮門檻為「≤ 900 KB」。本次 Rules 的每張照片上限為 **900,000 bytes**。第 7 項的壓縮程式須使用相同的 900,000 bytes 上限，並在實測報告註明此門檻。
 - SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。

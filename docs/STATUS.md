@@ -147,6 +147,8 @@ const firebaseConfig = {
 
 - 2026-11-25：`spikeUsers` 筆記及照片改為僅 Google 登入的本人可寫入，照片 ID 限 0 至 4。31 項 Emulator Rules 測試全數通過。確認 `travel-map-ba5ce` 後依核准發布 Hosting 及 Firestore Rules。第 11 項 iPhone 首次加入、兩天保留及 Google 連結待實測。
 
+- 2026-11-25：第 11 項在 iPhone 12 Pro（實際 iOS 27.0.1）以主畫面 App 匿名加入，同日冷啟動後 Firestore 仍確認為同一位成員。有條件通過，待 2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。為保留匿名身分，調整為先測第 5、6、9、10 項，第 2、3、7 項的 iPhone Google 登入等第 11 項重測完成後再做。[實測紀錄](spike-report.md#11-邀請碼加入)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
