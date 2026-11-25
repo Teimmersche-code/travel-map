@@ -165,6 +165,8 @@ const firebaseConfig = {
 
 - 2026-11-25：依擁有者核准發布第 5、6、9、10 項。Firebase Hosting 在確認 `travel-map-ba5ce` 後發布，四頁可開啟，Service Worker 的 783 筆預快取中有 0 筆 PMTiles。擁有者重新授權 Wrangler 後，確認既有 3 個 Workers 無同名，發布 `travel-map-shortlink`。Worker 允許 Hosting 來源，拒絕其他來源及非 Google 網址。慕尼黑奧林匹克公園和維也納博物館的公開短網址在線上 Worker 均回傳 HTTP 502，同兩筆在 Windows 的相同處理程式皆能完成 302 → 200，使用模擬上游回應的本機 Workers 執行環境也能成功解析。第 9 項雲端實際轉址未通過，根因待查，iPhone 尚未測。[Hosting](https://travel-map-ba5ce.web.app/) · [Worker](https://travel-map-shortlink.viatharos.workers.dev/)
 
+- 2026-11-25：第 9 項用 Wrangler Tail 各測一筆公開地標短網址。慕尼黑奧林匹克公園為 `maps.app.goo.gl` → 302 `www.google.com/maps/place/…` → 302 `www.google.com/sorry/index`。維也納博物館為 `maps.app.goo.gl` → 302 `www.google.at/maps/place/…` → 302 `www.google.com/sorry/index`。兩筆皆因封鎖頁不在允許範圍而觸發 `Invalid redirect target`，Worker 回 HTTP 502。依擁有者指示保留原解析邏輯，移除暫時診斷後已重新部署，六項既有單元測試全部通過。第 9 項雲端實際轉址未通過，iPhone 尚未測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
