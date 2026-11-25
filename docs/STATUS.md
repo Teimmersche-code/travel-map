@@ -149,6 +149,8 @@ const firebaseConfig = {
 
 - 2026-11-25：第 11 項在 iPhone 12 Pro（實際 iOS 27.0.1）以主畫面 App 匿名加入，同日冷啟動後 Firestore 仍確認為同一位成員。有條件通過，待 2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。為保留匿名身分，調整為先測第 5、6、9、10 項，第 2、3、7 項的 iPhone Google 登入等第 11 項重測完成後再做。[實測紀錄](spike-report.md#11-邀請碼加入)
 
+- 2026-11-25：完成第 5、6、9、10 項測試頁與操作步驟。Windows Chrome 完成本機操作、路徑繪製、節流、快取與 Worker handler 驗證。Transitous、Nominatim、Photon 的少量正式查詢確認 CORS 可讀，短網址六項單元測試通過。第 6 項維持擁有者單一裝置直連，跨裝置節流留待 PR 3 前討論。待一次核准 Hosting 與 `travel-map-shortlink` Worker 部署，四項 iPhone 實測仍未測。[技術驗證報告](spike-report.md)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

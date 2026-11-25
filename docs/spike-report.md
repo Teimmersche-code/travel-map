@@ -127,17 +127,19 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 手動查詢三組市區與兩組城際路線，各自記錄 CORS、分段及路徑。
 
-觀察及遇到的問題：待測。
+2026-11-25 Windows Chrome 直接呼叫正式 `/api/v6/plan`，三筆均回傳 HTTP 200 與 `Access-Control-Allow-Origin: *`。薩爾斯堡中央車站至海爾布倫宮、薩爾斯堡至維也納各有三段且全段附 geometry。先前以薩爾斯堡要塞為終點時，該組在同一出發時段查無大眾運輸方案。保留此筆觀察，市區按鈕改用海爾布倫宮，兩者都是公開地標。
 
-對正式架構的影響：五組涵蓋範圍待查詢。
+Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才發送，MapLibre 畫出路徑並顯示分段。出發時間為下一個平日 10:00（`Europe/Vienna`）。正式回應使用 `legGeometry.points` 的編碼折線、`precision: 6` 與秒數 `duration`。路段距離以折線逐段加總估算，公尺為單位，缺少折線會在畫面註記。另三個預設組合的正式涵蓋與五組 iPhone 結果待實測。[MOTIS OpenAPI](https://github.com/motis-project/motis/blob/master/openapi.yaml) · [Transitous API](https://transitous.org/api/) · [資料來源](https://transitous.org/sources/)
+
+對正式架構的影響是 CORS 已能從 Chrome 直連驗證。路線是否可查仍取決於起訖點與時刻，缺少路線的情形留待依 SPEC §7.5 處理。
 
 ## 6. Nominatim 定位
 
 逐筆搜尋五個地標及三城各三個地址，記錄命中及門牌、街道、區域精度。
 
-觀察及遇到的問題：待測。
+2026-11-25 Windows Chrome 手動查詢 Salzburger Dom，正式端點回傳 HTTP 200 與 `Access-Control-Allow-Origin: *`，一筆結果含門牌。用模擬回應驗證打字無請求、連續手動查詢的間距為 1,011 毫秒、重新開頁後相同查詢命中本機快取。比對快取鍵時忽略大小寫及多餘空白。部署後由擁有者以單一裝置執行測試，五個地標、九個公開地址的 iPhone 命中率待實測。[Nominatim 搜尋 API](https://nominatim.org/release-docs/latest/api/Search/) · [OSMF 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
 
-對正式架構的影響：精度規則及命中率待本組實作與測試。
+精度依 `jsonv2` 與 `addressdetails=1` 的回傳欄位判定。有 `address.house_number` 標為「門牌」。有道路類地址欄位，或 `addresstype` 為道路類別，標為「街道」。其餘標為「區域」。這是結果所帶地址欄位的分級，實際定位誤差待比對。正式版跨裝置的節流取捨見「未解決的疑問」。
 
 ## 7. 照片處理
 
@@ -159,17 +161,17 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 在 iPhone 分享五個公開地標短網址，含德國與奧地利，記錄 Worker 結果與座標精度。
 
-觀察及遇到的問題：待測。
+2026-11-25 Windows 的六項單元測試通過，覆蓋兩種短網址格式、地點與地圖中心座標、Origin、一般與 consent 轉址、拒絕非允許網域及轉址上限。Chrome 用模擬 Google 回應經實際 Worker handler 解析短網址，也驗證完整網址於本機解析，及地圖中心座標的精度提示。Worker 接受固定允許的 Hosting 與開發來源，逐跳核對 HTTPS 與 Google Maps 網域。
 
-對正式架構的影響：分享連結的可解析率待實測。
+對正式架構的影響是解析器可區分地點座標和較低精度的地圖中心座標。Cloudflare 部署與 Google 實際轉址待核准，五筆 iPhone 短網址的成功率待實測。
 
 ## 10. Photon 打字建議
 
 輸入五個地標的部分名稱，記錄建議品質與瀏覽器 CORS。
 
-觀察及遇到的問題：待測。
+2026-11-25 Windows Chrome 以 `Stephansd` 對正式端點查詢，HTTP 200、`Access-Control-Allow-Origin: *`，回傳五筆建議。模擬回應驗證至少三字元、停頓 300 毫秒、取消舊請求後才送出新請求，以及同字串與相同地圖視角命中本機快取。移動地圖後，下一次查詢會帶新的中心與縮放參數，讓服務調整結果排序。[Photon API](https://github.com/komoot/photon/blob/master/docs/api-v1.md)
 
-對正式架構的影響：建議品質待實測。
+對正式架構的影響是 Chrome 可直接呼叫並依地圖視角調整排序。五個地標的 iPhone 建議品質待實測。
 
 ## 11. 邀請碼加入
 
@@ -233,7 +235,10 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 - §10.0 第 1 項：iPhone 首次下載與飛航模式冷啟動已通過。2026-11-27 10:40 台北時間之後重測兩天保留，再更新最終結果。
 - §10.0 第 11 項：iPhone 匿名加入及同日冷啟動已通過。2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。
 - 第 11 項剪貼簿提示：首次讀取失敗時，擁有者一開始以為按鈕沒反應，錯誤訊息可能不夠顯眼。留待 PR 2 檢討。
-- 第 6 項部署前待確認：SPEC §10.0 要求瀏覽器直連，§7.4 與 OSMF 政策要求同一應用程式的所有使用者合計每秒最多 1 次。前端本機節流無法跨裝置統一出站時間。若要在公開站強制全站上限，建議另設共用節流入口並確認是否調整直連驗收；也可由擁有者決定是否先做其他項目。[Nominatim 官方使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+- PR 3 前討論正式版的 Nominatim 節流。SPEC §7.4 同時要求「所有使用者合計每秒最多 1 次」與「前端節流」。OSMF 將公共服務的每秒 1 次上限算在整個應用程式，並要求使用可識別的 Referer 或 User-Agent，禁止把公共端點用於打字建議。PR 0 第 6 項依擁有者確認，由一人在單一裝置手動測試，維持瀏覽器直連、本機節流與快取。[OSMF Nominatim 官方使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+  - 瀏覽器直連保留現有流程，沒有額外服務，快取留在裝置上。各裝置的節流彼此獨立，正式版有並行使用時無法強制合計上限。
+  - 經由共用的 Worker 與單一協調佇列節流，可統一限制出站速率及共用快取。需調整正式查詢的直連流程，維護部署、佇列與快取，並處理等待時間、入口濫用及查詢資料經中介傳送的影響。
+  - 改由其他地理編碼服務或自架 Nominatim，可按替代端點的政策與容量設計節流。需另外評估授權、費用或運維，也要重驗涵蓋率與結果格式。
 - SPEC §6.2：匿名身分連結 Google 後，`memberAuth` 目前仍為 `'code'`。規格未定義升級後是否更新加入方式，留待 PR 2 決定。
 - SPEC §7.6、第 7 項：規格的前端壓縮門檻為「≤ 900 KB」。本次 Rules 的每張照片上限為 **900,000 bytes**。第 7 項的壓縮程式須使用相同的 900,000 bytes 上限，並在實測報告註明此門檻。
 - SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。
