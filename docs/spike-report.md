@@ -2,7 +2,7 @@
 
 | # | 項目 | 結果 | iOS 版本 | 測試日期 |
 |---|---|---|---|---|
-| 1 | iPhone 離線底圖 | 未測 | — | — |
+| 1 | iPhone 離線底圖 | 有條件通過：待兩天重測 | 27.0.1 | 2026-11-25 |
 | 2 | 主畫面 Google 登入 | 未測 | — | — |
 | 3 | Firestore 離線快取 | 未測 | — | — |
 | 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | 未測 | 2026-11-24、2026-11-25 |
@@ -18,15 +18,27 @@
 
 在主畫面 App 下載約 40 MB 的檔案，記錄儲存方式與大小。飛航模式冷啟動後縮放，隔兩天重測。
 
-Windows 已備妥 `/tiles/salzburg-chiemgau.pmtiles`（41,688,360 bytes）。本機 preview 整檔下載與 Range 讀取通過。iPhone 的 OPFS／替代儲存、飛航模式冷啟動與兩日保留待實測。
+Windows 已備妥 `/tiles/salzburg-chiemgau.pmtiles`（41,688,360 bytes）。本機 preview 整檔下載與 Range 讀取通過。
 
 2026-11-25 實作測試頁。按下載時先呼叫 `storage.estimate()` 與 `storage.persist()`，再讀清單和整個檔案。gzip 或缺少可靠 `Content-Length` 時，以清單的 `sizeBytes` 顯示解碼後的進度。存入後讀回實際尺寸比對，並保留清單尺寸與存入時間供離線重開時驗證。
 
 Windows Chrome 使用本機副本，模擬無 `Content-Length` 的 gzip 回應。分別驗證 OPFS `createWritable`、OPFS Worker `createSyncAccessHandle`、Cache Storage 與 IndexedDB Blob，依序模擬前面的寫法不可用，四組均能存入完整的 41,688,360 bytes。關頁後離線重新開頁，每組均能讀回檔案及縮放地圖。初次進頁、自動讀回及手動檢查都發出 0 次 `/tiles/` 請求。另驗證重新下載收到少 1 byte 時顯示「不完整」並保留原檔，已存 OPFS 檔被截短後，手動檢查會顯示「不完整」並停止繪圖。
 
-Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。2026-11-25 在確認 `travel-map-ba5ce` 後，依核准只發布 Hosting。正式站首頁、程式及 Service Worker 與本機建置相同，這次核對未請求地圖檔。實際 iPhone 儲存方式、冷啟動及隔兩天重測結果留待實機填寫。[第 1 項測試頁](https://travel-map-ba5ce.web.app/#test-1)
+Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。2026-11-25 在確認 `travel-map-ba5ce` 後，依核准只發布 Hosting。正式站首頁、程式及 Service Worker 與本機建置相同，這次核對未請求地圖檔。[第 1 項測試頁](https://travel-map-ba5ce.web.app/#test-1)
 
-對正式架構的影響：離線檔的儲存方式待兩次實測。
+### iPhone 實機結果
+
+裝置為 **iPhone 12 Pro**，實際 **iOS 27.0.1**。頁面從 UA 推得 **18.7**，與實際版本不同。以下時間皆為台北時間。
+
+| 時間 | 測試 | 觀察 |
+|---|---|---|
+| 2026-11-25 10:40 | 主畫面 App 首次下載，通過 | `standalone=true`，`persist() true`。回應 `Content-Encoding: br`。OPFS `createWritable` 存入成功，檔案完整（41,688,360 / 41,688,360 bytes），縮放層級 0–14 正常。 |
+| 2026-11-25 10:45 | 飛航模式冷啟動，通過 | 開頁讀取既有檔案顯示完整，存入時間與首次一致，未重新下載。拖曳、縮放及 Freilassing 底圖均正常。 |
+| 2026-11-27 10:40 之後 | 隔兩天重測，待執行 | 使用同一主畫面 App，在飛航模式冷啟動後檢查原始存入時間、完整性及地圖操作。 |
+
+首次誤在 Safari 分頁執行，顯示 `standalone=false`、`persist() false`，該次紀錄不計入結果。加入主畫面時「打開為網頁 App」未開啟。重新加入時開啟該選項，由主畫面圖示啟動並核對 `navigator.standalone=true` 後重測。[第 1 項操作手冊](../spike/README.md)
+
+對正式架構的影響：OPFS `createWritable` 已在這台 iPhone 完成整檔存取及飛航模式冷啟動，兩天保存結果仍待確認。
 
 ## 2. 主畫面 Google 登入
 
@@ -55,7 +67,7 @@ Windows 使用 Temurin 21、Planetiler 0.10.2 及 Geofabrik 奧地利 PBF，依 
 | 薩爾斯堡市中心（13.0450, 47.8000） | 564／121 | 568／120 | 兩圖均可見河道、橋梁、Rudolfskai 街名及 B150 路牌，位置一致。 |
 | Freilassing（12.9810, 47.8410） | 304／20 | 4／0 | 線上有市區路網與建築；奧地利檔在德國側留下大片空白，只見少數跨界圖徵。 |
 
-在本機 preview 讀取部署副本後，將 Chrome 設為離線、重新載入測試頁、再次選取本機檔案，街名、河道、路牌和機場圖示仍可見。離線讀取並解碼雙倍解析度圖集成功（264 個圖示，1024 × 526）。Service Worker 實際快取 768 個 glyph 分段與 4 個圖示資源，PMTiles 項目為 0。這次重新選檔僅驗證桌面瀏覽器離線繪圖，第 1 項的 iPhone 儲存、冷啟動與兩天保留均待實測。
+在本機 preview 讀取部署副本後，將 Chrome 設為離線、重新載入測試頁、再次選取本機檔案，街名、河道、路牌和機場圖示仍可見。離線讀取並解碼雙倍解析度圖集成功（264 個圖示，1024 × 526）。Service Worker 實際快取 768 個 glyph 分段與 4 個圖示資源，PMTiles 項目為 0。iPhone 的檔案儲存、冷啟動與兩天保留另見第 1 項。
 
 **奧地利單檔基準**　同一份樣式能在薩爾斯堡顯示兩個來源。指定 bbox 超出奧地利來源的實際覆蓋，Freilassing 的結果使單檔基準有條件通過。Planetiler 在處理部分邊界關聯時也回報缺少邊線。跨國補驗見下節。
 
@@ -93,7 +105,7 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 | `salzburg-bayern.pmtiles` | 10,088,267 |
 | `salzburg-chiemgau.pmtiles` | 41,688,360 |
 
-線上清單與本機副本相同，三份 PMTiles 的 ETag 與 CLI 發布紀錄一致，檔頭 127 bytes 也與本機副本相同。正式 Hosting 對三檔的 `Range: bytes=0-126` 請求回應 HTTP 200，且沒有 `Content-Range`。遠端 PMTiles 逐段讀取因此未通過。Windows 本機選檔比對已通過。第 1 項原定流程為整檔下載後從本機儲存讀取，正式站整檔下載及 iPhone 儲存仍待該項實測。[地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
+線上清單與本機副本相同，三份 PMTiles 的 ETag 與 CLI 發布紀錄一致，檔頭 127 bytes 也與本機副本相同。正式 Hosting 對三檔的 `Range: bytes=0-126` 請求回應 HTTP 200，且沒有 `Content-Range`。遠端 PMTiles 逐段讀取因此未通過。Windows 本機選檔比對已通過。正式站整檔下載及 iPhone 儲存結果另見第 1 項。[地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
 正式站回應有 `Accept-Ranges: bytes`。以 `Accept-Encoding: gzip` 送出一次 HEAD，回應包含 `Content-Encoding: gzip`、`Vary: x-fh-requested-host, accept-encoding`。這次 HEAD 有 611 bytes 回應標頭及 0 bytes 內容。部署後先前的小範圍請求顯示，gzip 與 identity 兩種編碼都可能回應 HTTP 200。Hosting 或 CDN 的壓縮及轉碼可能影響 Range 行為，根因尚未確認。
 
@@ -175,7 +187,7 @@ Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案�
 
 ## 最低 iOS 版本建議
 
-等待 iPhone 實測。頁首分別顯示 UA 推得的 OS 版本和 Safari `Version/`，兩者僅作為診斷資訊。驗收表的 iOS 版本以使用者從「設定 → 一般 → 關於本機」填寫的實際版本為準。
+第 1 項已在 iPhone 12 Pro、實際 iOS 27.0.1 完成首次測試，尚未確定最低支援版本。新版頁首分別顯示 UA 推得的 OS 版本和 Safari `Version/`，兩者僅作為診斷資訊。驗收表的 iOS 版本以使用者從「設定 → 一般 → 關於本機」填寫的實際版本為準。
 
 以使用者提供的 UA 片段測試，`iPhone OS 18_7` 顯示 18.7，`Version/27.0.1` 顯示 27.0.1，手填值獨立保留在複製結果。沒有 `Version/` 時顯示「未提供」，實際版本空白時會在複製文字留下填寫處。
 
@@ -202,6 +214,6 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 
 ## 未解決的疑問
 
-- §10.0 第 1 項：iPhone 整檔下載、存檔方式、飛航模式重開與兩日保留待實測。
+- §10.0 第 1 項：iPhone 首次下載與飛航模式冷啟動已通過。2026-11-27 10:40 台北時間之後重測兩天保留，再更新最終結果。
 - §10.0 第 11 項：Rules 與新版 Hosting 待發布核准。iPhone 匿名身分保留及 Google 連結待實測。
 - SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。

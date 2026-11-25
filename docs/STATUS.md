@@ -106,6 +106,8 @@ const firebaseConfig = {
 
 - 2026-11-25：第 11 項 Firestore Emulator 1.22.0 共 28 項 Rules 測試全數通過。Windows Chrome 以模擬帳號驗證擁有者邀請、匿名加入、重開及 popup／redirect 連結後 UID 和成員資格不變。另修正頁首版本讀值並加入實際 iOS 版本手填欄位。新版 Hosting 與 Rules 待核准部署，iPhone 實機仍未測。
 
+- 2026-11-25：第 1 項 iPhone 12 Pro（實際 iOS 27.0.1）首次下載與飛航模式冷啟動通過。OPFS `createWritable` 存入完整的 41,688,360 bytes，冷啟動未重新下載。結果為有條件通過，預定 2026-11-27 10:40 台北時間之後重測。[實測紀錄](spike-report.md#1-iphone-離線底圖)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
