@@ -20,6 +20,7 @@ async function resolve(url, upstream) {
   const seen = new Set()
   const signal = AbortSignal.timeout(8000)
   for (let hops = 0; hops <= maxHops; hops++) {
+    if (fullMapsUrl(url.href)) return url.href
     if (seen.has(url.href)) throw new Error('Redirect loop')
     seen.add(url.href)
     if (url.hostname === 'consent.google.com') {
@@ -39,7 +40,6 @@ async function resolve(url, upstream) {
       url = next
       continue
     }
-    if (response.ok && fullMapsUrl(url.href)) return url.href
     throw new Error('No final Maps URL')
   }
   throw new Error('Redirect limit exceeded')

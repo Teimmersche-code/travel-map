@@ -46,6 +46,18 @@ test('checks Origin and provides CORS for both Hosting domains and local develop
   assert.equal((await handleRequest(request(finalUrl), noUpstream)).status, 400)
 })
 
+test('returns a complete Maps Location after one upstream request', async () => {
+  const calls = []
+  const response = await handleRequest(request(), async url => {
+    calls.push(url)
+    assert.equal(url, short)
+    return redirect(finalUrl)
+  })
+  assert.deepEqual(calls, [short])
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), finalUrl)
+})
+
 test('follows an absolute or relative redirect, then unwraps Google consent', async () => {
   const calls = []
   const consent = new URL('https://consent.google.com/m')
@@ -56,9 +68,9 @@ test('follows an absolute or relative redirect, then unwraps Google consent', as
     assert.equal(init.headers, undefined)
     if (url === short) return redirect('/NextFixture')
     if (url.endsWith('/NextFixture')) return redirect(consent.href)
-    return new Response('Unneeded Maps body')
+    assert.fail('Should not fetch consent or the complete Maps URL')
   })
-  assert.deepEqual(calls, [short, 'https://maps.app.goo.gl/NextFixture', finalUrl])
+  assert.deepEqual(calls, [short, 'https://maps.app.goo.gl/NextFixture'])
   assert.equal(response.status, 200)
   assert.equal(await response.text(), finalUrl)
 })
@@ -76,15 +88,28 @@ test('stops before requesting a non-Google target or consent continuation', asyn
   }
 })
 
+test('rejects a Google sorry Location without requesting the blocking page', async () => {
+  const calls = []
+  const response = await handleRequest(request(), async url => {
+    calls.push(url)
+    assert.equal(url, short)
+    return redirect('https://www.google.com/sorry/index')
+  })
+  assert.deepEqual(calls, [short])
+  assert.equal(response.status, 502)
+})
+
 test('permits five redirects with a final URL and rejects excess redirects and loops', async () => {
   let calls = 0
   const allowed = await handleRequest(request(), async () => {
     calls++
     if (calls < 5) return redirect('/Hop' + calls)
-    return calls === 5 ? redirect(finalUrl) : new Response(null)
+    assert.equal(calls, 5)
+    return redirect(finalUrl)
   })
   assert.equal(allowed.status, 200)
-  assert.equal(calls, 6)
+  assert.equal(await allowed.text(), finalUrl)
+  assert.equal(calls, 5)
   calls = 0
   const excess = await handleRequest(request(), async () => redirect('/Hop' + ++calls))
   assert.equal(excess.status, 502)

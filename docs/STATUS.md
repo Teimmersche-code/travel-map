@@ -167,6 +167,8 @@ const firebaseConfig = {
 
 - 2026-11-25：第 9 項用 Wrangler Tail 各測一筆公開地標短網址。慕尼黑奧林匹克公園為 `maps.app.goo.gl` → 302 `www.google.com/maps/place/…` → 302 `www.google.com/sorry/index`。維也納博物館為 `maps.app.goo.gl` → 302 `www.google.at/maps/place/…` → 302 `www.google.com/sorry/index`。兩筆皆因封鎖頁不在允許範圍而觸發 `Invalid redirect target`，Worker 回 HTTP 502。依擁有者指示保留原解析邏輯，移除暫時診斷後已重新部署，六項既有單元測試全部通過。第 9 項雲端實際轉址未通過，iPhone 尚未測。
 
+- 2026-11-26：第 9 項修正 Worker，遇到通過驗證的 Google Maps 完整網址時直接回傳。八項單元測試全數通過，`/sorry/` 目標仍回 HTTP 502。確認帳號內只有一個同名 Worker 後更新 `travel-map-shortlink`。Windows Chrome 從正式頁面用兩筆公開地標短網址皆取得 HTTP 200，顯示名稱及 `!3d…!4d…` 座標，另驗證 `@lat,lng` 備用解析。五筆 iPhone 短網址仍待實測。[第 9 項報告](spike-report.md#9-google-maps-短網址)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

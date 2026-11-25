@@ -163,7 +163,24 @@ Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才
 
 2026-11-25 Windows 的六項單元測試通過，覆蓋兩種短網址格式、地點與地圖中心座標、Origin、一般與 consent 轉址、拒絕非允許網域及轉址上限。Chrome 用模擬 Google 回應經實際 Worker handler 解析短網址，也驗證完整網址於本機解析，及地圖中心座標的精度提示。Worker 接受固定允許的 Hosting 與開發來源，逐跳核對 HTTPS 與 Google Maps 網域。
 
-對正式架構的影響是解析器可區分地點座標和較低精度的地圖中心座標。Cloudflare 部署與 Google 實際轉址待核准，五筆 iPhone 短網址的成功率待實測。
+2026-11-25 的 Wrangler Tail 顯示，慕尼黑奧林匹克公園與維也納博物館的 `maps.app.goo.gl` 短網址都回傳 HTTP 302，提供完整 Maps 網址。Cloudflare 出口接著請求 `www.google.com/maps` 或 `www.google.at/maps` 時，Google 再回傳 HTTP 302，把請求導向 `www.google.com/sorry/index` 封鎖頁。Worker 拒絕該目標並回 HTTP 502。Windows 直接請求同兩筆完整 Maps 網址時都回 HTTP 200。
+
+2026-11-26 修正 Worker。轉址的 `Location` 或 Google consent 的 `continue` 通過 `fullMapsUrl` 檢查時，直接回傳完整網址。短網址起點、Origin 白名單、逐跳驗證及五跳上限沿用。八項單元測試全數通過，包含第一跳即到完整網址時只請求一次上游，以及 `/sorry/` 目標仍回 HTTP 502。
+
+修正部署後，以 Windows Chrome 在正式 Hosting 的第 9 項頁面重測下列兩筆。兩筆 Worker 都回 HTTP 200，前端均採用 `!3d…!4d…` 顯示地點座標。另用僅含 `@lat,lng` 的完整網址驗證較低精度提示。五筆 iPhone 短網址的成功率仍待實測。
+
+| 公開地標 | 前端顯示名稱 | 緯度、經度 |
+|---|---|---|
+| 慕尼黑奧林匹克公園 | Olympiapark München | 48.1754268、11.5519879 |
+| 維也納博物館 | Wien Museum | 48.199437、16.37296 |
+
+Google Maps 的 `/place/` 段落可能同時含名稱與完整地址，例如「名稱, 地址, 城市 郵遞區號 國家」。留待 PR 3 決定是否只取第一段。使用者可在正式版的位置確認步驟修改名稱。
+
+此 App 會長期多次使用，`maps.app.goo.gl` 未來也可能封鎖 Cloudflare。擁有者已接受這項風險，正式版依下列原則設計。
+
+1. 展開短網址失敗時，明確顯示失敗。
+2. 提供 Safari 備用流程。擁有者已在 iPhone 確認，從 Google Maps App 分享並選「以 Safari 開啟」，再用網頁版分享，可取得含 `!3d…!4d…` 的完整網址。
+3. 保持解析服務可替換，例如後續改用其他免費主機，或使用 iPhone 捷徑的「展開 URL」。
 
 ## 10. Photon 打字建議
 
