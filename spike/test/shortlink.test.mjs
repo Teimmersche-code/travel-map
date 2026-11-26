@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fullMapsUrl, parseMapsPlace, shortMapsUrl } from '../src/google-maps.ts'
+import { distanceMeters, fullMapsUrl, parseMapsPlace, parseMapsQuery, shortMapsUrl } from '../src/google-maps.ts'
 import { handleRequest } from '../worker/index.mjs'
 
 const origin = 'https://travel-map-ba5ce.web.app'
@@ -31,6 +31,42 @@ test('labels a fallback map center and rejects untrusted or invalid input', () =
   assert.ok(shortMapsUrl('https://goo.gl/maps/Fixture'))
 })
 
+function publicQuery(value) {
+  const url = new URL('https://maps.google.com/')
+  url.searchParams.set('q', value)
+  url.searchParams.set('ftid', 'public-fixture')
+  return url
+}
+
+test('accepts coordinates from q and rejects out-of-range Google Maps pins', () => {
+  assert.deepEqual(parseMapsQuery(publicQuery('47.7626, 13.0613')),
+    { kind: 'coordinates', lat: 47.7626, lng: 13.0613 })
+  assert.equal(parseMapsQuery(publicQuery('47.7626, 181')), undefined)
+})
+
+test('splits public landmarks from their addresses while preserving the original language', () => {
+  for (const [query, name, address] of [
+    ['海爾布倫宮 Fürstenweg 37, 5020 Salzburg, 奧地利', '海爾布倫宮', 'Fürstenweg 37, 5020 Salzburg, 奧地利'],
+    ['慕尼黑市政廳, Marienplatz 8, 80331 München, 德國', '慕尼黑市政廳', 'Marienplatz 8, 80331 München, 德國'],
+    ['Haus der Kunst Prinzregenten Straße 1, 80538 München', 'Haus der Kunst', 'Prinzregenten Straße 1, 80538 München']
+  ]) {
+    assert.deepEqual(parseMapsQuery(publicQuery(query)), { kind: 'text', query, name, address })
+  }
+})
+
+test('keeps ambiguous landmark text intact for a single full-text search', () => {
+  const query = '米拉貝爾宮, Salzburg, 奧地利'
+  assert.deepEqual(parseMapsQuery(publicQuery(query)), { kind: 'text', query, name: query })
+  assert.equal(parseMapsQuery(new URL('https://maps.google.com/?ftid=public-fixture')), undefined)
+})
+
+test('compares public landmark coordinates in meters', () => {
+  const palace = { lat: 47.7626, lng: 13.0613 }
+  const nearby = { lat: 47.7636, lng: 13.0613 }
+  assert.equal(distanceMeters(palace, palace), 0)
+  assert.equal(Math.round(distanceMeters(palace, nearby)), 111)
+})
+
 test('checks Origin and provides CORS for both Hosting domains and local development', async () => {
   const noUpstream = () => assert.fail('Unexpected upstream call')
   for (const from of [origin, 'https://travel-map-ba5ce.firebaseapp.com', 'http://localhost:5173', 'http://127.0.0.1:5173']) {
@@ -56,6 +92,18 @@ test('returns a complete Maps Location after one upstream request', async () => 
   assert.deepEqual(calls, [short])
   assert.equal(response.status, 200)
   assert.equal(await response.text(), finalUrl)
+})
+
+test('returns the iPhone q URL without fetching its Google Maps page', async () => {
+  const expanded = publicQuery('海爾布倫宮 Fürstenweg 37, 5020 Salzburg, 奧地利').href
+  const calls = []
+  const response = await handleRequest(request(), async url => {
+    calls.push(url)
+    return redirect(expanded)
+  })
+  assert.deepEqual(calls, [short])
+  assert.equal(response.status, 200)
+  assert.equal(await response.text(), expanded)
 })
 
 test('follows an absolute or relative redirect, then unwraps Google consent', async () => {

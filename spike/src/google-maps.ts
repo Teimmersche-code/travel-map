@@ -50,3 +50,47 @@ export function parseMapsPlace(input: string) {
   try { name = decodeURIComponent(encodedName.replaceAll('+', ' ')) } catch { /* Coordinates remain usable. */ }
   return { lat, lng, name, precision: place ? 'place' : 'center' }
 }
+
+const queryCoordinates = /^([+-]?\d+(?:\.\d+)?),\s*([+-]?\d+(?:\.\d+)?)$/
+const streetSuffix = /(?:stra(?:ße|sse|ẞe)|gasse|allee|platz|weg|ring|kai|ufer|steig|damm|zeile)$/iu
+const houseNumber = /^\d+\p{L}?(?:[-/]\d+\p{L}?)*$/u
+
+export function parseMapsQuery(url: URL) {
+  const query = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ')
+  if (!query) return
+  const coords = query.match(queryCoordinates)
+  if (coords) {
+    const lat = Number(coords[1])
+    const lng = Number(coords[2])
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { kind: 'coordinates' as const, lat, lng }
+    return
+  }
+
+  const parts = query.split(/[,，]/).map(part => part.trim())
+  for (const [index, part] of parts.slice(0, 2).entries()) {
+    const words = part.split(' ')
+    if (words.length < 2 || !houseNumber.test(words.at(-1) ?? '')) continue
+    const streetWord = words.at(-2) ?? ''
+    if (!streetSuffix.test(streetWord)) continue
+    if (index === 1 && parts[0]) {
+      return { kind: 'text' as const, query, name: parts[0], address: parts.slice(1).join(', ') }
+    }
+    const streetStart = words.length - (streetWord.match(streetSuffix)?.[0].length === streetWord.length ? 3 : 2)
+    if (streetStart > 0) {
+      const address = [words.slice(streetStart).join(' '), ...parts.slice(1)].join(', ')
+      return { kind: 'text' as const, query, name: words.slice(0, streetStart).join(' '), address }
+    }
+    break
+  }
+  return { kind: 'text' as const, query, name: query }
+}
+
+export type Coordinates = { lat: number, lng: number }
+
+export function distanceMeters(a: Coordinates, b: Coordinates) {
+  const radians = Math.PI / 180
+  const lat = (b.lat - a.lat) * radians
+  const lng = (b.lng - a.lng) * radians
+  const h = Math.sin(lat / 2) ** 2 + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(lng / 2) ** 2
+  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(Math.min(1, h)))
+}

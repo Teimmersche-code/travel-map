@@ -13,6 +13,7 @@ import { ShortlinkTest } from './shortlink-test'
 import { PhotonTest } from './photon-test'
 import { parseInviteCode, type InviteCode } from './invite-code'
 import { auth } from './firebase-client'
+import { cacheRead, cacheWrite } from './search-support'
 import './spike.css'
 
 const items = ['iPhone 離線底圖', '主畫面 Google 登入', 'Firestore 離線快取', 'Planetiler 線上與離線比對', 'Transitous 路線', 'Nominatim 定位', '照片處理', 'App Check', 'Google Maps 短網址', 'Photon 打字建議', '邀請碼加入']
@@ -57,11 +58,19 @@ function Environment() {
 
 function TestPage({ id, incoming }: { id: number, incoming?: InviteCode }) {
   const [results, setResults] = useState<string[]>([])
-  const [actualIos, setActualIos] = useState('')
-  const [note, setNote] = useState('')
+  const savedReportKey = id === 9 ? 'spike.shortlink.report' : undefined
+  const [actualIos, setActualIos] = useState(() =>
+    savedReportKey ? cacheRead<{ actualIos: string }>(savedReportKey)?.actualIos ?? '' : '')
+  const [note, setNote] = useState(() =>
+    savedReportKey ? cacheRead<{ note: string }>(savedReportKey)?.note ?? '' : '')
   const [copied, setCopied] = useState('')
   const record = useCallback((message: string) => setResults(previous =>
     previous.includes(message) ? previous : [...previous, message]), [])
+  function updateNotes(version: string, observation: string) {
+    setActualIos(version)
+    setNote(observation)
+    if (savedReportKey) cacheWrite(savedReportKey, { actualIos: version, note: observation })
+  }
   const report = ['第 ' + id + ' 項　' + items[id - 1], new Date().toISOString(),
     actualIosLabel + '：' + (actualIos.trim() || '＿＿＿＿'),
     'UA 推得的 OS 版本：' + uaOs, 'Safari Version（UA）：' + safariVersion,
@@ -75,13 +84,16 @@ function TestPage({ id, incoming }: { id: number, incoming?: InviteCode }) {
       id === 5 ? <TransitTest record={record}/> :
       id === 6 ? <NominatimTest record={record}/> :
       id === 7 ? <PhotoTest record={record}/> :
-      id === 9 ? <ShortlinkTest record={record}/> :
+      id === 9 ? <ShortlinkTest onResultsChange={setResults} onClear={() => {
+        updateNotes('', '')
+        setCopied('')
+      }}/> :
       id === 10 ? <PhotonTest record={record}/> :
       id === 11 ? <InviteTest record={record} incoming={incoming} standalone={device.standalone === true}/> :
       <p>依驗證順序，這一項尚未開放測試。</p>}
     <label>{actualIosLabel}<input value={actualIos} maxLength={40} autoComplete="off"
-      onChange={event => setActualIos(event.target.value)}/></label>
-    <label>觀察紀錄<textarea value={note} onChange={e => setNote(e.target.value)} placeholder="例如地圖上的街名、水域、國界兩側差異"/></label>
+      onChange={event => updateNotes(event.target.value, note)}/></label>
+    <label>觀察紀錄<textarea value={note} onChange={e => updateNotes(actualIos, e.target.value)} placeholder="例如地圖上的街名、水域、國界兩側差異"/></label>
     <pre>{report}</pre>
     <button onClick={async () => {
       try { await navigator.clipboard.writeText(report); setCopied('已複製') }

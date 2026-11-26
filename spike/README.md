@@ -103,9 +103,10 @@ Osmosis 安裝核准後，從官方 GitHub 發行頁下載 ZIP，解壓到使用
 
 ## 第 9 項　Google Maps 短網址
 
-1. Worker 發布後，從主畫面 App 點「Google Maps 短網址」，在「短網址 Worker 網址」貼上發布時回報的 `travel-map-shortlink` 網址。
-2. 在 Google Maps 分享五個公開地標的短網址，涵蓋德國與奧地利。逐一貼入「Google Maps 網址」並按「解析網址」。預期顯示展開後的完整網址，以及可辨識的地點名稱和座標。如果畫面顯示「地圖中心座標（精度較低）」，記下是哪一筆。
-3. 另貼入一筆完整 Google Maps 網址，確認直接解析。記下展開或解析失敗的情況，再按「複製結果」。
+1. 從主畫面 App 點「Google Maps 短網址」，確認「短網址 Worker 網址」是已發布的 `travel-map-shortlink` 網址。
+2. 用 Google Maps iOS App 分享五個公開地標短網址，涵蓋德國與奧地利。逐一貼入「Google Maps 網址」並按「解析網址」。預期顯示處理路徑、名稱、送出的查詢、座標與精度。若無法定位，記下失敗訊息。
+3. 至少選三個地標，在送出下一筆前，從 Google Maps App 分享同一地點並選「以 Safari 開啟」，再從網頁版分享完整網址。貼入「Google 座標比對」的欄位並按「比對距離」，預期顯示與上一筆成功定位相差的公尺數。
+4. 另貼一筆含 `!3d!4d` 的完整網址，確認可直接解析。重新開啟測試頁，確認紀錄還在，填寫實際 iOS 版本及觀察後按「複製結果」。需要開始新一輪時可用「清除紀錄」。
 
 Windows 可在 `spike/` 執行 `npm run test:shortlink`。此命令使用 Node.js 24 執行解析器與 Worker 的模擬轉址測試。
 

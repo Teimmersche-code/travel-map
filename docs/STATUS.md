@@ -199,6 +199,8 @@ const firebaseConfig = {
 
 - 2026-11-26：依擁有者核准將第 2、3、7 項發布到 `travel-map-ba5ce` 的 Firebase Hosting。正式站首頁、程式、Service Worker 與地圖清單和本機建置逐位元組一致。783 筆預快取中有 0 筆 PMTiles。iPhone 上的 Google 登入仍等第 11 項匿名重測與 Google 連結完成後再做。[操作手冊](../spike/README.md)
 
+- 2026-11-26：第 9 項依 SPEC v1.6 決策 J 完成 `q` 座標、Nominatim 地址與全文備援、Google 座標距離比對和本機紀錄。Windows Chrome 驗證跨分頁共用節流與快取、重開及清除紀錄，海爾布倫宮實際地址取得門牌級結果，13 項單元測試全數通過。已依核准發布至 Firebase Hosting 並比對正式站資源，iPhone 重測待填。[第 9 項報告](spike-report.md#9-google-maps-短網址)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
