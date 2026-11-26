@@ -77,6 +77,7 @@
 - Google Analytics：未啟用；Gemini in Firebase：未啟用
 - 網頁應用程式：`travel-map-web`，已連結 Hosting 網站 `travel-map-ba5ce`
 - Authentication：已啟用 Google、匿名
+- Google 登入的 OAuth 用戶端（Web client, auto created）：2026-11-27 已加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`（第 2 項測 `web.app` authDomain 用）；Firebase 已授權網域已確認含 `travel-map-ba5ce.web.app`
 - Firestore：Standard 版、`(default)`、位置 `asia-east1`
 - **目前部署中的是 PR 0 spike 的 Hosting 與 Firestore Rules**（不再是「全部拒絕」）。spike Rules 只開放：Google 帳號建立行程、持有效邀請碼加入、Google 帳號本人寫入 `spikeUsers`（照片 ID 限 0–4）。PR 2 將整份替換
 - Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
