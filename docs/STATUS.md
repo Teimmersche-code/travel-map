@@ -43,7 +43,7 @@
 | 2 | 主畫面 App 的 Google 登入 | Windows Chrome＋Auth Emulator：popup／redirect × 兩個 authDomain 四組皆成功，關頁重開 UID 一致；已部署。匿名身分時登入按鈕停用，不影響第 11 項；待 iPhone 實測 |
 | 3 | Firestore 離線快取 | Windows：離線重開可讀、離線修改回線後另一情境收到新值；Rules 31 項通過；已部署；待 iPhone 實測 |
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
-| 5 | Transitous 涵蓋範圍 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
+| 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
 | 6 | Nominatim 搜尋與地址定位 | 已部署，主機驗證完成（單一裝置直連、節流、快取）；待 iPhone 實測 |
 | 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
