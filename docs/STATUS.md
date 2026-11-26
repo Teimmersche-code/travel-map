@@ -44,7 +44,7 @@
 | 3 | Firestore 離線快取 | Windows：離線重開可讀、離線修改回線後另一情境收到新值；Rules 31 項通過；已部署；待 iPhone 實測 |
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
 | 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
-| 6 | Nominatim 搜尋與地址定位 | 已部署，主機驗證完成（單一裝置直連、節流、快取）；待 iPhone 實測 |
+| 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
 | 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
 | 9 | Google Maps 短網址解析 | Worker 已部署並修正（Google 封鎖 Cloudflare 讀取地圖頁，改為取得完整網址即回傳）；8 項單元測試通過，Windows Chrome 實際轉址 2 筆通過；待 iPhone 5 筆短網址（含奧地利、德國）實測 |
@@ -123,6 +123,12 @@ const firebaseConfig = {
 - 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
 - **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
 - 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
+- **PR 3：Nominatim 結果呈現（第 6 項 iPhone 觀察）**：
+  - 結果語言跟隨 iPhone 語系，回傳中文名稱且簡繁混雜（「萨尔茨堡」「德国;德國」）。需決定顯示語言（例如當地語言，或當地語言＋中文）。
+  - 搜尋未限定範圍：Stephansdom 第 2、3 筆在法國梅斯與捷克。需決定是否偏向目前地圖範圍或行程區域（SPEC §7.4 只對 Photon 規定偏向地圖範圍）。
+  - 地址查詢會回傳同門牌的多個店家（例：Bayerstraße 10a 有 5 筆），清單需要去重或精簡。
+  - 精度分級依地址欄位判定：有名稱的地標（如 Schloss Mirabell）沒有門牌時會標成「街道」。SPEC §7.4 的「位置可能不精確」警告只用在「用地址建立」，不應套用到名稱搜尋。
+  - 小型景點（Hallstatt Skywalk）查無結果，符合 SPEC §13 的已知風險，改用地址、Google Maps 網址或座標備援。
 - PR 3：Google Maps 網址 place 段落的名稱可能包含完整地址（「名稱, 地址, 城市 郵遞區號 國家」），決定是否只取第一段當名稱（位置確認步驟可修改）。
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
