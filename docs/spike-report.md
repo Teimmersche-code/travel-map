@@ -212,7 +212,29 @@ SPEC v1.6 §7.4 決策 J 規定，前端先取完整網址或 `q` 直接提供�
 
 2026-11-25 Windows Chrome 以 `Stephansd` 對正式端點查詢，HTTP 200、`Access-Control-Allow-Origin: *`，回傳五筆建議。模擬回應驗證至少三字元、停頓 300 毫秒、取消舊請求後才送出新請求，以及同字串與相同地圖視角命中本機快取。移動地圖後，下一次查詢會帶新的中心與縮放參數，讓服務調整結果排序。[Photon API](https://github.com/komoot/photon/blob/master/docs/api-v1.md)
 
-對正式架構的影響是 Chrome 可直接呼叫並依地圖視角調整排序。五個地標的 iPhone 建議品質待實測。
+### Windows 建議品質測試（2026-11-26）
+
+Windows Chrome 158.0.8127.38 以正式站網域為瀏覽器來源，直接向 Photon 依序送出五筆查詢。比照測試頁，經緯度保留小數點後四位，參數為 `q`、`lon`、`lat`、`zoom=12` 與 `limit=5`。各查一次，最短請求間隔為 2.074 秒。五筆回應均為 HTTP 200，且有 `Access-Control-Allow-Origin: *`，瀏覽器均可讀取建議。
+
+| 查詢 | 地圖中心（緯度、經度） | HTTP | 目標地標與排名 | 建議數 |
+|---|---|---|---|---|
+| `Mirab` | 薩爾斯堡 47.8095、13.0550 | 200 | 命中。Schloss Mirabell 第 1，Mirabellgarten 第 2，兩筆皆以英文名稱回傳 | 5 |
+| `Hohensal` | 薩爾斯堡 47.8095、13.0550 | 200 | 命中。Festung Hohensalzburg 第 1，以英文名稱回傳 | 5 |
+| `Stephans` | 維也納 48.2082、16.3738 | 200 | 命中。Stephansdom 第 5，以英文名稱回傳 | 5 |
+| `Schönbr` | 維也納 48.2082、16.3738 | 200 | Schloss Schönbrunn 未出現。首筆是 Schönbrunn 車站 | 5 |
+| `Viktual` | 慕尼黑 48.1372、11.5755 | 200 | 命中。Viktualienmarkt 市場第 2，第 1 為同名步行街 | 2 |
+
+以下依 Photon 原始排名列出名稱和類型。括號內為 OSM 標籤，保留同名項目。
+
+| 查詢 | 第 1 筆 | 第 2 筆 | 第 3 筆 | 第 4 筆 | 第 5 筆 |
+|---|---|---|---|---|---|
+| `Mirab` | Mirabell Palace · `house`（`tourism=attraction`） | Mirabell Garden · `other`（`leisure=park`） | Mirabellplatz · `locality`（`place=square`） | Mirabellplatz · `street`（`highway=tertiary`） | Mirabellplatz · `street`（`highway=pedestrian`） |
+| `Hohensal` | Hohensalzburg Fortress · `locality`（`landuse=residential`） | Hohensall · `district`（`place=hamlet`） | Hohensalzastraße · `street`（`highway=residential`） | Hohensall · `street`（`highway=track`） | Hohensall · `house`（`highway=bus_stop`） |
+| `Stephans` | Stephansplatz · `house`（`railway=station`） | Stephansplatz · `house`（`railway=station`） | Stephansplatz · `locality`（`place=square`） | Stephansplatz · `street`（`highway=pedestrian`） | Saint Stephen's Cathedral · `house`（`amenity=place_of_worship`） |
+| `Schönbr` | Schönbrunn · `house`（`railway=station`） | Schönbrunner Schlosstheater · `house`（`amenity=theatre`） | Schönbrunner Schloßbrücke · `house`（`man_made=bridge`） | Schönbrunner Schloßbrücke · `street`（`highway=secondary`） | Schönbrunner Schloßbrücke · `street`（`highway=secondary`） |
+| `Viktual` | Viktualienmarkt · `street`（`highway=pedestrian`） | Viktualienmarkt · `house`（`amenity=marketplace`） | — | — | — |
+
+Windows 測得 4／5 筆前五名含目標地標。部分名稱可能優先命中附近車站、廣場或同名街道。iPhone 由擁有者簡單確認能顯示建議並點選定位。
 
 ## 11. 邀請碼加入
 

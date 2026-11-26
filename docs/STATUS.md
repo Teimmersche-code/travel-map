@@ -206,6 +206,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 9 項依 SPEC v1.6 決策 J 完成 `q` 座標、Nominatim 地址與全文備援、Google 座標距離比對和本機紀錄。Windows Chrome 驗證跨分頁共用節流與快取、重開及清除紀錄，海爾布倫宮實際地址取得門牌級結果，13 項單元測試全數通過。已依核准發布至 Firebase Hosting 並比對正式站資源，iPhone 重測待填。[第 9 項報告](spike-report.md#9-google-maps-短網址)
 
+- 2026-11-26：第 10 項在 Windows Chrome 依指定中心依序各查一次 Photon，共五筆，最短間隔 2.074 秒。全部 HTTP 200 且可跨來源讀取。四筆建議含目標地標，`Schönbr` 未回傳美泉宮。已記錄各筆排名、名稱及類型，iPhone 待擁有者簡單確認。[第 10 項報告](spike-report.md#10-photon-打字建議)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
