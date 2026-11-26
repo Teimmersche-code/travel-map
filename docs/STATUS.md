@@ -47,7 +47,7 @@
 | 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
 | 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
-| 9 | Google Maps 短網址解析 | Worker 已部署並修正（Google 封鎖 Cloudflare 讀取地圖頁，改為取得完整網址即回傳）；8 項單元測試通過，Windows Chrome 實際轉址 2 筆通過；待 iPhone 5 筆短網址（含奧地利、德國）實測 |
+| 9 | Google Maps 短網址解析 | **未通過（待擁有者決定處理方式）**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：Google Maps iOS App 分享的 5 筆短網址皆可經 Worker 展開，但展開結果為 `maps.google.com/?q=<名稱 地址>&ftid=…` 格式，不含 `!3d!4d` 或 `@lat,lng`，無法取得座標。例：Schloss Hellbrunn 的 q＝「海爾布倫宮 Fürstenweg 37, 5020 Salzburg, 奧地利」。再轉一次才有座標的 `www.google.com/maps/place/…` 正是 Google 對 Cloudflare 封鎖的那一步。Windows 測試的短網址格式不同，所以先前沒有發現。完整網址（含 `!3d!4d`）直接解析通過 |
 | 10 | Photon 打字建議 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
 | 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過；iPhone 首次加入（2026-11-25 13:46 台北）與當天冷啟動通過，UID 不變（末四碼 `Z1z2`）；待 11/27 13:46 後重測，之後做 popup／redirect 連結 Google |
 
