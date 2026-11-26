@@ -1,9 +1,9 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6、9、10 項已部署（Hosting 與 Worker），待 iPhone 實測；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
+**PR 0（技術驗證）進行中**：第 4 項通過；第 1、11 項 iPhone 首次與當天冷啟動通過，皆待 2026-11-27 兩天重測；第 5、6 項 iPhone 通過；第 9 項 iPhone 未通過，已改規格（v1.6），待補實作與重測；第 10 項待 iPhone 實測；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
 
-- 規格書版本：`docs/SPEC.md` v1.5（2026-11-24 定稿）
+- 規格書版本：`docs/SPEC.md` v1.6（2026-11-26：短網址以地址定位取得座標、位置確認加入微調位置）
 - 出發日：2027-04-30
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
 - PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
@@ -15,10 +15,10 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-擁有者在 iPhone 實測第 5、6、9、10 項，依 `spike/README.md` 各項步驟（Hosting 與 Worker 皆已部署）。
+Codex 依 SPEC v1.6 §7.4「短網址展開後的處理」補實作第 9 項測試頁，部署後由擁有者重測。擁有者同時可先在 iPhone 實測第 10 項。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
-1. 第 5、6、9、10 項 iPhone 實測（11/27 前完成）。
+1. 第 5、6、9、10 項 iPhone 實測（11/27 前完成）：5、6 通過；9 補實作後重測；10 待測。
 2. ~~Codex 實作第 2、3、7 項並在 Windows 主機驗證~~（2026-11-26 完成並部署）。**iPhone 上的 Google 登入要等第 11 項重測完成後才做**；第 2 項測 `web.app` 前，需先在 Google OAuth 用戶端加入對應的重新導向 URI（見 `spike/README.md`）。
 3. **2026-11-27**：10:40（台北）之後重測第 1 項；13:46（台北）之後重測第 11 項，接著做第 11 項的 popup／redirect 連結 Google。
 4. 第 2、3、7 項 iPhone 實測。
@@ -47,7 +47,7 @@
 | 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
 | 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
 | 8 | App Check | 未開始（PR 0 收尾時執行） |
-| 9 | Google Maps 短網址解析 | **未通過（待擁有者決定處理方式）**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：Google Maps iOS App 分享的 5 筆短網址皆可經 Worker 展開，但展開結果為 `maps.google.com/?q=<名稱 地址>&ftid=…` 格式，不含 `!3d!4d` 或 `@lat,lng`，無法取得座標。例：Schloss Hellbrunn 的 q＝「海爾布倫宮 Fürstenweg 37, 5020 Salzburg, 奧地利」。再轉一次才有座標的 `www.google.com/maps/place/…` 正是 Google 對 Cloudflare 封鎖的那一步。Windows 測試的短網址格式不同，所以先前沒有發現。完整網址（含 `!3d!4d`）直接解析通過 |
+| 9 | Google Maps 短網址解析 | **未通過 → 已改規格（v1.6），待補實作與重測**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：Google Maps iOS App 分享的 5 筆短網址皆可經 Worker 展開，但展開結果為 `maps.google.com/?q=<名稱 地址>&ftid=…` 格式，不含 `!3d!4d` 或 `@lat,lng`，無法取得座標。例：Schloss Hellbrunn 的 q＝「海爾布倫宮 Fürstenweg 37, 5020 Salzburg, 奧地利」。再轉一次才有座標的 `www.google.com/maps/place/…` 正是 Google 對 Cloudflare 封鎖的那一步。Windows 測試的短網址格式不同，所以先前沒有發現。完整網址（含 `!3d!4d`）直接解析通過。擁有者決定採方案 A：取 `q` 的地址以 Nominatim 定位（SPEC v1.6 決策 J） |
 | 10 | Photon 打字建議 | 已部署，主機驗證完成（CORS 可用）；待 iPhone 實測 |
 | 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過；iPhone 首次加入（2026-11-25 13:46 台北）與當天冷啟動通過，UID 不變（末四碼 `Z1z2`）；待 11/27 13:46 後重測，之後做 popup／redirect 連結 Google |
 
@@ -133,6 +133,9 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-26：第 9 項採方案 A（SPEC v1.6 決策 J）：iPhone App 分享的短網址展開後只有名稱與地址，取地址以 Nominatim 定位；不再嘗試從 Worker 取得 Google 座標（Google 封鎖 Cloudflare，換主機長期不可靠）。未採用：B 換主機再轉址（可能再被封鎖）、C 只收 Safari 繞路的完整網址（每點多 3–4 步）。
+- 2026-11-26：位置確認畫面加入「微調位置」（決策 K）：準星固定於中央、拖動地圖；圖釘與已存標記仍不可拖曳。擁有者提出地址定位精度較低時需要修正手段，採準星式而非恢復拖曳圖釘（避免誤觸、手指遮擋）。
+- 2026-11-26：SPEC 在 PR 期間也由 Claude 直接 push 到工作分支（不再由擁有者 commit），PR 合併時一併進 `main`。
 - 2026-11-26：交接流程修正。原因：專案知識只同步 `main`，PR 0 期間一直是舊版；STATUS 由 Claude 撰寫、擁有者轉交 Codex 寫入，曾因指令不清而沒有寫進 repo；Claude 開新對話時先搜尋舊對話，誤判進度。改為：repo 為唯一依據，Claude 開場直接讀 repo，STATUS 除「實作紀錄」外由 Claude 直接 push。對話切分頻率維持不變（擁有者考量長對話的 token 效率與回覆品質）。
 - 2026-11-26：第 9 項 Worker 改為「轉址目的地已是完整 Maps 網址即回傳，不再請求」。原因：Google 對 Cloudflare 出口 IP 讀取 `www.google.com/maps` 回傳 `/sorry/` 封鎖頁；`maps.app.goo.gl` 轉址本身未被封鎖。不需改規格。
 - 2026-11-26：接受短網址解析的長期風險（本 App 為長期多次使用，`maps.app.goo.gl` 未來也可能封鎖 Cloudflare）。設計原則：失效時明確顯示；可改走 Safari 繞路（Google Maps App 分享 →「以 Safari 開啟」→ 網頁版再分享，擁有者已在 iPhone 確認可取得含 `!3d!4d` 的完整網址）或名稱／地址搜尋；解析服務保持可替換（其他免費主機或 iPhone 捷徑「展開 URL」）。目前不加入捷徑測試。
