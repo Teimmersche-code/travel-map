@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：~~① 正式版 authDomain 採 `web.app`~~（已決定）→ ~~② 規格變更提案：建立行程限定擁有者~~（已決定）→ ~~③ spike Rules 過渡期~~（已決定）→ ~~④ Browser API key 的 HTTP referrer 限制~~（已設定並驗證）。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
+**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：依序 ① Claude 修訂 SPEC v1.7（authDomain 採 `web.app` 並補 PR 2 驗收；「新增行程」限擁有者 UID 並補 PR 2 Rules 測試；§6.1 記錄 referrer 允許清單），全文給擁有者檢視後 push 到 `pr0-spike` → ② Claude 產出 Codex 清理指令：確認主機 site key 已還原與 `git status` 乾淨；更新 `spike-report.md`（第 8 項結果、authDomain 結論、過時的「未解決的疑問」）與實作紀錄；以 repo 外暫存設定部署「全部拒絕」Firestore Rules；列出 `(default)` 資料庫所有集合與文件數 → 擁有者核准 → 全部刪除並確認為空 → ③ 擁有者確認後合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
@@ -237,3 +237,4 @@ const firebaseConfig = {
 | 2026-11-25 | PR 0 實機測試：第 11 項 | iPhone 首次匿名加入與當天冷啟動通過；測試順序改為方案 A（11/27 前做 5、6、9、10，2、3、7 的 iPhone 實測移到第 11 項重測後）；Nominatim 跨裝置節流列為 PR 3 前規格議題 |
 | 2026-11-25～26 | PR 0：第 5、6、9、10 項部署與第 9 項修正 | Hosting、Worker 部署；Wrangler 憑證問題排除（舊憑證失效、沙箱外執行）；第 9 項 Google 封鎖 Cloudflare 讀取地圖頁，Worker 修正後 Windows 通過；接受短網址長期風險 |
 | 2026-11-26～27 | PR 0：第 1、2、3、5、6、7、9、10、11 項實機測試；交接流程修正 | 交接改為 repo 唯一依據、Claude 直接 push STATUS／SPEC；SPEC v1.6（短網址地址定位、微調位置）；第 9 項有條件通過、其餘通過；發現 iOS 分享網址格式、Google 自動沿用帳號（需 select_account）、Canvas JPEG 帶 EXIF、照片圖庫轉 JPEG 且含 GPS；App Check 金鑰建立並部署（未強制） |
+| 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |
