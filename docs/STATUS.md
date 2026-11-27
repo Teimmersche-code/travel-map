@@ -3,7 +3,7 @@
 ## 目前階段
 **PR 0（技術驗證）收尾中**：11 項驗證全部完成——第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）。第 11 項的 redirect 連結在 `firebaseapp.com` 網域失敗，popup 通過；第 2 項以 `web.app`＋redirect 通過。
 
-- 規格書版本：`docs/SPEC.md` v1.6（2026-11-26：短網址以地址定位取得座標、位置確認加入微調位置）
+- 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
 - PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：依序 ① Claude 修訂 SPEC v1.7（authDomain 採 `web.app` 並補 PR 2 驗收；「新增行程」限擁有者 UID 並補 PR 2 Rules 測試；§6.1 記錄 referrer 允許清單），全文給擁有者檢視後 push 到 `pr0-spike` → ② Claude 產出 Codex 清理指令：確認主機 site key 已還原與 `git status` 乾淨；更新 `spike-report.md`（第 8 項結果、authDomain 結論、過時的「未解決的疑問」）與實作紀錄；以 repo 外暫存設定部署「全部拒絕」Firestore Rules；列出 `(default)` 資料庫所有集合與文件數 → 擁有者核准 → 全部刪除並確認為空 → ③ 擁有者確認後合併 PR 0。
+**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：依序 ~~① Claude 修訂 SPEC v1.7~~（2026-11-28 擁有者核准並 push）→ **② 目前步驟**：Claude 產出 Codex 清理指令：確認主機 site key 已還原與 `git status` 乾淨；更新 `spike-report.md`（第 8 項結果、authDomain 結論、過時的「未解決的疑問」）與實作紀錄；以 repo 外暫存設定部署「全部拒絕」Firestore Rules；列出 `(default)` 資料庫所有集合與文件數 → 擁有者核准 → 全部刪除並確認為空 → ③ 擁有者確認後合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
@@ -145,8 +145,8 @@ const firebaseConfig = {
 ## 最近決策
 - 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
 - 2026-11-27：**PR 0 結束時 Firestore Rules 改回全部拒絕**，到 PR 2 再部署正式 Rules（PR 1 不使用 Firestore）。擁有者要求**測試資料由 AI 全部刪除**：Codex 先列出 `travel-map-ba5ce` `(default)` 資料庫的所有集合與文件數（皆為 PR 0 虛構測試資料與測試照片），擁有者核准後刪除，並確認為空。Firebase Authentication 的測試身分不在此範圍。
-- 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。待寫入 SPEC v1.7。
-- 2026-11-27：**正式版 authDomain 採 `travel-map-ba5ce.web.app`**（與 App 網址相同），登入以 redirect 為主（PR 0 第 2 項 iPhone 實測通過；`firebaseapp.com`＋redirect 在第 11 項收不到結果）。主畫面 App 與邀請連結一律使用 `web.app` 網址。`web.app`＋popup 與匿名連結 Google 的 redirect 流程列入 PR 2 驗收。擁有者操作不受影響。待寫入 SPEC v1.7。
+- 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。已寫入 SPEC v1.7（決策 M，§6）。
+- 2026-11-27：**正式版 authDomain 採 `travel-map-ba5ce.web.app`**（與 App 網址相同），登入以 redirect 為主（PR 0 第 2 項 iPhone 實測通過；`firebaseapp.com`＋redirect 在第 11 項收不到結果）。主畫面 App 與邀請連結一律使用 `web.app` 網址。`web.app`＋popup 與匿名連結 Google 的 redirect 流程列入 PR 2 驗收。擁有者操作不受影響。已寫入 SPEC v1.7（決策 L，§6.3）。
 - 2026-11-26：第 10 項的建議品質改由 Codex 在 Windows 測試，擁有者只在 iPhone 做簡單確認（SPEC 第 10 項未要求實機；減少擁有者測試負擔）。
 - 2026-11-26：擁有者接受第 9 項有條件通過；無地址地點與多字街名切分的改善留到 PR 3。
 - 2026-11-26：第 9 項採方案 A（SPEC v1.6 決策 J）：iPhone App 分享的短網址展開後只有名稱與地址，取地址以 Nominatim 定位；不再嘗試從 Worker 取得 Google 座標（Google 封鎖 Cloudflare，換主機長期不可靠）。未採用：B 換主機再轉址（可能再被封鎖）、C 只收 Safari 繞路的完整網址（每點多 3–4 步）。
