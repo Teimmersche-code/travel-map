@@ -220,6 +220,8 @@ const firebaseConfig = {
 
 - 2026-11-27：第 8 項完成第一階段。官方文件確認無帳單帳戶可用 reCAPTCHA Enterprise Essentials，組織每月 10,000 次免費評估，超額回 429。已加上空 site key 略過的初始化與收尾操作步驟，Windows 建置、Chrome 開關驗證與 13 項既有單元測試通過。另依擁有者確認補寫第 5、6 項 iPhone 通過及第 9 項有條件通過的結果。本次未部署，實際金鑰與強制驗證待收尾。[技術驗證報告](spike-report.md)
 
+- 2026-11-27：第 8 項已在 spike 設定擁有者提供的 reCAPTCHA Enterprise 公開 site key。Windows 建置通過並確認產物含金鑰，13 項短網址單元測試及 31 項 Firestore Emulator Rules 測試全數通過。等擁有者通知第 11 項匿名重測完成後，再申請 Hosting 部署核准。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

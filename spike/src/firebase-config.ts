@@ -7,4 +7,4 @@ export const firebaseConfig = {
   appId: '1:858369220474:web:b8714f2d295482f62980c3'
 }
 
-export const recaptchaEnterpriseSiteKey = ''
+export const recaptchaEnterpriseSiteKey = '6Lc1RjQuAAAAAIiIL7A-Iy4k0_nC3rjNyCdtXzSD'
