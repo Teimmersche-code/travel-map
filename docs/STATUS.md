@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）進行中**：第 4 項通過；第 1 項兩天重測通過；第 11 項兩天匿名保留通過，待 Google 連結；第 5、6 項 iPhone 通過；第 9 項依 SPEC v1.6 重測有條件通過（擁有者接受）；第 10 項通過；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
+**PR 0（技術驗證）進行中**：第 4 項通過；第 1 項兩天重測通過；第 1、11 項通過（11 的 redirect 連結在 firebaseapp.com 網域失敗，popup 通過）；第 5、6 項 iPhone 通過；第 9 項依 SPEC v1.6 重測有條件通過（擁有者接受）；第 10 項通過；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
 
 - 規格書版本：`docs/SPEC.md` v1.6（2026-11-26：短網址以地址定位取得座標、位置確認加入微調位置）
 - 出發日：2027-04-30
@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**2026-11-27**：~~10:40 之後重測第 1 項~~（通過）；~~13:46 之後重測第 11 項~~（通過）；接著做第 11 項的 popup／redirect 連結 Google，再做第 2、3、7 項 iPhone 實測。
+**2026-11-27**：~~10:40 之後重測第 1 項~~（通過）；~~13:46 之後重測第 11 項~~（通過）；~~第 11 項 popup／redirect 連結 Google~~（popup 通過、redirect 失敗），再做第 2、3、7 項 iPhone 實測。
 
 - `spike-report.md` 第 5、6、9 節尚未寫入 iPhone 實測結果（以本檔「PR 0 各項進度」為準），由 Codex 於下一次工作時補寫。
 
@@ -51,7 +51,7 @@
 | 8 | App Check | 第一階段完成（2026-11-27）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。spike 已加入初始化程式（site key 留空時略過）。2026-11-27 擁有者已建立評分式 Web 金鑰（網域：`travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost）並在 Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時，**未強制**）。待第 11 項匿名重測後部署含 site key 的版本 → 收尾時強制驗證 |
 | 9 | Google Maps 短網址解析 | **有條件通過（擁有者已接受）**（2026-11-26 重測，iPhone 12 Pro、iOS 27.0.1，SPEC v1.6 方案 A）：5 筆 iOS App 短網址皆經 Worker 展開；4 筆以地址定位取得門牌級座標（新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮），與 Google 座標距離 99／51／127 m（三筆比對）；Hallstatt 分享內容只有中文名稱「奧地利哈爾施塔特」、無地址，全文搜尋查無，依設計顯示找不到並提示 Safari 繞路。完整網址直接解析通過；紀錄重開後保留。待改善事項列入待確認議題（PR 3） |
 | 10 | Photon 打字建議 | **通過**（2026-11-26）：Windows Chrome 以測試頁相同參數查 5 筆部分名稱，皆 HTTP 200、CORS 可讀，4/5 前五名含目標（Mirab 第 1、Hohensal 第 1、Stephans 第 5、Viktual 第 2；Schönbr 未出現，首筆為車站）。iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位。觀察事項列入待確認議題（PR 3） |
-| 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過；iPhone 匿名加入兩天保留**通過**：2026-11-25 13:46 首次加入，2026-11-27 13:51（台北，滿 2 天又 5 分）冷啟動後讀回同一 UID（末四碼 `Z1z2`），開頁與手動檢查皆由 Firestore 確認成員資格。待做：popup／redirect 連結 Google（UID 不變、仍為成員） |
+| 11 | 邀請連結與邀請碼加入 | **通過**：Emulator 31 項通過；iPhone 匿名加入兩天保留通過（2026-11-25 13:46 → 2026-11-27 13:51，UID 末四碼 `Z1z2`）；**popup 連結 Google 通過**（2026-11-27 13:55，測試帳號 A，UID 不變、Firestore 確認仍為成員）。**redirect 連結失敗**（authDomain `firebaseapp.com`）：新匿名身分（末四碼 `Tqp1`，已加入成為第 3 位成員）按下後未出現 Google 登入頁，回到 App 顯示「未收到 Google redirect 連結結果」，仍為匿名。推測為 iOS 對跨網域登入資料的隔離（authDomain 與 App 網域不同），第 2 項以 `web.app` authDomain 驗證 |
 
 ## 環境資訊
 
@@ -123,7 +123,7 @@ const firebaseConfig = {
 - **延後到 PR 0 收尾時設定**：
   - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：開發用本機連接埠已固定（見 spike-report.md）
   - App Check 強制驗證（SPEC §6.1、PR 0 第 8 項）：Firebase 主控台的「設定 App Check」提示先不要按
-- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項需確認是否改為 `travel-map-ba5ce.web.app`（改用時須在 Google Cloud 的 OAuth 用戶端加入重新導向 URI）。
+- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項需確認是否改為 `travel-map-ba5ce.web.app`（OAuth 重新導向 URI 已於 2026-11-27 加入）。第 11 項實測：`firebaseapp.com` 下 iPhone 主畫面 App 的 redirect 連結收不到結果，popup 正常。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **spike Rules 的過渡期**：spike Rules 在 PR 2 前持續生效。PR 0 收尾時決定是否先改回全部拒絕。
