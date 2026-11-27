@@ -213,6 +213,8 @@ const firebaseConfig = {
 
 - 2026-11-26：第 10 項在 Windows Chrome 依指定中心依序各查一次 Photon，共五筆，最短間隔 2.074 秒。全部 HTTP 200 且可跨來源讀取。四筆建議含目標地標，`Schönbr` 未回傳美泉宮。已記錄各筆排名、名稱及類型，iPhone 待擁有者簡單確認。[第 10 項報告](spike-report.md#10-photon-打字建議)
 
+- 2026-11-27：第 8 項完成第一階段。官方文件確認無帳單帳戶可用 reCAPTCHA Enterprise Essentials，組織每月 10,000 次免費評估，超額回 429。已加上空 site key 略過的初始化與收尾操作步驟，Windows 建置、Chrome 開關驗證與 13 項既有單元測試通過。另依擁有者確認補寫第 5、6 項 iPhone 通過及第 9 項有條件通過的結果。本次未部署，實際金鑰與強制驗證待收尾。[技術驗證報告](spike-report.md)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

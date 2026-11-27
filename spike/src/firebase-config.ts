@@ -6,3 +6,5 @@ export const firebaseConfig = {
   messagingSenderId: '858369220474',
   appId: '1:858369220474:web:b8714f2d295482f62980c3'
 }
+
+export const recaptchaEnterpriseSiteKey = ''

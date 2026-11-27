@@ -6,11 +6,11 @@
 | 2 | 主畫面 Google 登入 | 未測 | — | — |
 | 3 | Firestore 離線快取 | 未測 | — | — |
 | 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | 未測 | 2026-11-24、2026-11-25 |
-| 5 | Transitous 涵蓋範圍 | 未測 | — | — |
-| 6 | Nominatim 定位 | 未測 | — | — |
+| 5 | Transitous 涵蓋範圍 | 通過 | 27.0.1 | 2026-11-26 |
+| 6 | Nominatim 定位 | 通過 | 27.0.1 | 2026-11-26 |
 | 7 | 照片處理 | 未測 | — | — |
-| 8 | App Check | 未測 | — | — |
-| 9 | Google Maps 短網址 | 首次未通過，v1.6 重測待填 | 27.0.1（首次） | 2026-11-26（首次） |
+| 8 | App Check | 第一階段程式與查證完成，iPhone 未測 | — | — |
+| 9 | Google Maps 短網址 | 有條件通過（擁有者已接受） | 27.0.1 | 2026-11-26 |
 | 10 | Photon 打字建議 | 未測 | — | — |
 | 11 | 邀請碼加入 | 有條件通過 | 27.0.1 | 2026-11-25 |
 
@@ -131,15 +131,19 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 2026-11-25 Windows Chrome 直接呼叫正式 `/api/v6/plan`，三筆均回傳 HTTP 200 與 `Access-Control-Allow-Origin: *`。薩爾斯堡中央車站至海爾布倫宮、薩爾斯堡至維也納各有三段且全段附 geometry。先前以薩爾斯堡要塞為終點時，該組在同一出發時段查無大眾運輸方案。保留此筆觀察，市區按鈕改用海爾布倫宮，兩者都是公開地標。
 
-Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才發送，MapLibre 畫出路徑並顯示分段。出發時間為下一個平日 10:00（`Europe/Vienna`）。正式回應使用 `legGeometry.points` 的編碼折線、`precision: 6` 與秒數 `duration`。路段距離以折線逐段加總估算，公尺為單位，缺少折線會在畫面註記。另三個預設組合的正式涵蓋與五組 iPhone 結果待實測。[MOTIS OpenAPI](https://github.com/motis-project/motis/blob/master/openapi.yaml) · [Transitous API](https://transitous.org/api/) · [資料來源](https://transitous.org/sources/)
+Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才發送，MapLibre 畫出路徑並顯示分段。出發時間為下一個平日 10:00（`Europe/Vienna`）。正式回應使用 `legGeometry.points` 的編碼折線、`precision: 6` 與秒數 `duration`。路段距離以折線逐段加總估算，公尺為單位，缺少折線會在畫面註記。[MOTIS OpenAPI](https://github.com/motis-project/motis/blob/master/openapi.yaml) · [Transitous API](https://transitous.org/api/) · [資料來源](https://transitous.org/sources/)
 
-對正式架構的影響是 CORS 已能從 Chrome 直連驗證。路線是否可查仍取決於起訖點與時刻，缺少路線的情形留待依 SPEC §7.5 處理。
+2026-11-26 iPhone 12 Pro（iOS 27.0.1）主畫面 App 實測通過。慕尼黑、薩爾斯堡、維也納三組市區查詢依序有 5、6、7 段。兩組城際查詢取得 IC 115、RJX 的方案。五組全部 HTTP 200、CORS 可讀，各分段均含路徑，測試組合皆查得到。
+
+對正式架構的影響是 Chrome 與 iPhone 主畫面 App 均可直接讀取 Transitous 回應。其他起訖點與時刻的涵蓋仍依 SPEC §7.5 處理。
 
 ## 6. Nominatim 定位
 
 逐筆搜尋五個地標及三城各三個地址，記錄命中及門牌、街道、區域精度。
 
-2026-11-25 Windows Chrome 手動查詢 Salzburger Dom，正式端點回傳 HTTP 200 與 `Access-Control-Allow-Origin: *`，一筆結果含門牌。用模擬回應驗證打字無請求、連續手動查詢的間距為 1,011 毫秒、重新開頁後相同查詢命中本機快取。比對快取鍵時忽略大小寫及多餘空白。部署後由擁有者以單一裝置執行測試，五個地標、九個公開地址的 iPhone 命中率待實測。[Nominatim 搜尋 API](https://nominatim.org/release-docs/latest/api/Search/) · [OSMF 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+2026-11-25 Windows Chrome 手動查詢 Salzburger Dom，正式端點回傳 HTTP 200 與 `Access-Control-Allow-Origin: *`，一筆結果含門牌。用模擬回應驗證打字無請求、連續手動查詢的間距為 1,011 毫秒、重新開頁後相同查詢命中本機快取。比對快取鍵時忽略大小寫及多餘空白。[Nominatim 搜尋 API](https://nominatim.org/release-docs/latest/api/Search/) · [OSMF 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+
+2026-11-26 iPhone 12 Pro（iOS 27.0.1）實測通過。地標名稱命中 4／5，Schloss Mirabell 和 Viktualienmarkt 為街道級，Festung Hohensalzburg 和 Stephansdom 為門牌級，Hallstatt Skywalk 查無。三城共九筆地址皆首筆正確且為門牌級。重開 App 後仍命中本機快取。地標名稱與定位精度的觀察留待 PR 3 處理。
 
 精度依 `jsonv2` 與 `addressdetails=1` 的回傳欄位判定。有 `address.house_number` 標為「門牌」。有道路類地址欄位，或 `addresstype` 為道路類別，標為「街道」。其餘標為「區域」。這是結果所帶地址欄位的分級，實際定位誤差待比對。正式版跨裝置的節流取捨見「未解決的疑問」。
 
@@ -153,11 +157,17 @@ Windows Chrome 使用含合成 EXIF 的 2,476,868 bytes JPEG，經 Canvas 重編
 
 ## 8. App Check
 
-收尾時記錄金鑰設定、metrics、未帶 token 的回應、離線恢復及第 3、7、11 項重測結果。
+### 官方文件查證與選型
 
-觀察及遇到的問題：待測。
+- **Web provider 與 Spark（2026-11-27 查閱）。** Firebase 提供 `ReCaptchaEnterpriseProvider` 和 `ReCaptchaV3Provider`。App Check 本身適用 Spark，reCAPTCHA 評估額度另依 Google Cloud 專案帳單狀態與使用量計算。iPhone 主畫面 App 是 Web App，使用這組 Web provider。[Firebase Web SDK](https://firebase.google.com/docs/reference/js/app-check) · [Firebase Spark 方案](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)
+- **reCAPTCHA Enterprise（2026-11-27 查閱）。** 未連結帳單帳戶仍可在 Google Cloud 啟用 `recaptchaenterprise.googleapis.com` 並建立評分式 Web 金鑰，使用公用 site key 在 Firebase 註冊。新金鑰適用 Essentials，依組織合計每曆月 10,000 次免費評估；超額的 `CreateAssessment` 回 HTTP 429 `RESOURCE_EXHAUSTED`，當月不再建立評估，不收費。若另行連結帳單帳戶，Premium 才會在超過免費額度後收費。[啟用 API](https://docs.cloud.google.com/recaptcha/docs/prepare-environment) · [建立 Web 金鑰](https://docs.cloud.google.com/recaptcha/docs/create-key-website) · [Firebase 註冊](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [Google Cloud 計費](https://docs.cloud.google.com/recaptcha/docs/billing-information)
+- **reCAPTCHA v3（2026-11-27 查閱）。** 同樣可在未連結帳單帳戶的專案啟用 reCAPTCHA Enterprise API 來管理評分式 Web 金鑰。Google Cloud 把評分式金鑰對應為 v3，提供相容的 legacy secret。Firebase v3 provider 用 legacy secret 註冊，Web SDK 使用 App Check 的 v3 交換端點，前端無需呼叫 `CreateAssessment`。同一組織每曆月 10,000 次免費額度也涵蓋 legacy 驗證。無帳單帳戶時超額不收費，Google 的 legacy `SiteVerify` 可能回 HTTP 200、`success: true`、固定分數 0.9 與超額錯誤訊息。這是 Google 驗證端點的行為，Firebase 的 token 交換結果未實測。[v3 金鑰對照](https://docs.cloud.google.com/recaptcha/docs/reconcile-legacy-terminology) · [啟用 API](https://docs.cloud.google.com/recaptcha/docs/prepare-environment) · [Firebase v3 設定](https://firebase.google.com/docs/app-check/web/recaptcha-provider) · [v3 token 交換](https://firebase.google.com/docs/reference/appcheck/rest/v1/projects.apps/exchangeRecaptchaV3Token) · [Google 超額行為](https://docs.cloud.google.com/recaptcha/quotas#endpoint_behavior_when_exceeding_the_monthly_free_quota)
+- **每月用量估算（2026-11-27 查閱）。** Enterprise 預設 App Check token TTL 為 1 小時，SDK 約半個 TTL 刷新一次，每次新取或更新 token 估一筆評估。假設每人一台 iPhone、30 天、每天兩次相隔超過 1 小時且各少於 30 分鐘的使用，1–3 人約 60–180 次／月。若 App 在前景連續運作，31 天按每小時約兩次估算，約 1,488–4,464 次／月，另加各裝置首次取用。這些估算不含 Windows 等其他瀏覽器、失敗重試及同一組織其他專案的使用量。v3 預設 TTL 為 1 天，以相同連續運作情境估算約 62–186 次更新／月，另加首次取用。[Enterprise TTL 與評估](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [v3 TTL](https://firebase.google.com/docs/app-check/web/recaptcha-provider) · [組織合計額度](https://docs.cloud.google.com/recaptcha/docs/billing-information)
+- **採用 reCAPTCHA Enterprise（2026-11-27 查閱）。** Firebase 建議新整合採 Enterprise，註冊只使用公開 site key。典型使用量估計低於免費額度，且未連結帳單時，超額會停止發出新評估。若強制驗證已啟用，連線端在有效 token 到期後可能無法通過 Firestore 驗證。[Firebase 選型建議](https://firebase.google.com/docs/app-check/web/recaptcha-provider) · [Google Cloud 超額行為](https://docs.cloud.google.com/recaptcha/quotas) · [Firebase 強制驗證](https://firebase.google.com/docs/app-check/enable-enforcement)
 
-對正式架構的影響：Spark 用量估算及登入後存取待本組驗證。
+### 第一階段程式與後續驗收
+
+在 `firebase-config.ts` 預留空的公開 site key。取得有效金鑰後，正式 Web App 會在 Auth 初始化之前啟用 App Check 與自動刷新。本機 Emulator 模式略過 App Check。Windows 建置與 13 項既有單元測試通過。Chrome 本機以合成金鑰與模擬 script 確認有金鑰時載入 Enterprise 並傳入正確的 site key，空金鑰及 Emulator 模式均未請求 Enterprise script。實際專案 API、金鑰註冊、強制驗證、iPhone 有效 token 與離線重連仍待收尾時驗證。[擁有者操作步驟](../spike/README.md#第-8-項app-check)
 
 ## 9. Google Maps 短網址
 
@@ -198,13 +208,9 @@ SPEC v1.6 §7.4 決策 J 規定，前端先取完整網址或 `q` 直接提供�
 
 ### iPhone v1.6 重測
 
-| 公開地標 | 處理路徑 | 送出的地址／全文 | 座標及精度 | 與 Google 座標相差（公尺） |
-|---|---|---|---|---|
-|  |  |  |  |  |
-|  |  |  |  |  |
-|  |  |  |  |  |
-|  |  |  |  |  |
-|  |  |  |  |  |
+2026-11-26 擁有者於 iPhone 12 Pro（iOS 27.0.1）主畫面 App 依 SPEC v1.6 方案 A 重測，結果**有條件通過（擁有者已接受）**。五筆 Google Maps iOS App 分享的短網址均經 Worker 展開。新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮四筆以地址取得門牌級座標，三筆與 Safari 繞路取得的 Google 座標比對相差 99、51、127 公尺。STATUS 記錄了距離數值，未記載各距離對應的地標。
+
+Hallstatt 的分享內容只有「奧地利哈爾施塔特」，缺地址。全文搜尋查無，畫面顯示找不到並提示 Safari 繞路。完整網址直接解析通過，重開 App 後紀錄仍保留。定位偏差與缺地址的情形留待 PR 3 改善。
 
 ## 10. Photon 打字建議
 

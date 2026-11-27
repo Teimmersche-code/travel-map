@@ -101,6 +101,17 @@ Osmosis 安裝核准後，從官方 GitHub 發行頁下載 ZIP，解壓到使用
 
 使用系統影像解碼及 Canvas 重新編碼。WebKit 自 Safari 17 支援 HEIC，主畫面 App 的選檔結果待實機確認。[WebKit Safari 17 說明](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/#heic)
 
+## 第 8 項　App Check
+
+建議在 PR 0 收尾時執行主控台設定。先完成第 11 項的兩天匿名重測（2026-11-27 13:46:23 台北時間之後）及 Google 連結，再完成第 3、7 項的首次 iPhone 驗證。保留現有主畫面 App、網站資料與登入身分，供設定前後比較。
+
+1. 在 Google Cloud 選擇 `travel-map-ba5ce`，確認專案未連結帳單帳戶。啟用 **reCAPTCHA Enterprise API**，到 **Fraud Defense → Keys → Create key**，將類型選為 Web，建立評分式金鑰。保留網域驗證，填入正式使用的 `travel-map-ba5ce.web.app` 與 `travel-map-ba5ce.firebaseapp.com`，只填主機名稱。保留評分模式，勿選核取方塊挑戰，也勿加入 `localhost` 或 `127.0.0.1`。複製公開 site key。[啟用 API](https://docs.cloud.google.com/recaptcha/docs/prepare-environment) · [建立評分式金鑰](https://firebase.google.com/docs/app-check/recaptcha-keys)
+2. 在 Firebase 選擇相同專案，進入 **Security → App Check → Apps**，選 `travel-map-web`，以 **reCAPTCHA Enterprise** 和同一個 site key 註冊。保留預設 1 小時 TTL，先維持 **Cloud Firestore 未強制**。把公開 site key 填入 `spike/src/firebase-config.ts` 的 `recaptchaEnterpriseSiteKey`，交由另一次核准後建置及發布。缺金鑰時略過 App Check。debug token 僅供授權的本機除錯，不進 Git。[Firebase 註冊與 TTL](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+3. 發布後讓 iPhone 主畫面 App 與 Windows Chrome 載入新版。用第 3 項讀取伺服器備註、第 7 項上傳並讀回測試照片，以及第 11 項檢查成員資格，產生實際 Firestore 流量。在 **App Check → APIs → Cloud Firestore** 檢查這些流量已出現在 **Verified requests**。也可在 Google Cloud 檢視評估用量。先等合法使用的瀏覽器情境都能驗證，再進到下一步。[Firebase 請求指標](https://firebase.google.com/docs/app-check/monitor-metrics) · [Google Cloud 評估用量](https://docs.cloud.google.com/recaptcha/docs/billing-information)
+4. 在強制驗證前準備對照。於 Windows Chrome 的獨立瀏覽器情境，用 site key 為空的本機預覽（`http://localhost:5173/`，不帶 `?emulator=1`），使用同一 Google 測試帳號執行第 3 項，先確認能從正式 Firestore 讀到該帳號的測試備註。以 Chrome DevTools 的 Network 驗證此對照未送出 `X-Firebase-AppCheck`。本機登入或 API key 來源限制若使基準讀取失敗，先記錄原因，該情境無法判定 App Check 是否造成拒絕。
+5. 在 **App Check → APIs → Cloud Firestore** 按 **Enforce** 並確認，最多等 15 分鐘生效。這一步會影響第 3、7、11 項的所有 Firestore 伺服器請求。重開第 4 步的本機預覽，確認相同使用者與資料的伺服器讀取遭拒，例如 `permission-denied`。接著在已驗證的正式站重做第 3 項備註讀寫、第 7 項照片上傳及讀回、第 11 項成員資格檢查，預期都能成功。若要重跑加入及 Google 連結，使用另外的測試邀請與測試身分。[Firebase 強制驗證](https://firebase.google.com/docs/app-check/enable-enforcement)
+6. 確認 token 到期後仍能重連同步。iPhone 在第 3 項取得一次「伺服器」讀取後，開飛航模式並關 Wi-Fi，冷啟動主畫面 App，讀取快取備註並修改欄位，確認 `hasPendingWrites=true`。保持離線超過所設 TTL（預設 1 小時，再多等幾分鐘），恢復網路並留在頁面。預期伺服器重新驗證，畫面回到 `hasPendingWrites=false`，另一個已驗證的瀏覽器也收到新值。記下回線時間，確認對應的 Firestore 流量列為 Verified。舊 token 已逾期而伺服器仍接受寫入，可用來確認重新取得有效 token。[Firebase token TTL](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [Firestore 離線資料](https://firebase.google.com/docs/firestore/manage-data/enable-offline)
+
 ## 第 9 項　Google Maps 短網址
 
 1. 從主畫面 App 點「Google Maps 短網址」，確認「短網址 Worker 網址」是已發布的 `travel-map-shortlink` 網址。
