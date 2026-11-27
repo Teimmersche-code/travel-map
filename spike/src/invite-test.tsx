@@ -12,7 +12,7 @@ import { inviteLink, inviteText, newInviteCode, parseInviteCode, type InviteCode
 
 const lastTripKey = 'spike-invite-trip'
 const pendingKey = 'spike-invite-redirect'
-const provider = () => new GoogleAuthProvider()
+const provider = () => new GoogleAuthProvider().setCustomParameters({ prompt: 'select_account' })
 type Membership = { tripId: string, name: string, owner: boolean, names: Record<string, string> }
 type PendingLink = { tripId: string, uid: string }
 type InviteProps = { record: (result: string) => void, standalone: boolean, incoming?: InviteCode }

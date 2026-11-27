@@ -225,6 +225,8 @@ const firebaseConfig = {
 
 - 2026-11-27：第 11 項匿名重測完成後，依擁有者核准將含第 8 項公開 site key 的版本發布到 `travel-map-ba5ce` Firebase Hosting。正式站首頁、程式、Service Worker、地圖清單與已驗證的本機建置逐位元組一致，預快取無 PMTiles。這次僅發布 Hosting，Firestore 強制驗證維持關閉，App Check 實際請求與指標待觀察。
 
+- 2026-11-27：依 iPhone 實測，在第 2、11 項的所有 Google 登入與連結流程加上 `prompt=select_account`，讓使用者可選擇測試帳號。Windows 建置、13 項短網址測試及 31 項 Firestore Emulator Rules 測試全數通過。已依核准僅發布 Firebase Hosting，正式站程式及 Service Worker 與本機建置一致。Firestore 強制驗證仍關閉，iPhone 選帳號待確認。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

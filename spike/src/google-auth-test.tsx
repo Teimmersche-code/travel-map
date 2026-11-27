@@ -63,12 +63,13 @@ export function GoogleAuthTest({ record }: { record: (result: string) => void })
 
   async function signIn(method: Method) {
     localStorage.removeItem(previousKey)
+    const provider = new GoogleAuthProvider().setCustomParameters({ prompt: 'select_account' })
     if (method === 'popup') {
-      complete(method, (await signInWithPopup(auth, new GoogleAuthProvider())).user)
+      complete(method, (await signInWithPopup(auth, provider)).user)
       return
     }
     localStorage.setItem(googleRedirectKey, '1')
-    try { await signInWithRedirect(auth, new GoogleAuthProvider()) }
+    try { await signInWithRedirect(auth, provider) }
     finally { localStorage.removeItem(googleRedirectKey) }
   }
 
