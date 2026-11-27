@@ -42,7 +42,7 @@
 | # | 項目 | 狀態 |
 |---|---|---|
 | 1 | iPhone 離線底圖 | **通過**（iPhone 12 Pro、iOS 27.0.1、OPFS createWritable、persist() true）：2026-11-25 首次下載與飛航模式冷啟動通過；2026-11-27 10:50（台北，距存入 2 天又 10 分）飛航模式冷啟動重測，檔案完整 41,688,360 / 41,688,360 bytes、存入時間不變（2026-11-25T02:40:58Z），未重新下載，地圖可顯示與縮放（12.0–16.3）。頁首 Safari UA 版本由 27.0.1 變為 27.2，實際 iOS 仍為 27.0.1，僅記錄 |
-| 2 | 主畫面 App 的 Google 登入 | Windows Chrome＋Auth Emulator：popup／redirect × 兩個 authDomain 四組皆成功，關頁重開 UID 一致；已部署。匿名身分時登入按鈕停用，不影響第 11 項；待 iPhone 實測 |
+| 2 | 主畫面 App 的 Google 登入 | **通過**（2026-11-27 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：authDomain `travel-map-ba5ce.web.app`＋**redirect** 登入成功（測試帳號 B，UID 末四碼 `Tqp1`），冷啟動後仍為同一帳號與 UID。popup 在 `firebaseapp.com` 已於第 11 項連結時驗證可用。`firebaseapp.com`＋redirect 在第 11 項收不到結果（與 App 網域不同）。Windows Chrome＋Auth Emulator 四組皆通過。iPhone 上另三組未測（擁有者同意精簡）。**建議正式版 authDomain 採 `web.app`**（PR 0 收尾確認） |
 | 3 | Firestore 離線快取 | Windows：離線重開可讀、離線修改回線後另一情境收到新值；Rules 31 項通過；已部署；待 iPhone 實測 |
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
 | 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
