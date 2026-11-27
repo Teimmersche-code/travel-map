@@ -47,7 +47,7 @@
 | 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
 | 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
 | 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
-| 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測。**iPhone 首次（2026-11-27）未通過**：主畫面 App 從照片圖庫直接收到 `image/heic`（2,018,981 bytes），解碼與壓縮進行，但 iOS Safari 的 Canvas 輸出 JPEG 帶有 EXIF 區段（APP1），檢查判定失敗、未上傳。Canvas 只含像素，推測是 Safari 編碼器自動寫入的基本欄位，待 Codex 記錄內容並在輸出後剝除 EXIF |
+| 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測。**iPhone 首次（2026-11-27）未通過**：從照片圖庫選取時 iOS 自動轉為 JPEG；擁有者改將照片存到「檔案」再選取，收到 `image/heic`（2,018,981 bytes），解碼與壓縮進行，但 iOS Safari 的 Canvas 輸出 JPEG 帶有 EXIF 區段（APP1），檢查判定失敗、未上傳。Canvas 只含像素，推測是 Safari 編碼器自動寫入的基本欄位，待 Codex 記錄內容並在輸出後剝除 EXIF |
 | 8 | App Check | 第一階段完成（2026-11-27）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。spike 已加入初始化程式（site key 留空時略過）。2026-11-27 擁有者已建立評分式 Web 金鑰（網域：`travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost）並在 Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時，**未強制**）。待第 11 項匿名重測後部署含 site key 的版本 → 收尾時強制驗證 |
 | 9 | Google Maps 短網址解析 | **有條件通過（擁有者已接受）**（2026-11-26 重測，iPhone 12 Pro、iOS 27.0.1，SPEC v1.6 方案 A）：5 筆 iOS App 短網址皆經 Worker 展開；4 筆以地址定位取得門牌級座標（新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮），與 Google 座標距離 99／51／127 m（三筆比對）；Hallstatt 分享內容只有中文名稱「奧地利哈爾施塔特」、無地址，全文搜尋查無，依設計顯示找不到並提示 Safari 繞路。完整網址直接解析通過；紀錄重開後保留。待改善事項列入待確認議題（PR 3） |
 | 10 | Photon 打字建議 | **通過**（2026-11-26）：Windows Chrome 以測試頁相同參數查 5 筆部分名稱，皆 HTTP 200、CORS 可讀，4/5 前五名含目標（Mirab 第 1、Hohensal 第 1、Stephans 第 5、Viktual 第 2；Schönbr 未出現，首筆為車站）。iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位。觀察事項列入待確認議題（PR 3） |
@@ -145,6 +145,7 @@ const firebaseConfig = {
   - 小型景點（Hallstatt Skywalk）查無結果，符合 SPEC §13 的已知風險，改用地址、Google Maps 網址或座標備援。
 - PR 3：Google Maps 網址 place 段落的名稱可能包含完整地址（「名稱, 地址, 城市 郵遞區號 國家」），決定是否只取第一段當名稱（位置確認步驟可修改）。
 - **PR 6：照片 EXIF 必須在編碼後剝除**（第 7 項 iPhone 觀察）：iOS Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍帶 EXIF 區段，不能只靠 Canvas 重新編碼去除中繼資料。
+- **PR 6：照片的主要輸入其實是 JPEG**（第 7 項 iPhone 觀察）：從照片圖庫選取時，iOS 會自動把 HEIC 轉成 JPEG 交給網頁；只有從「檔案」選取才會收到 HEIC。兩條路徑都要支援與驗收，且 iOS 轉出的 JPEG 可能帶有定位等 EXIF，同樣必須剝除。
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
