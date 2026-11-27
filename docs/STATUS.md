@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：~~① 正式版 authDomain 採 `web.app`~~（已決定）→ ~~② 規格變更提案：建立行程限定擁有者~~（已決定）→ ~~③ spike Rules 過渡期~~（已決定）→ ④ Browser API key 的 HTTP referrer 限制。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
+**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：~~① 正式版 authDomain 採 `web.app`~~（已決定）→ ~~② 規格變更提案：建立行程限定擁有者~~（已決定）→ ~~③ spike Rules 過渡期~~（已決定）→ ~~④ Browser API key 的 HTTP referrer 限制~~（已設定並驗證）。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
@@ -120,8 +120,6 @@ const firebaseConfig = {
 ## 待確認議題
 （PR 0 收尾時一併討論）
 - **主機本機還原確認**：第 8 項對照用的本機預覽曾把 `spike/src/firebase-config.ts` 的 site key 暫時清空（未 commit）。擁有者已通知 Codex 結束對照（2026-11-27）；下次 Codex 工作前確認已還原、`git status` 乾淨、預覽已停止。
-- **延後到 PR 0 收尾時設定**：
-  - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：開發用本機連接埠已固定（見 spike-report.md）
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
@@ -145,6 +143,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
 - 2026-11-27：**PR 0 結束時 Firestore Rules 改回全部拒絕**，到 PR 2 再部署正式 Rules（PR 1 不使用 Firestore）。擁有者要求**測試資料由 AI 全部刪除**：Codex 先列出 `travel-map-ba5ce` `(default)` 資料庫的所有集合與文件數（皆為 PR 0 虛構測試資料與測試照片），擁有者核准後刪除，並確認為空。Firebase Authentication 的測試身分不在此範圍。
 - 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。待寫入 SPEC v1.7。
 - 2026-11-27：**正式版 authDomain 採 `travel-map-ba5ce.web.app`**（與 App 網址相同），登入以 redirect 為主（PR 0 第 2 項 iPhone 實測通過；`firebaseapp.com`＋redirect 在第 11 項收不到結果）。主畫面 App 與邀請連結一律使用 `web.app` 網址。`web.app`＋popup 與匿名連結 Google 的 redirect 流程列入 PR 2 驗收。擁有者操作不受影響。待寫入 SPEC v1.7。
