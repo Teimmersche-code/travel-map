@@ -48,7 +48,7 @@
 | 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
 | 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
 | 7 | 照片處理 | Windows：含合成 EXIF 的 JPEG 壓至 253,928 bytes、無 EXIF、Firestore 讀回逐位元組一致；已部署；待 iPhone 以 HEIC 實測 |
-| 8 | App Check | 第一階段完成（2026-11-27）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。spike 已加入初始化程式（site key 留空時略過）。待擁有者建立金鑰並註冊（不強制）→ 第 11 項匿名重測後部署 → 收尾時強制驗證 |
+| 8 | App Check | 第一階段完成（2026-11-27）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。spike 已加入初始化程式（site key 留空時略過）。2026-11-27 擁有者已建立評分式 Web 金鑰（網域：`travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost）並在 Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時，**未強制**）。待第 11 項匿名重測後部署含 site key 的版本 → 收尾時強制驗證 |
 | 9 | Google Maps 短網址解析 | **有條件通過（擁有者已接受）**（2026-11-26 重測，iPhone 12 Pro、iOS 27.0.1，SPEC v1.6 方案 A）：5 筆 iOS App 短網址皆經 Worker 展開；4 筆以地址定位取得門牌級座標（新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮），與 Google 座標距離 99／51／127 m（三筆比對）；Hallstatt 分享內容只有中文名稱「奧地利哈爾施塔特」、無地址，全文搜尋查無，依設計顯示找不到並提示 Safari 繞路。完整網址直接解析通過；紀錄重開後保留。待改善事項列入待確認議題（PR 3） |
 | 10 | Photon 打字建議 | **通過**（2026-11-26）：Windows Chrome 以測試頁相同參數查 5 筆部分名稱，皆 HTTP 200、CORS 可讀，4/5 前五名含目標（Mirab 第 1、Hohensal 第 1、Stephans 第 5、Viktual 第 2；Schönbr 未出現，首筆為車站）。iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位。觀察事項列入待確認議題（PR 3） |
 | 11 | 邀請連結與邀請碼加入 | Emulator 31 項通過；iPhone 首次加入（2026-11-25 13:46 台北）與當天冷啟動通過，UID 不變（末四碼 `Z1z2`）；待 11/27 13:46 後重測，之後做 popup／redirect 連結 Google |
@@ -93,6 +93,11 @@ const firebaseConfig = {
   appId: "1:858369220474:web:b8714f2d295482f62980c3"
 };
 ```
+
+### App Check（reCAPTCHA Enterprise／Fraud Defense）
+- 金鑰顯示名稱 `travel-map-web-appcheck`，公開 site key：`6Lc1RjQuAAAAAIiIL7A-Iy4k0_nC3rjNyCdtXzSD`（可公開提交）
+- Google Cloud 專案未連結帳單帳戶（Essentials 級）。主控台頂端的「$300 抵免額免費試用」不要點（需綁卡）
+- Firestore 強制驗證：**未開啟**（PR 0 收尾時開啟）
 
 ### Cloudflare
 - 沿用擁有者既有帳號（Workers 免費方案，每日 10 萬次請求，與帳號內其他 Workers 共用；本專案用量可忽略）
