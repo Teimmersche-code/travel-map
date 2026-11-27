@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：依序 ~~① Claude 修訂 SPEC v1.7~~（2026-11-28 擁有者核准並 push）→ **② 目前步驟**：Claude 產出 Codex 清理指令：確認主機 site key 已還原與 `git status` 乾淨；更新 `spike-report.md`（第 8 項結果、authDomain 結論、過時的「未解決的疑問」）與實作紀錄；以 repo 外暫存設定部署「全部拒絕」Firestore Rules；列出 `(default)` 資料庫所有集合與文件數 → 擁有者核准 → 全部刪除並確認為空 → ③ 擁有者確認後合併 PR 0。
+**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：依序 ~~① Claude 修訂 SPEC v1.7~~（2026-11-28 擁有者核准並 push）→ **② 目前步驟**（2026-11-28 Claude 已產出 Codex 指令，擁有者貼給 Codex 執行中；Codex 列出資料後會停下等擁有者在 Codex 中核准刪除）：Codex 清理：確認主機 site key 已還原與 `git status` 乾淨；更新 `spike-report.md`（第 8 項結果、authDomain 結論、過時的「未解決的疑問」）與實作紀錄；以 repo 外暫存設定部署「全部拒絕」Firestore Rules；列出 `(default)` 資料庫所有集合與文件數 → 擁有者核准 → 全部刪除並確認為空 → ③ 擁有者確認後合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
