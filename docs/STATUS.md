@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：① 正式版 authDomain 採 `web.app` → ② 規格變更提案：建立行程限定擁有者 → ③ spike Rules 過渡期 → ④ Browser API key 的 HTTP referrer 限制。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
+**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：~~① 正式版 authDomain 採 `web.app`~~（已決定）→ ② 規格變更提案：建立行程限定擁有者 → ③ spike Rules 過渡期 → ④ Browser API key 的 HTTP referrer 限制。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
@@ -122,7 +122,6 @@ const firebaseConfig = {
 - **主機本機還原確認**：第 8 項對照用的本機預覽曾把 `spike/src/firebase-config.ts` 的 site key 暫時清空（未 commit）。擁有者已通知 Codex 結束對照（2026-11-27）；下次 Codex 工作前確認已還原、`git status` 乾淨、預覽已停止。
 - **延後到 PR 0 收尾時設定**：
   - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：開發用本機連接埠已固定（見 spike-report.md）
-- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項需確認是否改為 `travel-map-ba5ce.web.app`（OAuth 重新導向 URI 已於 2026-11-27 加入）。第 11 項實測：`firebaseapp.com` 下 iPhone 主畫面 App 的 redirect 連結收不到結果，popup 正常。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **spike Rules 的過渡期**：spike Rules 在 PR 2 前持續生效。PR 0 收尾時決定是否先改回全部拒絕。
@@ -148,6 +147,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-27：**正式版 authDomain 採 `travel-map-ba5ce.web.app`**（與 App 網址相同），登入以 redirect 為主（PR 0 第 2 項 iPhone 實測通過；`firebaseapp.com`＋redirect 在第 11 項收不到結果）。主畫面 App 與邀請連結一律使用 `web.app` 網址。`web.app`＋popup 與匿名連結 Google 的 redirect 流程列入 PR 2 驗收。擁有者操作不受影響。待寫入 SPEC v1.7。
 - 2026-11-26：第 10 項的建議品質改由 Codex 在 Windows 測試，擁有者只在 iPhone 做簡單確認（SPEC 第 10 項未要求實機；減少擁有者測試負擔）。
 - 2026-11-26：擁有者接受第 9 項有條件通過；無地址地點與多字街名切分的改善留到 PR 3。
 - 2026-11-26：第 9 項採方案 A（SPEC v1.6 決策 J）：iPhone App 分享的短網址展開後只有名稱與地址，取地址以 Nominatim 定位；不再嘗試從 Worker 取得 Google 座標（Google 封鎖 Cloudflare，換主機長期不可靠）。未採用：B 換主機再轉址（可能再被封鎖）、C 只收 Safari 繞路的完整網址（每點多 3–4 步）。
