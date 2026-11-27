@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）進行中**：第 4 項通過；第 1 項兩天重測通過；第 1、2、3、7、11 項通過（11 的 redirect 連結在 firebaseapp.com 網域失敗，popup 通過）；第 5、6 項 iPhone 通過；第 9 項依 SPEC v1.6 重測有條件通過（擁有者接受）；第 10 項通過；第 2、3、7 項 Windows 驗證通過並已部署，iPhone 實測排在第 11 項 11/27 重測之後。
+**PR 0（技術驗證）收尾中**：11 項驗證全部完成——第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）。第 11 項的 redirect 連結在 `firebaseapp.com` 網域失敗，popup 通過；第 2 項以 `web.app`＋redirect 通過。
 
 - 規格書版本：`docs/SPEC.md` v1.6（2026-11-26：短網址以地址定位取得座標、位置確認加入微調位置）
 - 出發日：2027-04-30
@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 收尾**：第 8 項 App Check 最後一步（~~Verified requests~~ → ~~開啟強制驗證~~ → ~~不帶 token 的請求被拒、正式站讀寫正常~~ → 18:05 離線修改後關閉 App，**19:15 後重開確認恢復同步**），完成後整理 PR 0 結論並與擁有者確認收尾議題（authDomain 採 `web.app`、規格變更提案、spike Rules 過渡期、Browser API key 限制），再合併 PR 0。
+**PR 0 結案議題**（Claude 一次提一項，擁有者決定）：① 正式版 authDomain 採 `web.app` → ② 規格變更提案：建立行程限定擁有者 → ③ spike Rules 過渡期 → ④ Browser API key 的 HTTP referrer 限制。決定後 Claude 一次修訂 SPEC（v1.7），再合併 PR 0。
 
 之後的順序（2026-11-25 調整，見「最近決策」）：
 1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
@@ -46,7 +46,7 @@
 | 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
 | 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
 | 7 | 照片處理 | **通過**（2026-11-27 iPhone 12 Pro、iOS 27.0.1 主畫面 App，測試帳號 B）：首次因 Safari Canvas 輸出 JPEG 帶 EXIF（僅 0x8769，無 GPS／日期／廠牌）被檢查擋下；Codex 改為編碼後剝除 APP1／APP13 後重測兩條路徑皆通過——照片圖庫（iOS 轉出 `image/jpeg` 2,308,507 bytes，**輸入含 GPS、日期、廠牌型號**）→ 輸出 960×1280、96,431 bytes、無 EXIF、讀回一致並顯示；檔案 `.HEIC`（2,018,981 bytes，輸入含 GPS）→ 輸出 94,532 bytes、無 EXIF、讀回一致。Windows 49 項測試通過 |
-| 8 | App Check | **強制驗證已開啟，待最後一步**（2026-11-27）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。評分式 Web 金鑰（網域 `travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost），Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時）。① 強制前指標（最近 7 天，全部在 11/27）：已驗證 42／68（62%）、逾期的用戶端 26（38%，推定為 site key 部署前的舊版與舊分頁）、來源未知 0、無效 0 → 可強制。② 對照組（改用 REST，擁有者同意；原定的本機預覽需在主機登入 Google，擁有者當時無法操作主機）：Claude 以內建瀏覽器建立匿名測試身分（UID 末四碼 `ALP2`），不帶 App Check token 讀取本人的 `spikeUsers/{uid}`：16:11 強制前 HTTP 404（通過 Rules、文件不存在）→ 16:37 擁有者按下強制實行 → 16:37 仍 404 → 16:45 **HTTP 403 `PERMISSION_DENIED`**。身分、Rules、文件皆未變，判定為 App Check 拒絕（Firestore 對兩種拒絕回相同訊息，另以讀他人文件確認 Rules 拒絕亦為 403 同訊息）。③ 強制後正式站（iPhone 主畫面 App，測試帳號 B）：第 3 項備註讀寫、第 7 項照片上傳與讀回、第 11 項成員資格檢查**三項皆成功**。④ token 過期後恢復同步（改為「離線修改後關閉 App，隔 >70 分鐘連網重開」，擁有者無法持續斷網 70 分鐘；App 前景長時間斷網的情境留待 PR 5 離線驗收）：18:05 離線修改備註、hasPendingWrites=true、關閉 App 後恢復網路；**待 19:15 後重開確認** |
+| 8 | App Check | **通過**（2026-11-27，強制驗證已開啟）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。評分式 Web 金鑰（網域 `travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost），Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時）。① 強制前指標（最近 7 天，全部在 11/27）：已驗證 42／68（62%）、逾期的用戶端 26（38%，推定為 site key 部署前的舊版與舊分頁）、來源未知 0、無效 0 → 可強制。② 對照組（改用 REST，擁有者同意；原定的本機預覽需在主機登入 Google，擁有者當時無法操作主機）：Claude 以內建瀏覽器建立匿名測試身分（UID 末四碼 `ALP2`），不帶 App Check token 讀取本人的 `spikeUsers/{uid}`：16:11 強制前 HTTP 404（通過 Rules、文件不存在）→ 16:37 擁有者按下強制實行 → 16:37 仍 404 → 16:45 **HTTP 403 `PERMISSION_DENIED`**。身分、Rules、文件皆未變，判定為 App Check 拒絕（Firestore 對兩種拒絕回相同訊息，另以讀他人文件確認 Rules 拒絕亦為 403 同訊息）。③ 強制後正式站（iPhone 主畫面 App，測試帳號 B）：第 3 項備註讀寫、第 7 項照片上傳與讀回、第 11 項成員資格檢查**三項皆成功**。④ token 過期後恢復同步（改為「離線修改後關閉 App，隔 >70 分鐘連網重開」，擁有者無法持續斷網 70 分鐘；App 前景長時間斷網的情境留待 PR 5 離線驗收）：18:05 離線修改備註、hasPendingWrites=true、關閉 App 後恢復網路；19:15 後（擁有者回報，19:48 前）連網重開，停留頁面後轉為「伺服器，hasPendingWrites=false」且為離線時的備註，再冷啟動仍從伺服器讀到新備註 → **通過**。SPEC 第 8 項標準（Spark、不綁卡可啟用；iPhone 主畫面 App 請求能通過驗證）皆符合 |
 | 9 | Google Maps 短網址解析 | **有條件通過（擁有者已接受）**（2026-11-26 重測，iPhone 12 Pro、iOS 27.0.1，SPEC v1.6 方案 A）：5 筆 iOS App 短網址皆經 Worker 展開；4 筆以地址定位取得門牌級座標（新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮），與 Google 座標距離 99／51／127 m（三筆比對）；Hallstatt 分享內容只有中文名稱「奧地利哈爾施塔特」、無地址，全文搜尋查無，依設計顯示找不到並提示 Safari 繞路。完整網址直接解析通過；紀錄重開後保留。待改善事項列入待確認議題（PR 3） |
 | 10 | Photon 打字建議 | **通過**（2026-11-26）：Windows Chrome 以測試頁相同參數查 5 筆部分名稱，皆 HTTP 200、CORS 可讀，4/5 前五名含目標（Mirab 第 1、Hohensal 第 1、Stephans 第 5、Viktual 第 2；Schönbr 未出現，首筆為車站）。iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位。觀察事項列入待確認議題（PR 3） |
 | 11 | 邀請連結與邀請碼加入 | **通過**：Emulator 31 項通過；iPhone 匿名加入兩天保留通過（2026-11-25 13:46 → 2026-11-27 13:51，UID 末四碼 `Z1z2`）；**popup 連結 Google 通過**（2026-11-27 13:55，測試帳號 A，UID 不變、Firestore 確認仍為成員）。**redirect 連結失敗**（authDomain `firebaseapp.com`）：新匿名身分（末四碼 `Tqp1`，已加入成為第 3 位成員）按下後未出現 Google 登入頁，回到 App 顯示「未收到 Google redirect 連結結果」，仍為匿名。原因未定：可能是 iOS 對跨網域登入資料的隔離，也可能與下述「Google 自動沿用帳號 A」相同。之後以帳號 B 對同一身分做 popup 連結，未出現選帳號畫面即失敗 `auth/credential-already-in-use`：spike 的 `GoogleAuthProvider` 未設 `prompt: 'select_account'`，Google 自動沿用已登入的帳號 A（已綁 `Z1z2`）。修正（`prompt: 'select_account'`）後，帳號 B 以 popup 連結 `Tqp1` 成功（2026-11-27）。之後第 2 項以 `web.app`＋redirect 登入成功，因此 `firebaseapp.com`＋redirect 的失敗較可能是網域隔離 |
