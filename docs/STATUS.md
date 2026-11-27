@@ -222,6 +222,8 @@ const firebaseConfig = {
 
 - 2026-11-27：第 8 項已在 spike 設定擁有者提供的 reCAPTCHA Enterprise 公開 site key。Windows 建置通過並確認產物含金鑰，13 項短網址單元測試及 31 項 Firestore Emulator Rules 測試全數通過。等擁有者通知第 11 項匿名重測完成後，再申請 Hosting 部署核准。
 
+- 2026-11-27：第 11 項匿名重測完成後，依擁有者核准將含第 8 項公開 site key 的版本發布到 `travel-map-ba5ce` Firebase Hosting。正式站首頁、程式、Service Worker、地圖清單與已驗證的本機建置逐位元組一致，預快取無 PMTiles。這次僅發布 Hosting，Firestore 強制驗證維持關閉，App Check 實際請求與指標待觀察。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
