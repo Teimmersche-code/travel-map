@@ -340,3 +340,7 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 - SPEC §9.1 的多來源打包與 §13 的 OpenFreeMap 中斷備援仍待確認。須決定正式打包的合併工具與 `-Source` 參數。本次 Hosting Range 實測回 HTTP 200 且無 `Content-Range`，無法直接提供線上逐段讀取。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。這兩項與 PR 5 的打包及離線底圖交付相關，STATUS 尚未指定處理 PR。
 - 第 8 項 App 保持前景且長時間斷網後的同步，留待 PR 5 離線驗收。
 - SPEC §7.6 的「≤ 900 KB」需在 PR 6 前明訂為 **900,000 bytes**，壓縮程式及 Rules 使用同一門檻。PR 6 需驗收照片圖庫轉出的 JPEG 與從檔案選取的 HEIC，並在編碼後剝除 EXIF。
+
+## PR 0 結案
+
+2026-11-28 00:46:37（台北），Firebase CLI 已將 `travel-map-ba5ce` 的 Firestore Rules 改回全部拒絕。部署前以 Emulator 驗證未登入、匿名及 Google 三種身分在頂層與子集合的讀取、列出、新增、更新和刪除皆遭拒絕。CLI 確認規則編譯成功、發布至 `cloud.firestore` 並完成部署。部署用的暫存資料夾已移除。
