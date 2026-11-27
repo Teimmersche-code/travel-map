@@ -62,7 +62,7 @@ function PhotoFlow({ uid, record }: Props & { uid: string }) {
   async function upload(selected: File) {
     const inputInfo = '輸入類型 ' + (selected.type || '未提供') + '，' + selected.size + ' bytes'
     record(inputInfo)
-    const { bytes, width, height, quality } = await compressPhoto(selected)
+    const { bytes, width, height, quality } = await compressPhoto(selected, record)
     record('輸出 JPEG：' + width + ' × ' + height + '，' + bytes.length + ' bytes，品質 ' + quality + '，無 EXIF')
     if (auth.currentUser?.uid !== uid) throw new Error('處理期間登入身分已變更')
     await setDoc(reference, {

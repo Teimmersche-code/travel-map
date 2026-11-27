@@ -229,6 +229,8 @@ const firebaseConfig = {
 
 - 2026-11-27：依 iPhone 實測，在第 2、11 項的所有 Google 登入與連結流程加上 `prompt=select_account`，讓使用者可選擇測試帳號。Windows 建置、13 項短網址測試及 31 項 Firestore Emulator Rules 測試全數通過。已依核准僅發布 Firebase Hosting，正式站程式及 Service Worker 與本機建置一致。Firestore 強制驗證仍關閉，iPhone 選帳號待確認。
 
+- 2026-11-27：第 7 項補上輸入 JPEG／HEIC 與剝除前的 Canvas JPEG 的 EXIF 欄位診斷。編碼後先移除 APP1、APP13，保留 APP0、ICC 色彩描述與影像資料，再檢查大小及上傳。Windows 建置、5 項照片單元測試、13 項短網址、31 項 Firestore Emulator Rules 與 Chrome 模擬皆通過。已依核准僅發布 Hosting 並核對正式資源，Firestore 強制驗證仍關閉，iPhone 兩種選檔路徑待重測。[第 7 項報告](spike-report.md#7-照片處理)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

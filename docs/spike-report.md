@@ -8,7 +8,7 @@
 | 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | 未測 | 2026-11-24、2026-11-25 |
 | 5 | Transitous 涵蓋範圍 | 通過 | 27.0.1 | 2026-11-26 |
 | 6 | Nominatim 定位 | 通過 | 27.0.1 | 2026-11-26 |
-| 7 | 照片處理 | 未測 | — | — |
+| 7 | 照片處理 | 首次未通過，剝除修正待重測 | 27.0.1 | 2026-11-27 |
 | 8 | App Check | 第一階段程式與查證完成，iPhone 未測 | — | — |
 | 9 | Google Maps 短網址 | 有條件通過（擁有者已接受） | 27.0.1 | 2026-11-26 |
 | 10 | Photon 打字建議 | 未測 | — | — |
@@ -153,7 +153,13 @@ Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才
 
 Windows Chrome 使用含合成 EXIF 的 2,476,868 bytes JPEG，經 Canvas 重編碼後為 253,928 bytes、1280 × 960 px，未發現 EXIF APP1 區段。寫入 Firestore Emulator 為 Bytes，從伺服器讀回後逐位元組相同，重新載入頁面也能讀回並顯示。沿用每張照片 900,000 bytes 的既有 Rules，Chrome 使用的合成 JPEG 只驗證壓縮及儲存流程。[第 7 項操作手冊](../spike/README.md#第-7-項照片處理)
 
-對正式架構的影響：iOS 照片解碼與壓縮上限待實測。
+2026-11-27 iPhone 首次測試未通過。從「照片圖庫」選取時，iOS 把照片轉成 JPEG 後交給 Web App。從「檔案」選取原始 `.HEIC` 時，Web App 收到 `image/heic`（2,018,981 bytes）且成功解碼。Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍有 EXIF APP1，原本的 `hasExif` 檢查因此阻擋上傳。當時只檢測區段是否存在，實際欄位與來源待新版重測。
+
+修正後，測試頁分別診斷輸入檔的 EXIF（JPEG APP1 或 HEIC 容器的 Exif 項目）與 Canvas 編碼後、剝除前的 JPEG EXIF。紀錄只列 IFD0 tag ID，以及 GPS IFD（`0x8825`）、DateTime、Make、Model、DateTimeOriginal 和 DateTimeDigitized 是否存在。座標、日期和裝置欄位值均不讀出至紀錄。
+
+每次 Canvas 編碼後，先從 JPEG 位元組移除所有 APP1（含 Exif 與 XMP）與 APP13。APP0、APP2（含 ICC 色彩描述）和影像資料逐位元組保留，包括多掃描間的資料。以 `hasExif` 驗證清理結果後，才以剝除後大小選擇壓縮品質、檢查 900,000 bytes 上限與上傳。Windows 五項新增單元測試涵蓋 EXIF／XMP／APP13 剝除、影像資料保留和 HEIC 輸入診斷。Chrome 用合成圖片模擬 Canvas 回傳 325,870 bytes 的含中繼資料 JPEG，剝除後為 772 bytes，保持品質 0.75，與原始編碼逐位元組一致且可以解碼。[JPEG 標記與掃描格式](https://www.w3.org/Graphics/JPEG/itu-t81.pdf)
+
+對正式架構的影響是 PR 6 需同時驗收相簿轉出的 JPEG 與檔案選取的 HEIC，並在 Canvas 編碼後明確剝除中繼資料。新版 iPhone 的兩種輸入、欄位診斷與 Firestore 上傳／讀回待重測。
 
 ## 8. App Check
 
