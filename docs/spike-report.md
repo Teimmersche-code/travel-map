@@ -2,17 +2,17 @@
 
 | # | 項目 | 結果 | iOS 版本 | 測試日期 |
 |---|---|---|---|---|
-| 1 | iPhone 離線底圖 | 有條件通過：待兩天重測 | 27.0.1 | 2026-11-25 |
-| 2 | 主畫面 Google 登入 | 未測 | — | — |
-| 3 | Firestore 離線快取 | 未測 | — | — |
-| 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | 未測 | 2026-11-24、2026-11-25 |
+| 1 | iPhone 離線底圖 | 通過 | 27.0.1 | 2026-11-25、2026-11-27 |
+| 2 | 主畫面 Google 登入 | 通過 | 27.0.1 | 2026-11-27 |
+| 3 | Firestore 離線快取 | 通過 | 27.0.1 | 2026-11-27 |
+| 4 | Planetiler 離線檔 | 通過（Windows 跨國補驗） | — | STATUS 進度表未列日期 |
 | 5 | Transitous 涵蓋範圍 | 通過 | 27.0.1 | 2026-11-26 |
 | 6 | Nominatim 定位 | 通過 | 27.0.1 | 2026-11-26 |
-| 7 | 照片處理 | 首次未通過，剝除修正待重測 | 27.0.1 | 2026-11-27 |
-| 8 | App Check | 第一階段程式與查證完成，iPhone 未測 | — | — |
+| 7 | 照片處理 | 通過 | 27.0.1 | 2026-11-27 |
+| 8 | App Check | 通過（已開啟強制驗證） | 27.0.1 | 2026-11-27 |
 | 9 | Google Maps 短網址 | 有條件通過（擁有者已接受） | 27.0.1 | 2026-11-26 |
-| 10 | Photon 打字建議 | 未測 | — | — |
-| 11 | 邀請碼加入 | 有條件通過 | 27.0.1 | 2026-11-25 |
+| 10 | Photon 打字建議 | 通過 | 27.0.1 | 2026-11-26 |
+| 11 | 邀請碼加入 | 通過（popup 連結 Google 成功） | 27.0.1 | 2026-11-25、2026-11-27 |
 
 2026-11-26 第 2、3、7 項經核准發布到 `travel-map-ba5ce` 的 Firebase Hosting。首頁、程式、Service Worker 與地圖清單均與本機建置逐位元組一致。Service Worker 有 783 筆預快取，PMTiles 為 0 筆。這三項的表列結果以 iPhone 實機為準。[正式網站](https://travel-map-ba5ce.web.app/)
 
@@ -36,19 +36,19 @@ Workbox 預快取 OPFS Worker 和 App 本體，PMTiles 為 0 筆。2026-11-25 �
 |---|---|---|
 | 2026-11-25 10:40 | 主畫面 App 首次下載，通過 | `standalone=true`，`persist() true`。回應 `Content-Encoding: br`。OPFS `createWritable` 存入成功，檔案完整（41,688,360 / 41,688,360 bytes），縮放層級 0–14 正常。 |
 | 2026-11-25 10:45 | 飛航模式冷啟動，通過 | 開頁讀取既有檔案顯示完整，存入時間與首次一致，未重新下載。拖曳、縮放及 Freilassing 底圖均正常。 |
-| 2026-11-27 10:40 之後 | 隔兩天重測，待執行 | 使用同一主畫面 App，在飛航模式冷啟動後檢查原始存入時間、完整性及地圖操作。 |
+| 2026-11-27 10:50 | 隔兩天重測，通過 | 距存入 2 天又 10 分。飛航模式冷啟動讀得完整檔案（41,688,360 / 41,688,360 bytes），存入時間仍為 `2026-11-25T02:40:58Z`，未重新下載，地圖可顯示並在 12.0–16.3 縮放。頁首 Safari UA 版本變為 27.2，實際 iOS 仍為 27.0.1。 |
 
 首次誤在 Safari 分頁執行，顯示 `standalone=false`、`persist() false`，該次紀錄不計入結果。加入主畫面時「打開為網頁 App」未開啟。重新加入時開啟該選項，由主畫面圖示啟動並核對 `navigator.standalone=true` 後重測。[第 1 項操作手冊](../spike/README.md)
 
-對正式架構的影響：OPFS `createWritable` 已在這台 iPhone 完成整檔存取及飛航模式冷啟動，兩天保存結果仍待確認。
+OPFS `createWritable` 已在這台 iPhone 通過整檔存取、飛航模式冷啟動及兩天保存驗證。
 
 ## 2. 主畫面 Google 登入
 
 記錄 popup、redirect 與兩種 authDomain 的四種組合，再確認關閉重開後的登入狀態。
 
-Windows Chrome 搭配 Authentication Emulator，popup、redirect 與兩種網域的四組介面流程均完成模擬 Google 登入，關閉分頁並在同一瀏覽器情境重開後，皆讀回同一 UID 與 Google provider。Emulator 以本機頁面模擬 OAuth，因此正式 Google 回跳、Safari 跨站儲存及 iPhone 主畫面冷啟動仍待實測。
+Windows Chrome 搭配 Authentication Emulator，popup、redirect 與兩種網域的四組介面流程均完成模擬 Google 登入，關閉分頁並在同一瀏覽器情境重開後，皆讀回同一 UID 與 Google provider。
 
-對正式架構的影響：正式登入方式及網域待四組實測；`web.app` 測試前須先加入對應的 OAuth 重新導向 URI。[第 2 項操作手冊](../spike/README.md#第-2-項主畫面-google-登入)
+2026-11-27 在 iPhone 12 Pro（iOS 27.0.1）主畫面 App 實測通過。以 `travel-map-ba5ce.web.app` 為 `authDomain`，用 redirect 完成 Google 登入，冷啟動後仍為同一測試身分（UID 末四碼 `Tqp1`）。擁有者同意本項在 iPhone 僅測這一組。第 11 項另驗證 `firebaseapp.com` 的 popup 可連結 Google，redirect 則收不到連結結果。[第 2 項操作手冊](../spike/README.md#第-2-項主畫面-google-登入)
 
 ## 3. Firestore 離線快取
 
@@ -56,7 +56,7 @@ Windows Chrome 搭配 Authentication Emulator，popup、redirect 與兩種網域
 
 Windows Chrome 與 Firestore Emulator 以兩個獨立瀏覽器情境登入同一模擬 Google 帳號。第一個情境讀取伺服器備註後，切成離線、關閉分頁並重開，從 IndexedDB 讀到同一備註。以 `updateDoc` 更新備註欄位後，第一個情境顯示 `hasPendingWrites=true`，第二個情境仍顯示原值。回線後第一個情境顯示伺服器來源及 `hasPendingWrites=false`，第二個情境自動收到新值。沿用既有的本人讀寫權限，31 項 Emulator Rules 測試全數通過。[第 3 項操作手冊](../spike/README.md#第-3-項firestore-離線快取)
 
-對正式架構的影響：離線讀寫與跨裝置同步待實測。
+2026-11-27 在 iPhone 12 Pro（iOS 27.0.1）主畫面 App 實測通過。先連網讀取備註，再以飛航模式冷啟動，從本機快取讀到同一筆備註（`hasPendingWrites=false`）。離線修改後顯示 `hasPendingWrites=true`。恢復網路後伺服器確認寫入，第二台裝置在不到一分鐘內自動收到新值。
 
 ## 4. Planetiler 離線檔
 
@@ -133,7 +133,7 @@ Windows 已有 Java 21，腳本直接以完整路徑啟動 Osmosis 0.49.2。工�
 
 Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才發送，MapLibre 畫出路徑並顯示分段。出發時間為下一個平日 10:00（`Europe/Vienna`）。正式回應使用 `legGeometry.points` 的編碼折線、`precision: 6` 與秒數 `duration`。路段距離以折線逐段加總估算，公尺為單位，缺少折線會在畫面註記。[MOTIS OpenAPI](https://github.com/motis-project/motis/blob/master/openapi.yaml) · [Transitous API](https://transitous.org/api/) · [資料來源](https://transitous.org/sources/)
 
-2026-11-26 iPhone 12 Pro（iOS 27.0.1）主畫面 App 實測通過。慕尼黑、薩爾斯堡、維也納三組市區查詢依序有 5、6、7 段。兩組城際查詢取得 IC 115、RJX 的方案。五組全部 HTTP 200、CORS 可讀，各分段均含路徑，測試組合皆查得到。
+2026-11-26 iPhone 12 Pro（iOS 27.0.1）主畫面 App 實測通過。慕尼黑、薩爾斯堡、維也納三組市區查詢依序有 5、3、7 段。兩組城際查詢取得 IC 115、RJX 的方案。五組全部 HTTP 200、CORS 可讀，各分段均含路徑，測試組合皆查得到。
 
 對正式架構的影響是 Chrome 與 iPhone 主畫面 App 均可直接讀取 Transitous 回應。其他起訖點與時刻的涵蓋仍依 SPEC §7.5 處理。
 
@@ -153,13 +153,20 @@ Windows 另用模擬回應跑完五個按鈕，確認開頁無查詢，按下才
 
 Windows Chrome 使用含合成 EXIF 的 2,476,868 bytes JPEG，經 Canvas 重編碼後為 253,928 bytes、1280 × 960 px，未發現 EXIF APP1 區段。寫入 Firestore Emulator 為 Bytes，從伺服器讀回後逐位元組相同，重新載入頁面也能讀回並顯示。沿用每張照片 900,000 bytes 的既有 Rules，Chrome 使用的合成 JPEG 只驗證壓縮及儲存流程。[第 7 項操作手冊](../spike/README.md#第-7-項照片處理)
 
-2026-11-27 iPhone 首次測試未通過。從「照片圖庫」選取時，iOS 把照片轉成 JPEG 後交給 Web App。從「檔案」選取原始 `.HEIC` 時，Web App 收到 `image/heic`（2,018,981 bytes）且成功解碼。Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍有 EXIF APP1，原本的 `hasExif` 檢查因此阻擋上傳。當時只檢測區段是否存在，實際欄位與來源待新版重測。
+2026-11-27 iPhone 首次測試時，Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍有 EXIF APP1，原本的 `hasExif` 檢查因此阻擋上傳。STATUS 記錄該 EXIF 僅含 `0x8769`，無 GPS、日期或廠牌。
 
 修正後，測試頁分別診斷輸入檔的 EXIF（JPEG APP1 或 HEIC 容器的 Exif 項目）與 Canvas 編碼後、剝除前的 JPEG EXIF。紀錄只列 IFD0 tag ID，以及 GPS IFD（`0x8825`）、DateTime、Make、Model、DateTimeOriginal 和 DateTimeDigitized 是否存在。座標、日期和裝置欄位值均不讀出至紀錄。
 
 每次 Canvas 編碼後，先從 JPEG 位元組移除所有 APP1（含 Exif 與 XMP）與 APP13。APP0、APP2（含 ICC 色彩描述）和影像資料逐位元組保留，包括多掃描間的資料。以 `hasExif` 驗證清理結果後，才以剝除後大小選擇壓縮品質、檢查 900,000 bytes 上限與上傳。Windows 五項新增單元測試涵蓋 EXIF／XMP／APP13 剝除、影像資料保留和 HEIC 輸入診斷。Chrome 用合成圖片模擬 Canvas 回傳 325,870 bytes 的含中繼資料 JPEG，剝除後為 772 bytes，保持品質 0.75，與原始編碼逐位元組一致且可以解碼。[JPEG 標記與掃描格式](https://www.w3.org/Graphics/JPEG/itu-t81.pdf)
 
-對正式架構的影響是 PR 6 需同時驗收相簿轉出的 JPEG 與檔案選取的 HEIC，並在 Canvas 編碼後明確剝除中繼資料。新版 iPhone 的兩種輸入、欄位診斷與 Firestore 上傳／讀回待重測。
+2026-11-27 在 iPhone 12 Pro（iOS 27.0.1）主畫面 App 重測，兩條路徑皆通過：
+
+| 來源 | 輸入 | JPEG 輸出及 Firestore 讀回 |
+|---|---|---|
+| 照片圖庫 | iOS 轉出 `image/jpeg`，2,308,507 bytes，含 GPS、日期、廠牌型號 | 960 × 1280 px，96,431 bytes，無 EXIF，讀回一致並顯示 |
+| 檔案 | 原始 `.HEIC`，2,018,981 bytes，含 GPS | 94,532 bytes，無 EXIF，讀回一致 |
+
+Windows 49 項測試通過。PR 6 需保留兩條輸入路徑的驗收，並在 Canvas 編碼後剝除中繼資料。
 
 ## 8. App Check
 
@@ -171,9 +178,18 @@ Windows Chrome 使用含合成 EXIF 的 2,476,868 bytes JPEG，經 Canvas 重編
 - **每月用量估算（2026-11-27 查閱）。** Enterprise 預設 App Check token TTL 為 1 小時，SDK 約半個 TTL 刷新一次，每次新取或更新 token 估一筆評估。假設每人一台 iPhone、30 天、每天兩次相隔超過 1 小時且各少於 30 分鐘的使用，1–3 人約 60–180 次／月。若 App 在前景連續運作，31 天按每小時約兩次估算，約 1,488–4,464 次／月，另加各裝置首次取用。這些估算不含 Windows 等其他瀏覽器、失敗重試及同一組織其他專案的使用量。v3 預設 TTL 為 1 天，以相同連續運作情境估算約 62–186 次更新／月，另加首次取用。[Enterprise TTL 與評估](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider) · [v3 TTL](https://firebase.google.com/docs/app-check/web/recaptcha-provider) · [組織合計額度](https://docs.cloud.google.com/recaptcha/docs/billing-information)
 - **採用 reCAPTCHA Enterprise（2026-11-27 查閱）。** Firebase 建議新整合採 Enterprise，註冊只使用公開 site key。典型使用量估計低於免費額度，且未連結帳單時，超額會停止發出新評估。若強制驗證已啟用，連線端在有效 token 到期後可能無法通過 Firestore 驗證。[Firebase 選型建議](https://firebase.google.com/docs/app-check/web/recaptcha-provider) · [Google Cloud 超額行為](https://docs.cloud.google.com/recaptcha/quotas) · [Firebase 強制驗證](https://firebase.google.com/docs/app-check/enable-enforcement)
 
-### 第一階段程式與後續驗收
+### 程式與強制驗證
 
-在 `firebase-config.ts` 預留空的公開 site key。取得有效金鑰後，正式 Web App 會在 Auth 初始化之前啟用 App Check 與自動刷新。本機 Emulator 模式略過 App Check。Windows 建置與 13 項既有單元測試通過。Chrome 本機以合成金鑰與模擬 script 確認有金鑰時載入 Enterprise 並傳入正確的 site key，空金鑰及 Emulator 模式均未請求 Enterprise script。實際專案 API、金鑰註冊、強制驗證、iPhone 有效 token 與離線重連仍待收尾時驗證。[擁有者操作步驟](../spike/README.md#第-8-項app-check)
+正式 Web App 在 Auth 初始化前啟用 App Check 與自動刷新，本機 Emulator 模式略過 App Check。最初在 Windows 驗證建置、13 項既有單元測試及 Chrome 的載入流程。正式採 reCAPTCHA Enterprise 評分式 Web 金鑰，允許 `travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com` 兩個網域。在 Firebase 為 `travel-map-web` 註冊，token TTL 為 1 小時。[擁有者操作步驟](../spike/README.md#第-8-項app-check)
+
+2026-11-27 強制驗證的四步結果如下，時間為台北時間。
+
+1. **強制前指標。** 最近 7 天的請求均發生於 11/27。已驗證 42／68（62%），逾期用戶端 26（38%，推定來自金鑰部署前的版本與舊分頁），來源未知 0、無效 0。確認可開啟強制驗證。
+2. **REST 對照。** 經擁有者同意，以匿名測試身分（UID 末四碼 `ALP2`）發送不帶 App Check token 的請求，讀取自己的 `spikeUsers/{uid}`。16:11 回 HTTP 404（通過 Rules，文件不存在）。16:37 開啟強制驗證時仍回 404，16:45 改回 HTTP 403 `PERMISSION_DENIED`。身分、Rules 與文件皆相同，據此判定是 App Check 拒絕。另讀取他人文件，確認 Rules 拒絕也會回相同的 403 訊息。
+3. **強制後正式站。** iPhone 主畫面 App 的第 3 項備註讀寫、第 7 項照片上傳與讀回、第 11 項成員資格檢查均成功。
+4. **token 過期後恢復同步。** 18:05 離線修改備註，顯示 `hasPendingWrites=true`，關閉 App 後恢復網路。超過 70 分鐘後（19:15 後、19:48 前）連網重開，頁面轉為伺服器來源且 `hasPendingWrites=false`，讀到離線時修改的備註。再次冷啟動後仍從伺服器讀到新值。App 開在前景且長時間斷網的情境留待 PR 5 驗收。
+
+第 8 項通過。Spark 方案在未綁卡下已啟用強制驗證，iPhone 12 Pro（iOS 27.0.1）主畫面 App 的請求通過驗證。
 
 ## 9. Google Maps 短網址
 
@@ -246,7 +262,7 @@ Windows Chrome 158.0.8127.38 以正式站網域為瀏覽器來源，直接向 Ph
 | `Schönbr` | Schönbrunn · `house`（`railway=station`） | Schönbrunner Schlosstheater · `house`（`amenity=theatre`） | Schönbrunner Schloßbrücke · `house`（`man_made=bridge`） | Schönbrunner Schloßbrücke · `street`（`highway=secondary`） | Schönbrunner Schloßbrücke · `street`（`highway=secondary`） |
 | `Viktual` | Viktualienmarkt · `street`（`highway=pedestrian`） | Viktualienmarkt · `house`（`amenity=marketplace`） | — | — | — |
 
-Windows 測得 4／5 筆前五名含目標地標。部分名稱可能優先命中附近車站、廣場或同名街道。iPhone 由擁有者簡單確認能顯示建議並點選定位。
+Windows 測得 4／5 筆前五名含目標地標。部分名稱可能優先命中附近車站、廣場或同名街道。2026-11-26 在 iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位，第 10 項通過。排序與建議品質留待 PR 3 處理。
 
 ## 11. 邀請碼加入
 
@@ -262,7 +278,7 @@ Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案�
 
 測試通過後，以 `firebase use` 確認 `travel-map-ba5ce`，依擁有者核准發布 Hosting 與 Firestore Rules。Firebase CLI 回報 Rules 編譯及發布成功。正式站首頁、邀請路徑、前端程式與 Service Worker 均核對成功，驗證未下載地圖檔。[第 11 項正式測試頁](https://travel-map-ba5ce.web.app/#test-11)
 
-另以 Windows Chrome 和 Auth／Firestore Emulator 測試實際頁面。擁有者能用模擬 Google 帳號建立行程及邀請。兩個獨立模擬主畫面情境均能匿名加入，關頁重開後 UID 與成員身分仍在，分別使用 popup 和 redirect 連結模擬 Google 帳號後也保持相同 UID，且 Firestore 確認仍為成員。正式 Google 登入、iPhone 冷啟動及隔兩天驗收仍待實機。
+另以 Windows Chrome 和 Auth／Firestore Emulator 測試實際頁面。擁有者能用模擬 Google 帳號建立行程及邀請。兩個獨立模擬主畫面情境均能匿名加入，關頁重開後 UID 與成員身分仍在，分別使用 popup 和 redirect 連結模擬 Google 帳號後也保持相同 UID，且 Firestore 確認仍為成員。
 
 ### iPhone 實機首次結果
 
@@ -274,9 +290,15 @@ Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案�
 | iPhone Safari 開啟邀請連結 | `standalone=false`，只顯示安裝指引與「複製邀請碼」，畫面沒有加入按鈕。「已複製」提示正常。 |
 | 主畫面 App 首次加入 | 第一次讀取剪貼簿顯示「剪貼簿未包含本站邀請連結或邀請碼」，擁有者確認是剪貼簿未複製到邀請碼的操作失誤。重新複製後讀取成功，匿名登入並加入，Firestore 確認成員資格。首次成功於 `2026-11-25T05:46:23Z`。 |
 | 同日冷啟動 | 於 `2026-11-25T05:51:15Z` 從 App 切換器關閉後重開。開頁和手動檢查皆讀回同一 UID（末四碼 Z1z2），Firestore 確認成員資格。 |
-| 隔兩天重測及連結 Google | 待 2026-11-27 13:46 台北時間之後重測（滿兩天為 13:46:23）。確認仍為同一 UID（末四碼 Z1z2）及同一位成員後，再測 popup／redirect 連結 Google。 |
+| 隔兩天重測 | 2026-11-27 13:51（台北）重開後，匿名身分仍在（UID 末四碼 `Z1z2`），成員資格保留。 |
 
-對正式架構的影響：主畫面 App 匿名加入與同日冷啟動已驗證。兩天保存及可用的 Google 連結方式待實測，期間須保留目前的匿名身分。
+### Google 連結重測
+
+- 2026-11-27 13:55（台北），以 `firebaseapp.com` 的 popup 連結 Google，UID 末四碼仍為 `Z1z2`，Firestore 確認仍為成員。
+- 另一匿名身分（UID 末四碼 `Tqp1`）已加入成為第 3 位成員。用同網域做 redirect 連結時，未出現 Google 登入頁，回 App 後顯示「未收到 Google redirect 連結結果」，身分仍為匿名。第 2 項隨後以 `web.app`＋redirect 登入成功。STATUS 記錄跨網域隔離是較可能的原因，目前未確定根因。
+- 同一匿名身分改以 popup 連結時，Google 自動沿用裝置上已綁定的測試身分，回 `auth/credential-already-in-use`。加入 `prompt: 'select_account'` 後，2026-11-27 以另一個 Google 測試身分成功連結，UID 末四碼為 `Tqp1`。
+
+第 11 項通過。匿名加入、兩天後身份保留，以及以 popup 連結 Google 後維持成員資格均已驗證。正式版的登入設定見「authDomain 結論」。
 
 ## 最低 iOS 版本建議
 
@@ -301,19 +323,20 @@ Firestore Emulator 1.22.0 已依核准從 Firebase 官方來源下載。檔案�
 
 Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`。
 
-## authDomain 建議
+## authDomain 結論
 
-待第 2 項四種組合及冷啟動結果。
+正式版採 `travel-map-ba5ce.web.app` 作為 `authDomain`，登入以 redirect 為主。主畫面 App 與邀請連結皆使用 `web.app`。第 2 項在 `web.app` 使用 redirect 登入並保留冷啟動狀態，第 11 項在 `firebaseapp.com` 使用 redirect 則收不到連結結果。PR 2 依規格在 `web.app` 驗收 redirect 登入、popup 登入與匿名身分透過 redirect 連結 Google。[SPEC v1.7 §6.3](SPEC.md#63-登入設定決策-lpr-0-第-211-項實測) · [決策 L](SPEC.md#12-決策紀錄)
 
 ## 未解決的疑問
 
-- §10.0 第 1 項：iPhone 首次下載與飛航模式冷啟動已通過。2026-11-27 10:40 台北時間之後重測兩天保留，再更新最終結果。
-- §10.0 第 11 項：iPhone 匿名加入及同日冷啟動已通過。2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。
+- 第 11 項 Google 選帳號流程應帶 `prompt: 'select_account'`，留待 PR 2 實作。
 - 第 11 項剪貼簿提示：首次讀取失敗時，擁有者一開始以為按鈕沒反應，錯誤訊息可能不夠顯眼。留待 PR 2 檢討。
 - PR 3 前討論正式版的 Nominatim 節流。SPEC §7.4 同時要求「所有使用者合計每秒最多 1 次」與「前端節流」。OSMF 將公共服務的每秒 1 次上限算在整個應用程式，並要求使用可識別的 Referer 或 User-Agent，禁止把公共端點用於打字建議。PR 0 第 6 項依擁有者確認，由一人在單一裝置手動測試，維持瀏覽器直連、本機節流與快取。[OSMF Nominatim 官方使用政策](https://operations.osmfoundation.org/policies/nominatim/)
   - 瀏覽器直連保留現有流程，沒有額外服務，快取留在裝置上。各裝置的節流彼此獨立，正式版有並行使用時無法強制合計上限。
   - 經由共用的 Worker 與單一協調佇列節流，可統一限制出站速率及共用快取。需調整正式查詢的直連流程，維護部署、佇列與快取，並處理等待時間、入口濫用及查詢資料經中介傳送的影響。
   - 改由其他地理編碼服務或自架 Nominatim，可按替代端點的政策與容量設計節流。需另外評估授權、費用或運維，也要重驗涵蓋率與結果格式。
 - SPEC §6.2：匿名身分連結 Google 後，`memberAuth` 目前仍為 `'code'`。規格未定義升級後是否更新加入方式，留待 PR 2 決定。
-- SPEC §7.6、第 7 項：規格的前端壓縮門檻為「≤ 900 KB」。本次 Rules 的每張照片上限為 **900,000 bytes**。第 7 項的壓縮程式須使用相同的 900,000 bytes 上限，並在實測報告註明此門檻。
-- SPEC §13 的 OpenFreeMap 中斷備援：Hosting 在本次實測回應 HTTP 200 且無 `Content-Range`，因此將自建 PMTiles 放上 Hosting 後無法直接當線上逐段來源。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。
+- PR 3 處理短網址的無地址名稱搜尋與多字街名切分、Photon 建議排序、Nominatim 結果語言與範圍及去重，以及完整 Google Maps 網址的名稱擷取。
+- SPEC §9.1 的多來源打包與 §13 的 OpenFreeMap 中斷備援仍待確認。須決定正式打包的合併工具與 `-Source` 參數。本次 Hosting Range 實測回 HTTP 200 且無 `Content-Range`，無法直接提供線上逐段讀取。已觀察到 gzip 壓縮，identity 請求也出現相同結果，根因仍待釐清。比對頁已發布整檔下載後選取本機檔案的版本。這兩項與 PR 5 的打包及離線底圖交付相關，STATUS 尚未指定處理 PR。
+- 第 8 項 App 保持前景且長時間斷網後的同步，留待 PR 5 離線驗收。
+- SPEC §7.6 的「≤ 900 KB」需在 PR 6 前明訂為 **900,000 bytes**，壓縮程式及 Rules 使用同一門檻。PR 6 需驗收照片圖庫轉出的 JPEG 與從檔案選取的 HEIC，並在編碼後剝除 EXIF。
