@@ -240,6 +240,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 2 階段 A 完成。正式站使用同站 `web.app` Auth 網域、reCAPTCHA Enterprise 自動刷新、IndexedDB 登入持久化與 Firestore 多分頁持久快取。本機開發與預覽使用 `demo-travel-map` 的 Auth／Firestore Emulator。正式建置及既有六項測試通過。
 
+- 2026-11-28：PR 2 階段 B 已接上 Google redirect 登入、備用 popup、匿名連結 Google、成員加入方式同步及設定頁登出警告。Windows Chrome 使用本機 Auth Emulator，兩種登入都能在關頁重開後保留模擬帳號並登出。正式建置與六項既有測試通過；匿名連結後的名單同步仍待階段 C、D 整合驗證，iPhone 三項登入流程待實測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

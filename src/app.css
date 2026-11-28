@@ -19,3 +19,26 @@ body {
 .map .maplibregl-ctrl-attrib {
   line-height: 1.5;
 }
+
+.sheet {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  background: #f4f3ef;
+  color: #1c342e;
+  font: 1rem/1.55 system-ui, "PingFang TC", sans-serif;
+  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, calc((100% - 36rem) / 2)) max(1.5rem, env(safe-area-inset-bottom));
+}
+.sheet header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #bac7bf; }
+.sheet h1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 1.2em 0 .5em; }
+.sheet a { color: #25473f; }
+.sheet header a, .sheet summary, .sheet .action { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.sheet summary { display: list-item; align-content: center; width: fit-content; cursor: pointer; }
+.sheet button {
+  min-width: 44px; min-height: 44px; padding: .6em 1em; border: 1px solid #758a7d;
+  border-radius: .5rem; background: white; color: #25473f; font: inherit; cursor: pointer;
+}
+.sheet button.primary { background: #25473f; color: white; border-color: #25473f; }
+.sheet button:disabled { opacity: .55; cursor: wait; }
+.account-actions { display: grid; gap: .65rem; margin: 1.5rem 0; }
+.sheet [role="alert"] { color: #8b291b; border-left: .25rem solid currentColor; padding-left: .75rem; }
