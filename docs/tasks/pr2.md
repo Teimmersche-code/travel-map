@@ -77,3 +77,42 @@ SPEC §10.1 PR 2：在主畫面 App（`web.app`）測
 2. 每個階段 commit、push、寫實作紀錄。
 3. 規格不清時寫在 PR 說明「疑問」欄並回報，不自行改設計。
 4. 對話被摘要時，先重讀 `AGENTS.md` 與 `docs/tasks/pr2.md`。
+
+## 修正 1（2026-11-28，Claude 審查 Rules 的結果；SPEC v1.8 決策 N）
+**部署仍暫停**：完成本節、測試全部通過並 push 後停下，等 Claude 重新審查 `firestore.rules`，擁有者才核准部署。模型用 Astra（高）。
+
+### 問題（🔧 重大）
+`join()` 只檢查 `validInvite(tripId, next.lastJoinCode)`。加入者如果不寫 `lastJoinCode`，`next.lastJoinCode` 就等於上一位旅伴留下的值；只要那個邀請仍有效，**不知道邀請碼也能加入**（例：被移除的成員、拿過舊連結的人、看過 `/trips/<id>` 網址的人）。現有測試沒有涵蓋「更新中不寫 `lastJoinCode`」。
+
+### 1. 先寫重現測試
+在 `test/rules/firestore.test.mjs` 加一個測試：`guest` 以 `code` 加入後，`outsider` 只送 `memberUids`、`memberNames`、`memberAuth`、`memberLastSeen`（**不送** `lastJoinCode`）→ 應 `assertFails`。先用**目前的** Rules 跑一次，確認這個測試失敗（代表漏洞可重現），把結果寫進 PR 說明，再進行第 2 步。
+
+### 2. Rules（SPEC §6.2「加入時寫入」「Security Rules 必須檢查」）
+- `join()`：除了現有條件，再要求 `!existsAfter(/databases/$(database)/documents/trips/$(tripId)/invites/$(next.lastJoinCode))`。`validInvite()` 維持用 `exists`／`get` 檢查寫入前的狀態。
+- `invites/{code}` 的 `allow delete` 改為「擁有者撤銷」**或**「加入者在同一批次刪除自己使用的邀請」：
+  - 擁有者：維持 `owner(parentTrip()) && parentTrip().status == 'active'`。
+  - 加入者：`request.auth != null`、`!(request.auth.uid in parentTrip().memberUids)`（寫入前不是成員），且 `getAfter(行程).data.memberUids` 含自己、`getAfter(行程).data.lastJoinCode == code`。
+- 邀請建立（🔧 小，時鐘誤差）：`createdAt <= request.time` 改為 `createdAt <= request.time + duration.value(5, 'm')`，其餘不變（`expiresAt == createdAt + 7 天`、`expiresAt > request.time`）。原因：`createInvite` 用手機時間 `Timestamp.now()`，手機時鐘比伺服器快時會偶發失敗。
+
+### 3. App
+- `joinTrip`：改為 `writeBatch`，同時更新行程文件並刪除 `invites/{code}`。
+- 加入失敗（`permission-denied`）顯示「這個邀請已被使用或已失效，請向擁有者索取新的邀請連結」。
+- 擁有者產生邀請的畫面，提示改為「每個連結只能讓一個人加入，只傳給要邀請的人」。
+- 邀請清單只會剩未使用的邀請，不需另外標示「已使用」。
+
+### 4. 測試（Emulator，全部要通過）
+- 第 1 步的重現測試（修正後應通過，即被拒絕）。
+- 只更新行程、沒有在同一批次刪除邀請 → 拒絕。
+- 邀請被 A 使用後，B 用同一個邀請碼（不論有沒有寫 `lastJoinCode`）→ 拒絕。
+- 被移除的成員用原本的邀請碼重新加入 → 拒絕。
+- 刪除邀請：非成員單獨刪除（沒有一起加入）、非擁有者的成員刪除、加入者刪除**另一個**邀請 → 皆拒絕；加入者在同一批次刪除自己用的邀請 → 通過。
+- 並行加入：兩人用**同一個**邀請碼同時加入 → 只有一人成功；兩人用**不同**邀請碼同時加入、名額只剩 1 → 只有一人成功（3 人上限）。
+- 修改既有測試中重複使用同一邀請碼的地方（例：`join(outsider)`、並行加入），改為各自使用不同邀請碼。
+- 邀請建立：`createdAt` 比伺服器時間快 1 分鐘 → 通過；快 6 分鐘 → 拒絕。
+- 原有 11 組測試的其他案例保持通過；`npm run build`、`npm test` 通過。
+
+### 5. Windows Chrome 驗證（Emulator）
+用獨立身分重跑：產生邀請 → 旅伴 A 加入成功、邀請從清單消失 → 旅伴 B 用同一個連結被拒並看到上述訊息 → 擁有者移除 A → A 用原連結重新加入被拒。
+
+### 6. 交付
+commit、push 到 `pr2-auth`，在 STATUS「實作紀錄」新增一則，PR 說明補上本次修正與第 1 步的重現結果。iPhone 實機步驟不變。**不要部署**，停下來回報。

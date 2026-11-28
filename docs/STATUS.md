@@ -3,7 +3,7 @@
 ## 目前階段
 **PR 2（登入、資料模型、Rules、行程 CRUD、邀請）進行中**。PR 0、PR 1 已於 2026-11-28 合併至 `main`（PR #2、#3）。
 
-- 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
+- 規格書版本：`docs/SPEC.md` v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
 - 工作分支：**`pr2-auth`**（2026-11-28 由 Claude 自合併 PR 1 後的 `main` 建立）。任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Claude 審查 PR #4 的 `firestore.rules` 與 Emulator 測試**（對照 `docs/tasks/pr2.md` 階段 C 與 SPEC §6、§6.2），**審查通過前擁有者不核准部署**。Codex 四個階段已完成（2026-11-28），正在等部署核准。審查通過後：擁有者核准部署 → iPhone 實測（PR 說明的步驟）→ Claude 驗收。
+**Codex 依 `docs/tasks/pr2.md`「修正 1」修正 Rules 與加入流程**（SPEC v1.8 決策 N），測試通過並 push 後停下。之後：Claude 重新審查 `firestore.rules` → 擁有者核准部署 → iPhone 實測（PR 說明的步驟）→ Claude 驗收。**重新審查通過前不部署。**
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
@@ -135,6 +135,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**PR 2 Rules 審查：部署暫停，邀請改為一人一個、用過即失效**（擁有者選 B；SPEC v1.8 決策 N）。發現：加入時 Rules 只檢查 `next.lastJoinCode`，加入者不寫此欄位即沿用上一位旅伴的有效邀請碼，不需要知道邀請碼就能加入（被移除者、拿過舊連結或看過行程網址的人皆可）。修法：加入與刪除邀請在同一批次，Rules 以 `existsAfter` 確認邀請已刪除。未採用：A 邀請可重複使用、另記每位成員的邀請碼（被移除者在有效期內仍可回來，轉傳的連結人人可用）。另修小問題：邀請 `createdAt` 容許比伺服器快 5 分鐘（手機時鐘誤差）。其餘 Rules 項目審查通過。Claude 環境無法下載 Firestore Emulator，本次為靜態審查；Codex 先寫重現測試確認漏洞。
 - 2026-11-28：**PR 1 驗收通過**（PR #3）：iPhone 加入主畫面成功、首次開啟約 1–2 秒（§11 目標 < 3 秒）；6 張截圖對照 §4.1 逐項符合；Service Worker 預先快取 20 筆、2.35 MB（Brotli 傳輸 0.76 MB），線上圖磚不進快取；三方署名顯示。**樣式由擁有者先接受現狀**，PR 3 有實際地點後再檢視（見待確認議題）；SPEC §10.1「確認樣式後才進入 PR 2」以此視為滿足。PR 1 部署已取代 PR 0 spike 頁面，Hosting 上的 `/tiles/*.pmtiles` 已移除（三個網址回 404）。
 - 2026-11-28：**成員名單的「最後上線時間」改為自動記錄**（擁有者選 A）：trips 新增 `memberLastSeen: { [uid]: timestamp }`（§5 原無此欄位），成員有網路時開啟行程，距上次超過 24 小時才寫一次；Rules 只允許改自己那筆且值須為伺服器時間。用途：旅伴換手機重新加入時，辨識可移除的舊身分。未採用：只記加入日期（無法分辨舊身分是否仍在使用）。依擁有者指示不另改 SPEC，記於本檔與 `docs/tasks/pr2.md`。
 - 2026-11-28：**匿名身分升級為 Google 後，`memberAuth` 改為 `'google'`**（擁有者選 A）。Rules 只允許成員把自己的值由 `'code'` 改為 `'google'`，且須為 Google 登入；附 Emulator 測試。未採用：維持 `'code'`（名單與實際登入方式不符）。
