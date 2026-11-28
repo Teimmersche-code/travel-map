@@ -15,8 +15,8 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**擁有者核准 Codex 部署**（`firestore:rules,hosting`，目標 `travel-map-ba5ce`）。Claude 已於 2026-11-28 複審修正 1 的 Rules（commit `8d41f6a`）並通過。部署後：iPhone 實測（PR #4 說明的 5 個步驟）→ Claude 驗收。
-- iPhone 實測前注意：PR 0 的測試帳號 A、B 已綁定 spike 時的匿名身分（UID 末四碼 `Z1z2`、`Tqp1`），第 5 步「改用 Google 帳號保存身分」若選這兩個帳號會出現「已綁定其他身分」。需改用第三個 Google 帳號，或先在 Firebase 主控台 Authentication 刪除這兩個 spike 身分（擁有者自行操作）。
+**擁有者 iPhone 實測 PR 2**（PR #4 說明的 5 個步驟，Claude 逐步帶領）。Rules 與 Hosting 已於 2026-11-28 部署（部署版本 `5d4df84`，Rules 同複審通過的 `8d41f6a`）。實測後 Claude 驗收。
+- 注意：PR 0 的測試帳號 A、B 已綁定 spike 的匿名身分（UID 末四碼 `Z1z2`、`Tqp1`），第 5 步「改用 Google 帳號保存身分」不可選這兩個帳號；需改用第三個 Google 帳號，或先在 Firebase 主控台 Authentication 刪除這兩個 spike 身分（擁有者自行操作）。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
