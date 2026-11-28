@@ -27,14 +27,16 @@
 
 ## 階段 C：資料模型與 Security Rules
 1. `src/model/`：依 §5 定義全部型別（含 days、places、legs、photos、Segment、Region），本 PR 只實作 trips 與 invites 的讀寫。
+   - **trips 新增欄位 `memberLastSeen: { [uid]: timestamp }`**（擁有者 2026-11-28 決定；§5 原本沒有，用於 §6.2 成員名單的「最後上線時間」）。
 2. 正式 Rules 放在根目錄 `firestore.rules`，`firebase.json` 加入 `firestore` 區塊。測試放 `test/rules/`，用 Emulator 執行（`npm run test:rules`）。
 3. trips：
    - 讀取：只有 `memberUids` 內的使用者。
-   - 建立：`sign_in_provider == 'google.com'` **且** uid 在允許名單內（決策 M）。允許名單寫在 Rules 中（完整 UID，決策 M 已接受公開；其他文件仍只寫末四碼）。擁有者 UID 由擁有者從 Firebase 主控台 Authentication 複製後提供，**不要用 `auth:export` 或任何會輸出 email 的方式取得**。建立時 `ownerUid == request.auth.uid`、`memberUids == [ownerUid]`、`memberAuth[ownerUid] == 'google'`、`status == 'active'`，並驗證所有欄位型別與長度。
+   - 建立：`sign_in_provider == 'google.com'` **且** uid 在允許名單內（決策 M）。允許名單寫在 Rules 中（完整 UID，決策 M 已接受公開；其他文件仍只寫末四碼）。擁有者 UID 由擁有者從 Firebase 主控台 Authentication 複製後提供，**不要用 `auth:export` 或任何會輸出 email 的方式取得**。建立時 `ownerUid == request.auth.uid`、`memberUids == [ownerUid]`、`memberAuth[ownerUid] == 'google'`、`memberLastSeen[ownerUid] == request.time`、`status == 'active'`，並驗證所有欄位型別與長度。
    - 更新：
      - 成員（含擁有者）：可改 `name`、`startDate`、`endDate`、`timezone`、`updatedAt`（§6 第一點：成員可讀寫行程，只有列出的動作限擁有者）。
-     - 只有擁有者：移除成員（同時移除該 uid 的 `memberUids`、`memberNames`、`memberAuth` 項目）。不可移除自己、不可改 `ownerUid`。
-     - 加入：沿用 §6.2「Security Rules 必須檢查」全部條件（PR 0 已測）。
+     - 只有擁有者：移除成員（同時移除該 uid 的 `memberUids`、`memberNames`、`memberAuth`、`memberLastSeen` 項目）。不可移除自己、不可改 `ownerUid`。
+     - 加入：沿用 §6.2「Security Rules 必須檢查」全部條件（PR 0 已測）；加入時另寫入自己的 `memberLastSeen[uid] == request.time`。
+     - **最後上線**：成員只能更新**自己**的 `memberLastSeen[uid]`，值必須等於 `request.time`（用 `serverTimestamp()` 寫入），其他欄位不變（`updatedAt` 也不改）。
      - **加入方式升級（擁有者 2026-11-28 決定）**：成員只能把**自己**的 `memberAuth[uid]` 由 `'code'` 改為 `'google'`，且 `request.auth.token.firebase.sign_in_provider == 'google.com'`；其他欄位不變。
    - 刪除：只有擁有者。
    - `status`、`archivedAt`、`photosPurged`、`offlineRegions` 本 PR 不開放修改（PR 5、7 再加）。
@@ -47,19 +49,19 @@
    - PR 0 第 11 項的全部邀請案例（過期、不存在、竄改他人欄位、超過 3 人、非成員讀 invites、非擁有者建立 invite）。
    - `memberAuth` 升級：本人且為 Google 登入可改 `'code'→'google'`；改別人的、改成 `'code'`、匿名狀態下改、順帶改其他欄位，皆拒絕。
    - 擁有者移除成員可以；成員移除他人、擁有者移除自己皆拒絕。
+   - `memberLastSeen`：本人以 `request.time` 更新可以；改別人的、寫入非伺服器時間（過去或未來的時間）、順帶改其他欄位，皆拒絕。
 
 ## 階段 D：畫面
 1. 行程列表（§7.1 的基本部分）：卡片顯示名稱與日期，依出發日排序、未定日期排後面。封存區與離線狀態不做（PR 5、7）。
 2. 新增行程（僅允許名單內的帳號看得到按鈕）、編輯名稱／日期／時區（成員皆可）、刪除行程（擁有者，需確認；本 PR 的行程沒有子集合資料，刪除行程文件即可，並刪除 invites）。
-3. 行程設定：成員名單（名稱、加入方式；最後上線時間見下方「待決定」）、移除成員、邀請旅伴、撤銷邀請。
+3. 行程設定：成員名單（名稱、加入方式、最後上線時間）、移除成員、邀請旅伴、撤銷邀請。
+   - 最後上線的寫入：成員**有網路時**開啟行程，若自己的 `memberLastSeen` 距今超過 24 小時才寫一次。離線時不寫，避免排隊的寫入在上線後才送出。
+   - 名單顯示相對時間（例：「今天」「3 週前」）。名稱相同的成員，名單上要能明顯區分（例：附上最後上線與加入方式）。
 4. 邀請（§6.2）：
    - 擁有者產生連結 `https://travel-map-ba5ce.web.app/join/<tripId>/<code>`，用 Web Share API 開 iOS 分享選單，並提示「只傳給要邀請的人」。
    - 旅伴端 A（Google）與 B（只用邀請碼）兩條流程依 §6.2 實作。Safari（非 standalone）只顯示加入主畫面步驟與「複製邀請碼」，不允許以邀請碼加入。
    - 「我有邀請碼」讀取剪貼簿：**失敗或內容不是邀請碼時，在按鈕旁顯示明顯的錯誤訊息**，並提供手動貼上的輸入框（PR 0 第 11 項：擁有者以為按鈕沒反應）。
 5. 地圖畫面沿用 PR 1，本 PR 不在地圖上加功能。
-
-## 待決定（Claude 與擁有者討論中，開工前會補上）
-- §6.2 成員名單的「最後上線時間」：§5 資料模型沒有對應欄位。
 
 ## 部署（每次部署前停下來等擁有者核准）
 - 先 `firebase use`、`firebase projects:list` 確認 `travel-map-ba5ce`。
