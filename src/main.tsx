@@ -1,51 +1,38 @@
-import { Map } from 'maplibre-gl'
-import { useEffect, useRef } from 'react'
+import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import { buildStyle } from './map/style.ts'
-import './app.css'
 import { AccountActions, useAccount } from './Account'
-
-const attribution = [
-  '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>',
-  '<a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>',
-  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
-].join(' · ')
-
-function TravelMap() {
-  const container = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    const element = container.current!
-    const map = new Map({
-      container: element,
-      style: buildStyle(),
-      center: [13.0440, 47.7995],
-      zoom: 15,
-      hash: 'map',
-      attributionControl: { compact: false, customAttribution: attribution },
-    })
-    map.once('idle', () => element.setAttribute('aria-busy', 'false'))
-    return () => map.remove()
-  }, [])
-
-  return <main ref={container} className="map" aria-label="旅遊地圖" aria-busy="true" />
-}
+import { Join } from './trips/Join'
+import { parseInvitation } from './trips/invite'
+import { TripList } from './trips/TripList'
+import { TravelMap, TripScreen } from './trips/TripScreen'
+import { ShellHeader } from './trips/ui'
+import './app.css'
 
 function App() {
   const account = useAccount()
-  if (location.pathname === '/map' || location.hash.startsWith('#map=')) return <TravelMap />
-  const settings = location.pathname === '/settings'
-  return <main className="sheet">
-    <header><a href="/">旅遊地圖</a>{!settings && <a href="/settings">設定</a>}</header>
-    <h1>{settings ? '帳號設定' : '我的行程'}</h1>
+  const user = account.user ?? null
+  const path = location.pathname
+  const trip = /^\/trips\/([\w-]{1,128})(\/settings)?\/?$/.exec(path)
+  const incoming = path.startsWith('/join/') ? parseInvitation(path.slice(6)) : undefined
+  if (path === '/map' || (path === '/' && location.hash.startsWith('#map='))) {
+    return <Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense>
+  }
+  if (trip && account.ready) return <>{account.error && <p className="visit-error" role="alert">{account.error}</p>}
+    <TripScreen user={user} id={trip[1]} settings={!!trip[2]} /></>
+  return <main className="sheet"><ShellHeader />
     {account.error && <p role="alert">{account.error}</p>}
-    {!account.ready ? <p role="status">正在確認登入身分…</p> : <>
-      {account.user && <p>{account.user.isAnonymous ? '邀請碼身分' : account.user.displayName ?? 'Google 帳號'}</p>}
-      {(settings || !account.user) && <AccountActions user={account.user ?? null} />}
-      {!settings && <a className="action" href="/map">開啟地圖</a>}
-    </>}
+    {!account.ready ? <p role="status">正在確認登入身分…</p>
+      : path === '/settings' ? <><h1>帳號設定</h1>
+        {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
+        <div className="bottom-actions"><AccountActions user={user} /></div></>
+      : incoming ? <Join invitation={incoming} user={user} />
+      : path === '/' ? <TripList user={user} />
+      : <><h1>無法開啟連結</h1><p>請確認網址是否完整，或回到我的行程。</p></>}
   </main>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
+  location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
+} else {
+  createRoot(document.getElementById('root')!).render(<App />)
+}

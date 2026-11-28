@@ -1,6 +1,6 @@
 # 旅遊地圖
 
-旅遊地圖是供 1–3 人共同規劃旅行的 iPhone 網頁 App。專案以離線使用為目標，讓旅伴能用街道、街區和大型地標對照自己的行程。PR 1 提供可加入主畫面的 App 外殼與線上底圖。
+旅遊地圖是供 1–3 人共同規劃旅行的 iPhone 網頁 App。擁有者可建立行程並分享邀請連結，旅伴可用 Google 或主畫面 App 的邀請碼加入、共同編輯行程與查看地圖。
 
 ## 開發
 
@@ -37,7 +37,8 @@ npm test
 npm run build
 firebase use
 firebase projects:list
-firebase deploy --only hosting --project travel-map-ba5ce
+npm run test:rules
+firebase deploy --only firestore:rules,hosting --project travel-map-ba5ce
 ```
 
 ## iOS 與底圖來源

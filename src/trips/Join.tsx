@@ -1,0 +1,88 @@
+import { signInAnonymously, type User } from 'firebase/auth'
+import { getDocFromServer } from 'firebase/firestore'
+import { useState } from 'react'
+import { AccountActions } from '../Account'
+import { auth } from '../firebase/client'
+import { joinTrip, tripRef } from './data'
+import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
+import { useAction } from './ui'
+
+export function InviteEntry() {
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState('')
+  const [message, setMessage] = useState('')
+  const invite = parseInvitation(value)
+  async function paste() {
+    setOpen(true)
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!parseInvitation(text)) { setMessage('剪貼簿裡沒有有效的邀請，請在下方手動貼上。'); return }
+      setValue(text)
+      setMessage('')
+    } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
+  }
+  return <section className="invite-entry">
+    <button onClick={() => void paste()}>我有邀請碼</button>
+    {message && <p role="alert">{message}</p>}
+    {open && <form onSubmit={event => {
+      event.preventDefault()
+      if (invite) location.assign('/join/' + inviteText(invite))
+      else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
+    }}>
+      <label>邀請連結或邀請碼<input value={value} autoCapitalize="none" spellCheck={false}
+        onChange={event => { setValue(event.target.value); setMessage('') }} /></label>
+      <button type="submit">確認邀請</button>
+    </form>}
+  </section>
+}
+
+const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟旅遊地圖。'
+export function Join({ invitation, user }: { invitation: Invitation, user: User | null }) {
+  const standalone = isStandalone()
+  const [name, setName] = useState(user?.displayName?.slice(0, 60) ?? '')
+  const [confirmed, setConfirmed] = useState(false)
+  const [copied, setCopied] = useState('')
+  const [joined, setJoined] = useState(false)
+  const action = useAction()
+  const google = !!user && !user.isAnonymous
+  const value = inviteText(invitation)
+  async function accept() {
+    if (!confirmed || !name.trim() || (!google && !isStandalone())) return
+    const current = auth.currentUser ?? (await signInAnonymously(auth)).user
+    try {
+      await joinTrip(invitation.tripId, invitation.code, current, name.trim())
+    } catch (reason) {
+      // A retried submission may already have reached Firestore.
+      const existing = await getDocFromServer(tripRef(invitation.tripId))
+      if (!existing.data()?.memberUids.includes(current.uid)) throw reason
+    }
+    setJoined(true)
+  }
+  if (joined) return <><h1>已加入行程</h1>
+    {!standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
+    <a className="action" href={'/trips/' + invitation.tripId}>開啟行程</a></>
+  return <>
+    <h1>加入行程</h1>
+    {!user && <AccountActions user={null} />}
+    {!google && <section><h2>只用邀請碼加入</h2>
+      <p>不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。</p>
+      {!standalone && <><p>{install}在首頁點「我有邀請碼」。</p>
+        <label>邀請碼<input readOnly value={value} onFocus={e => e.target.select()} /></label>
+        <button onClick={async () => {
+          try { await navigator.clipboard.writeText(value); setCopied('已複製邀請碼。') }
+          catch { setCopied('無法複製，請選取上方的邀請碼手動複製。') }
+        }}>複製邀請碼</button>{copied && <p role="status">{copied}</p>}
+      </>}
+    </section>}
+    {(google || standalone) && <form onSubmit={event => {
+      event.preventDefault()
+      void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。')
+    }}>
+      {google && <p>將以 {user.displayName ?? 'Google 帳號'} 加入。</p>}
+      <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>
+      <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
+      <button className="primary" disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
+      {action.error && <p role="alert">{action.error}</p>}
+    </form>}
+  </>
+}

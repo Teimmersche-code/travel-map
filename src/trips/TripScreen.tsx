@@ -1,0 +1,133 @@
+import type { User } from 'firebase/auth'
+import { collection, deleteDoc, doc, onSnapshot, type Timestamp } from 'firebase/firestore'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { AccountActions } from '../Account'
+import type { Invite } from '../model'
+import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, type TripEntry } from './data'
+import { inviteLink } from './invite'
+import { TripForm } from './TripForm'
+import { ShellHeader, useAction } from './ui'
+
+export const TravelMap = lazy(() => import('../map/TravelMap'))
+
+function lastSeen(time: Timestamp) {
+  const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))
+  if (days === 0) return '今天'
+  if (days < 7) return days + ' 天前'
+  return Math.floor(days / 7) + ' 週前'
+}
+
+function Invites({ id, uid }: { id: string, uid: string }) {
+  const [items, setItems] = useState<{ code: string, data: Invite }[]>()
+  const [failed, setFailed] = useState(false)
+  const [selected, setSelected] = useState('')
+  const [message, setMessage] = useState('')
+  const action = useAction()
+  useEffect(() => onSnapshot(collection(tripRef(id), 'invites'), snapshot => {
+    const entries = snapshot.docs.map(snap => ({ code: snap.id, data: snap.data() as Invite }))
+    setItems(entries.sort((a, b) => b.data.createdAt.toMillis() - a.data.createdAt.toMillis()))
+  }, () => setFailed(true)), [id])
+  const link = inviteLink({ tripId: id, code: selected })
+  async function shareLink() {
+    try {
+      if (navigator.share) await navigator.share({ title: '旅遊地圖行程邀請', url: link })
+      else { await navigator.clipboard.writeText(link); setMessage('已複製邀請連結。') }
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setMessage('請選取上方的完整連結手動複製。')
+    }
+  }
+  return <section><h2>邀請旅伴</h2><p>邀請連結有效七天，只傳給要邀請的人。</p>
+    <button disabled={action.busy} onClick={() => void action.run(async () => {
+      setSelected(await createInvite(id, uid)); setMessage('')
+    }, '無法建立邀請，請確認網路與裝置時間後重試。')}>產生邀請連結</button>
+    {selected && items?.some(item => item.code === selected) && <div className="share">
+      <label>邀請連結<input readOnly value={link} onFocus={e => e.target.select()} /></label>
+      <button className="primary" onClick={() => void shareLink()}>{typeof navigator.share === 'function' ? '分享邀請連結' : '複製邀請連結'}</button>
+      {message && <p role="status">{message}</p>}
+    </div>}
+    {failed && <p role="alert">無法讀取邀請清單。</p>}
+    <ul className="members">{items?.map(({ code, data }) => <li key={code}>
+      <div><strong>邀請 · {code.slice(-4)}</strong>
+        <small>{data.expiresAt.toMillis() <= Date.now() ? '已到期' : '有效至'} {data.expiresAt.toDate().toLocaleString('zh-TW')}</small></div>
+      <div className="buttons">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
+        <button onClick={() => { setSelected(code); setMessage('') }}>顯示連結</button>}
+        <button disabled={action.busy} onClick={() => void action.run(async () => {
+          await deleteDoc(doc(tripRef(id), 'invites', code))
+          if (selected === code) setSelected('')
+        }, '撤銷失敗，請重試。')}>撤銷邀請</button></div>
+    </li>)}</ul>
+    {action.error && <p role="alert">{action.error}</p>}
+  </section>
+}
+
+function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
+  const [editing, setEditing] = useState(false)
+  const action = useAction()
+  const owner = trip.ownerUid === user.uid
+  return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
+    <h1>{trip.name}</h1>
+    {editing ? <TripForm initial={trip} cancel={() => setEditing(false)} save={async details => {
+      await editTrip(trip.id, details); setEditing(false)
+    }} /> : <section><h2>行程設定</h2>
+      <dl><dt>出發日期</dt><dd>{trip.startDate ?? '未定'}</dd><dt>結束日期</dt><dd>{trip.endDate ?? '未定'}</dd>
+        <dt>時區</dt><dd>{trip.timezone}</dd></dl>
+      <button onClick={() => setEditing(true)}>編輯行程</button>
+    </section>}
+    <section><h2>成員（{trip.memberUids.length}／3）</h2>
+      <ul className="members">{trip.memberUids.map(uid => {
+        const name = trip.memberNames[uid]
+        const duplicates = trip.memberUids.filter(id => trip.memberNames[id] === name)
+        const identifier = duplicates.length > 1 ? '（同名成員 ' + (duplicates.indexOf(uid) + 1) + '）' : ''
+        return <li key={uid}><div><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
+          <small>{uid === trip.ownerUid ? '擁有者 · ' : ''}{trip.memberAuth[uid] === 'google' ? 'Google' : '邀請碼'}
+          {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div>
+          {owner && uid !== user.uid && <button disabled={action.busy} onClick={() => {
+            if (window.confirm('確定移除「' + name + identifier + '」？')) {
+              void action.run(() => removeMember(trip.id, uid), '移除失敗，請重新確認成員名單。')
+            }
+          }}>移除成員</button>}</li>
+      })}</ul>
+    </section>
+    {owner && <><Invites id={trip.id} uid={user.uid} />
+      <button className="danger" disabled={action.busy} onClick={() => {
+        if (window.confirm('確定永久刪除「' + trip.name + '」與所有邀請？')) {
+          void action.run(async () => { await deleteTrip(trip.id); location.replace('/') }, '刪除失敗，請連網後重試。')
+        }
+      }}>刪除行程</button></>}
+    {action.error && <p role="alert">{action.error}</p>}
+  </main>
+}
+
+function MemberView({ id, settings, user }: { id: string, settings: boolean, user: User }) {
+  const [trip, setTrip] = useState<TripEntry | null>()
+  const [visitError, setVisitError] = useState(false)
+  useEffect(() => {
+    let visited = !navigator.onLine
+    let active = true
+    const stop = onSnapshot(tripRef(id), { includeMetadataChanges: true }, snap => {
+      if (snap.metadata.fromCache && navigator.onLine) return
+      const data = snap.data({ serverTimestamps: 'estimate' }) as TripEntry | undefined
+      if (!data?.memberUids.includes(user.uid)) { setTrip(null); return }
+      const entry = { ...data, id }
+      setTrip(entry)
+      if (!visited && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+        visited = true
+        void recordVisit(entry, user.uid).catch(() => { if (active && navigator.onLine) setVisitError(true) })
+      }
+    }, () => setTrip(null))
+    return () => { active = false; stop() }
+  }, [id, user.uid])
+  if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
+    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">正在讀取行程…</p>}</main>
+  return <>{visitError && <div className="visit-error" role="status">最後上線時間尚未同步。</div>}
+    {settings ? <TripSettings trip={trip} user={user} /> : <>
+      <Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense>
+      <nav className="map-nav" aria-label="行程導覽"><a href="/">我的行程</a><a href={'/trips/' + id + '/settings'}>行程設定</a></nav>
+    </>}
+  </>
+}
+export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
+  return user ? <MemberView key={user.uid} id={id} settings={settings} user={user} /> : <main className="sheet">
+    <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
+  </main>
+}
