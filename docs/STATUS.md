@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）完成**（2026-11-28 合併至 `main`）：11 項驗證中第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）；結論見 [技術驗證報告](spike-report.md)。**下一個工作單位：PR 1**。
+**PR 1（專案骨架、PWA、底圖樣式）進行中**。PR 0 已於 2026-11-28 合併至 `main`（11 項中 10 項通過、第 9 項有條件通過，見 [技術驗證報告](spike-report.md)）。
 
 - 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
-- 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
-- 工作分支：目前沒有進行中的 PR。PR 0 的 `pr0-spike` 已於 2026-11-28 合併至 `main`（保留分支作歷史）。PR 1 開始時另建分支並記於此行。
+- 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
+- 工作分支：**`pr1-skeleton`**（2026-11-28 由 Claude 自 `main` 建立）。任務全文：[docs/tasks/pr1.md](tasks/pr1.md)。`pr0-spike` 已合併，保留作歷史。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,16 +15,16 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 1 指令與驗收**（新對話）：Claude 依 SPEC v1.7 §10.1 PR 1（專案骨架、PWA 外殼、MapLibre 線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting）撰寫 Codex 指令；開工前與擁有者確認 PR 1 分支名稱。驗收需擁有者確認薩爾斯堡、維也納市中心截圖的樣式。
+**Codex 執行 PR 1**（`docs/tasks/pr1.md` 階段 A→D），部署前停下等擁有者核准。部署後擁有者看 `docs/screenshots/pr1/` 截圖與 iPhone 實機確認樣式，Claude 依 SPEC §10.1 PR 1 驗收。
 
-- PR 0 的結案過程（第 8 項強制驗證、四個結案議題、Codex 清理）見「最近決策」與「對話紀錄」。
-- 目前 Firestore Rules 為全部拒絕、資料庫為空；正式站仍是 PR 0 spike 頁面（需 Firestore 的測試項目已無法使用），PR 1 部署後取代。
+- 同時進行：Claude 備妥 PR 2 指令（需先決定待確認議題中 PR 2 的三項），PR 1 合併後 Codex 可立即開工。
+- PR 1 部署會取代 PR 0 spike 頁面並移除 Hosting 上的 `/tiles/*.pmtiles`（預期結果，PR 5 再上傳）。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
 | 0 | 技術驗證 | **完成**（2026-11-28 合併） |
-| 1 | 專案骨架、PWA、底圖樣式 | 未開始 |
+| 1 | 專案骨架、PWA、底圖樣式 | **進行中**（分支 `pr1-skeleton`） |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
 | 4 | 交通段與路線 | 未開始 |
@@ -114,8 +114,7 @@ const firebaseConfig = {
 - 第 11 項第 5 步需要兩個擁有者以外的 Google 帳號（popup、redirect 各一個），可用擁有者的備用帳號。2026-11-27 擁有者已確認備妥兩個未在本專案登入過的帳號（帳號資訊不記錄於 repo）
 
 ## 待確認議題
-（PR 0 收尾時一併討論）
-- **主機本機還原確認**：第 8 項對照用的本機預覽曾把 `spike/src/firebase-config.ts` 的 site key 暫時清空（未 commit）。擁有者已通知 Codex 結束對照（2026-11-27）；下次 Codex 工作前確認已還原、`git status` 乾淨、預覽已停止。
+（依處理時機標示；PR 2 前需決定的三項會在 PR 1 期間提前討論）
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
@@ -139,6 +138,8 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**擁有者要求大幅提速，不改 SPEC**。SPEC §10.1、§10.2 維持原樣（PR 不合併，樣式確認後才進入 PR 2）。提速做法：等待擁有者實測或確認時，Claude 先備妥下一個 PR 的指令；各 PR 的待確認議題提前討論定案；能在 Windows 自動測的交給 Codex，iPhone 實測集中一次。
+- 2026-11-28：PR 1 分支 `pr1-skeleton`。Codex 指令改為由 Claude 直接寫入 `docs/tasks/pr1.md` 並 push，擁有者只需貼一句短指令給 Codex。PR 1 字型改為只預先快取拉丁文字區段（spike 預先快取全部 768 個字型檔、約 104.6 MB，會耗盡 Hosting 每日傳輸額度）。
 - 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
 - 2026-11-27：**PR 0 結束時 Firestore Rules 改回全部拒絕**，到 PR 2 再部署正式 Rules（PR 1 不使用 Firestore）。擁有者要求**測試資料由 AI 全部刪除**：Codex 先列出 `travel-map-ba5ce` `(default)` 資料庫的所有集合與文件數（皆為 PR 0 虛構測試資料與測試照片），擁有者核准後刪除，並確認為空。Firebase Authentication 的測試身分不在此範圍。
 - 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。已寫入 SPEC v1.7（決策 M，§6）。
