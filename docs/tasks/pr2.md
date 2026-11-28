@@ -1,12 +1,10 @@
 # 任務：PR 2 登入、資料模型、Security Rules、行程 CRUD、邀請連結（docs/SPEC.md §10.1 PR 2）
 
-> **狀態：草稿。PR 1 合併、擁有者確認樣式後才開始。** 開始前 Claude 會更新本檔並移除這行。
-
 開始前先讀 `AGENTS.md`、`docs/SPEC.md`（§5、§6、§6.1、§6.2、§6.3、§7.1、§11）、`docs/STATUS.md`、`docs/spike-report.md` 第 2、3、8、11 項，以及 `spike/firestore.rules` 與 `spike/test/firestore.rules.test.mjs`（PR 0 已驗證的邀請 Rules，可作為起點）。
 本 PR **不做**：地點、天數、交通段的畫面與欄位驗證（PR 3、4）、離線底圖與「準備離線」（PR 5、6）、照片（PR 6）、封存與釋放照片空間（PR 7）。
 
 ## 分支與交付
-- 分支：`pr2-auth`（Claude 會從合併 PR 1 後的 `main` 建立）。
+- 分支：`pr2-auth`（Claude 已從合併 PR 1 後的 `main` 建立並推上 GitHub）。`git fetch` 後切換到此分支，`git pull` 再開始。
 - 每完成一個階段就 commit、push，並在 STATUS「實作紀錄」新增一則（只改這一節）。
 - 完成後 `gh pr create --base main`，**不要合併**。
 - 模型：Rules 與登入用 Astra（高），其餘可用 Sol（高）。

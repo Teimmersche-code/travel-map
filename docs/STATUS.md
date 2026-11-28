@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 1（專案骨架、PWA、底圖樣式）完成**（2026-11-28 驗收通過、合併至 `main`）。PR 0 已於 2026-11-28 合併（見 [技術驗證報告](spike-report.md)）。**下一個工作單位：PR 2**。
+**PR 2（登入、資料模型、Rules、行程 CRUD、邀請）進行中**。PR 0、PR 1 已於 2026-11-28 合併至 `main`（PR #2、#3）。
 
 - 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
-- 工作分支：PR 1 的 `pr1-skeleton` 已合併（PR #3）。PR 2 分支 `pr2-auth` 由 Claude 自合併後的 `main` 建立，之後以該分支的本檔為準。
+- 工作分支：**`pr2-auth`**（2026-11-28 由 Claude 自合併 PR 1 後的 `main` 建立）。任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,14 +15,14 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。
+**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。Codex 會在階段 C 請擁有者提供本人 Google 帳號的 UID（Firebase 主控台 → Authentication → 使用者），部署前停下等核准。完成後擁有者依 PR 說明做 iPhone 實測（redirect 登入、popup 登入、匿名以 redirect 連結 Google），Claude 驗收。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
 | 0 | 技術驗證 | **完成**（2026-11-28 合併） |
 | 1 | 專案骨架、PWA、底圖樣式 | **完成**（2026-11-28 合併，PR #3） |
-| 2 | 登入、資料模型、Rules、邀請 | 未開始 |
+| 2 | 登入、資料模型、Rules、邀請 | **進行中**（分支 `pr2-auth`） |
 | 3 | 天數與地點 | 未開始 |
 | 4 | 交通段與路線 | 未開始 |
 | 5 | 離線 | 未開始 |
