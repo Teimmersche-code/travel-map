@@ -229,6 +229,8 @@ const firebaseConfig = {
 
 - 2026-11-27：第 7 項補上輸入 JPEG／HEIC 與剝除前的 Canvas JPEG 的 EXIF 欄位診斷。編碼後先移除 APP1、APP13，保留 APP0、ICC 色彩描述與影像資料，再檢查大小及上傳。Windows 建置、5 項照片單元測試、13 項短網址、31 項 Firestore Emulator Rules 與 Chrome 模擬皆通過。已依核准僅發布 Hosting 並核對正式資源，Firestore 強制驗證仍關閉，iPhone 兩種選檔路徑待重測。[第 7 項報告](spike-report.md#7-照片處理)
 
+- 2026-11-28：PR 0 結案清理完成。確認 App Check site key 與 `pr0-spike` 一致、工作樹乾淨、5173 無監聽且無 Vite 程序。依本檔進度表更新 11 項驗證結果、正式版登入網域與後續議題。全部拒絕的 Firestore Rules 通過 3 組 Emulator 測試，於台北時間 00:46:37 成功編譯並部署到 `travel-map-ba5ce`。`(default)` 盤點共 4 個集合、4 份虛構測試文件，含測試照片。經擁有者核准後於 09:53:57 刪除，09:56:04 以同一方法複查為 0 個集合、0 份文件。[PR 0 結案報告](spike-report.md#pr-0-結案)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
