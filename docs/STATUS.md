@@ -237,6 +237,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 1 階段 D 的部署前驗證完成。根目錄建置和六項測試通過。Chrome 擷取薩爾斯堡與維也納各 z13、z15、z17 的六張截圖，並驗證舊 Workbox 快取清理、離線外殼、三方署名及圖磚直連。最終建置的預快取為 20 筆（2,353,691 bytes）。Firebase CLI 已核對專案為 `travel-map-ba5ce`，等擁有者核准部署。[六張截圖](screenshots/pr1/)
 
+- 2026-11-28：PR 1 階段 D 完成。依擁有者核准將 `8ae8ed6` 的建置發布至 `travel-map-ba5ce` Firebase Hosting。首頁、SPA 回退頁、Service Worker 與 20 筆預快取資產與本機建置一致，三個 PR 0 PMTiles 網址皆回傳 404。預快取原始大小 2,353,691 bytes，Hosting 實測 Brotli 回應本文合計 764,160 bytes。Chrome 已驗證正式底圖與 Service Worker，iPhone 實測及樣式確認待擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
