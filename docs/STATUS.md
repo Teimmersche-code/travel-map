@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 1（專案骨架、PWA、底圖樣式）進行中**。PR 0 已於 2026-11-28 合併至 `main`（11 項中 10 項通過、第 9 項有條件通過，見 [技術驗證報告](spike-report.md)）。
+**PR 1（專案骨架、PWA、底圖樣式）完成**（2026-11-28 驗收通過、合併至 `main`）。PR 0 已於 2026-11-28 合併（見 [技術驗證報告](spike-report.md)）。**下一個工作單位：PR 2**。
 
 - 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
-- 工作分支：**`pr1-skeleton`**（2026-11-28 由 Claude 自 `main` 建立）。任務全文：[docs/tasks/pr1.md](tasks/pr1.md)。`pr0-spike` 已合併，保留作歷史。
+- 工作分支：PR 1 的 `pr1-skeleton` 已合併（PR #3）。PR 2 分支 `pr2-auth` 由 Claude 自合併後的 `main` 建立，之後以該分支的本檔為準。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,16 +15,13 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 執行 PR 1**（`docs/tasks/pr1.md` 階段 A→D），部署前停下等擁有者核准。部署後擁有者看 `docs/screenshots/pr1/` 截圖與 iPhone 實機確認樣式，Claude 依 SPEC §10.1 PR 1 驗收。
-
-- 同時進行：Claude 備妥 PR 2 指令草稿 [docs/tasks/pr2.md](tasks/pr2.md)（PR 2 待確認議題已全部定案），PR 1 合併後 Codex 可立即開工。
-- PR 1 部署會取代 PR 0 spike 頁面並移除 Hosting 上的 `/tiles/*.pmtiles`（預期結果，PR 5 再上傳）。
+**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
 | 0 | 技術驗證 | **完成**（2026-11-28 合併） |
-| 1 | 專案骨架、PWA、底圖樣式 | **進行中**（分支 `pr1-skeleton`） |
+| 1 | 專案骨架、PWA、底圖樣式 | **完成**（2026-11-28 合併，PR #3） |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
 | 4 | 交通段與路線 | 未開始 |
@@ -73,8 +70,8 @@
 - Authentication：已啟用 Google、匿名
 - Google 登入的 OAuth 用戶端（Web client, auto created）：2026-11-27 已加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`（第 2 項測 `web.app` authDomain 用）；Firebase 已授權網域已確認含 `travel-map-ba5ce.web.app`
 - Firestore：Standard 版、`(default)`、位置 `asia-east1`
-- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 仍是 PR 0 spike 頁面。PR 2 部署正式 Rules
-- Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
+- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 為 PR 1 正式版。PR 2 部署正式 Rules
+- Hosting：PR 1 正式版（2026-11-28 部署，取代 PR 0 spike 頁面）；`/tiles/` 已無 `.pmtiles`，PR 5 再上傳
 - 前端設定（可公開，見 SPEC §6.1）：
 
 ```js
@@ -114,7 +111,8 @@ const firebaseConfig = {
 - 第 11 項第 5 步需要兩個擁有者以外的 Google 帳號（popup、redirect 各一個），可用擁有者的備用帳號。2026-11-27 擁有者已確認備妥兩個未在本專案登入過的帳號（帳號資訊不記錄於 repo）
 
 ## 待確認議題
-（依處理時機標示；PR 2 前需決定的三項會在 PR 1 期間提前討論）
+（依處理時機標示）
+- **PR 3：底圖樣式再檢視**（PR 1 驗收時擁有者決定先接受現狀）：純底圖加上不熟悉的德文地名，擁有者無法判斷好不好用；等 PR 3 能加入實際地點後再看。Claude 觀察的兩點一併決定：① 維也納 z15 看不到 Stephansdom（z17 才出現；薩爾斯堡 z15 有 Salzburger Dom）；② 小噴泉、小水池名稱在 z15 顯示（例：Pegasusbrunnen、Amphibienteich），畫面略雜。修改只需動 `src/map/style-config.ts`。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
@@ -137,6 +135,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**PR 1 驗收通過**（PR #3）：iPhone 加入主畫面成功、首次開啟約 1–2 秒（§11 目標 < 3 秒）；6 張截圖對照 §4.1 逐項符合；Service Worker 預先快取 20 筆、2.35 MB（Brotli 傳輸 0.76 MB），線上圖磚不進快取；三方署名顯示。**樣式由擁有者先接受現狀**，PR 3 有實際地點後再檢視（見待確認議題）；SPEC §10.1「確認樣式後才進入 PR 2」以此視為滿足。PR 1 部署已取代 PR 0 spike 頁面，Hosting 上的 `/tiles/*.pmtiles` 已移除（三個網址回 404）。
 - 2026-11-28：**成員名單的「最後上線時間」改為自動記錄**（擁有者選 A）：trips 新增 `memberLastSeen: { [uid]: timestamp }`（§5 原無此欄位），成員有網路時開啟行程，距上次超過 24 小時才寫一次；Rules 只允許改自己那筆且值須為伺服器時間。用途：旅伴換手機重新加入時，辨識可移除的舊身分。未採用：只記加入日期（無法分辨舊身分是否仍在使用）。依擁有者指示不另改 SPEC，記於本檔與 `docs/tasks/pr2.md`。
 - 2026-11-28：**匿名身分升級為 Google 後，`memberAuth` 改為 `'google'`**（擁有者選 A）。Rules 只允許成員把自己的值由 `'code'` 改為 `'google'`，且須為 Google 登入；附 Emulator 測試。未採用：維持 `'code'`（名單與實際登入方式不符）。
 - 2026-11-28：**擁有者要求大幅提速，不改 SPEC**。SPEC §10.1、§10.2 維持原樣（PR 不合併，樣式確認後才進入 PR 2）。提速做法：等待擁有者實測或確認時，Claude 先備妥下一個 PR 的指令；各 PR 的待確認議題提前討論定案；能在 Windows 自動測的交給 Codex，iPhone 實測集中一次。
@@ -248,3 +247,4 @@ const firebaseConfig = {
 | 2026-11-25～26 | PR 0：第 5、6、9、10 項部署與第 9 項修正 | Hosting、Worker 部署；Wrangler 憑證問題排除（舊憑證失效、沙箱外執行）；第 9 項 Google 封鎖 Cloudflare 讀取地圖頁，Worker 修正後 Windows 通過；接受短網址長期風險 |
 | 2026-11-26～27 | PR 0：第 1、2、3、5、6、7、9、10、11 項實機測試；交接流程修正 | 交接改為 repo 唯一依據、Claude 直接 push STATUS／SPEC；SPEC v1.6（短網址地址定位、微調位置）；第 9 項有條件通過、其餘通過；發現 iOS 分享網址格式、Google 自動沿用帳號（需 select_account）、Canvas JPEG 帶 EXIF、照片圖庫轉 JPEG 且含 GPS；App Check 金鑰建立並部署（未強制） |
 | 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |
+| 2026-11-28 | PR 1 指令與驗收（含提速） | 擁有者要求提速、不改 SPEC；PR 1 任務檔改由 Claude 直接寫入 repo；PR 2 議題提前定案（`memberAuth` 升級改 `'google'`、新增 `memberLastSeen`）並備妥 PR 2 指令；PR 1 當天完成部署與驗收，樣式待 PR 3 再檢視 |
