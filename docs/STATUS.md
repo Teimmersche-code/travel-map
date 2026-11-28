@@ -17,7 +17,7 @@
 ## 下一步（只有一件）
 **Codex 執行 PR 1**（`docs/tasks/pr1.md` 階段 A→D），部署前停下等擁有者核准。部署後擁有者看 `docs/screenshots/pr1/` 截圖與 iPhone 實機確認樣式，Claude 依 SPEC §10.1 PR 1 驗收。
 
-- 同時進行：Claude 備妥 PR 2 指令（需先決定待確認議題中 PR 2 的三項），PR 1 合併後 Codex 可立即開工。
+- 同時進行：Claude 備妥 PR 2 指令草稿 [docs/tasks/pr2.md](tasks/pr2.md)（剩「最後上線時間」一項待決定），PR 1 合併後 Codex 可立即開工。
 - PR 1 部署會取代 PR 0 spike 頁面並移除 Hosting 上的 `/tiles/*.pmtiles`（預期結果，PR 5 再上傳）。
 
 ## 進度總覽
@@ -118,7 +118,7 @@ const firebaseConfig = {
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
-- 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
+- **PR 2：成員名單「最後上線時間」沒有資料欄位**：SPEC §6.2 成員管理要求顯示，但 §5 資料模型沒有對應欄位，需決定記錄方式（PR 2 開工前）。
 - **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
 - 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
 - **PR 3：短網址地址定位的改善（第 9 項 iPhone 重測觀察，擁有者決定留到 PR 3）**：
@@ -138,6 +138,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**匿名身分升級為 Google 後，`memberAuth` 改為 `'google'`**（擁有者選 A）。Rules 只允許成員把自己的值由 `'code'` 改為 `'google'`，且須為 Google 登入；附 Emulator 測試。未採用：維持 `'code'`（名單與實際登入方式不符）。
 - 2026-11-28：**擁有者要求大幅提速，不改 SPEC**。SPEC §10.1、§10.2 維持原樣（PR 不合併，樣式確認後才進入 PR 2）。提速做法：等待擁有者實測或確認時，Claude 先備妥下一個 PR 的指令；各 PR 的待確認議題提前討論定案；能在 Windows 自動測的交給 Codex，iPhone 實測集中一次。
 - 2026-11-28：PR 1 分支 `pr1-skeleton`。Codex 指令改為由 Claude 直接寫入 `docs/tasks/pr1.md` 並 push，擁有者只需貼一句短指令給 Codex。PR 1 字型改為只預先快取拉丁文字區段（spike 預先快取全部 768 個字型檔、約 104.6 MB，會耗盡 Hosting 每日傳輸額度）。
 - 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
