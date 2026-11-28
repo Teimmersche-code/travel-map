@@ -1,2 +1,43 @@
-# travel-map
-Offline-first travel planning map PWA
+# 旅遊地圖
+
+旅遊地圖是供 1–3 人共同規劃旅行的 iPhone 網頁 App。專案以離線使用為目標，讓旅伴能用街道、街區和大型地標對照自己的行程。PR 1 提供可加入主畫面的 App 外殼與線上底圖。
+
+## 開發
+
+Windows 開發主機使用 Node.js 24、npm 與 PowerShell。截圖使用主機上已安裝的 Chrome。
+
+```powershell
+npm ci
+.\scripts\prepare-basemap.ps1
+npm run dev
+```
+
+開發和預覽皆使用 [http://localhost:5173](http://localhost:5173)。
+
+```powershell
+npm test
+npm run build
+npm run preview
+```
+
+停止其他使用 5173 的開發或預覽程序後，可執行 `npm run screenshots`，由腳本開啟本機預覽並擷取六張 iPhone 尺寸的底圖畫面。
+
+## 部署
+
+部署需先取得擁有者核准。使用已登入的 Firebase CLI 確認目前專案與專案清單都包含正確的部署目標 `travel-map-ba5ce`。
+
+```powershell
+npm test
+npm run build
+firebase use
+firebase projects:list
+firebase deploy --only hosting --project travel-map-ba5ce
+```
+
+## iOS 與底圖來源
+
+PR 0 已在 iPhone 12 Pro、iOS 27.0.1 實機驗證。最低支援版本暫定為 iOS 27.0.1，待 PR 5 離線驗收後確認。
+
+線上底圖由 OpenFreeMap 提供，使用 OpenMapTiles 資料結構及 OpenStreetMap 貢獻者的資料。地圖內顯示並連結三方署名。[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+
+專案規格與進度：[規格書](docs/SPEC.md) · [專案狀態](docs/STATUS.md)
