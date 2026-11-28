@@ -165,5 +165,6 @@ service-account*.json
 # 離線地圖檔與打包產物
 *.pmtiles
 dist-tiles/
+/public/basemap/
 # 地圖原始資料
 *.osm.pbf

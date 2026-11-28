@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build",
     "test": "node --test test/*.test.mjs",
     "preview": "vite preview",
     "screenshots": "node scripts/screenshots.mjs"
