@@ -242,6 +242,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 2 階段 B 已接上 Google redirect 登入、備用 popup、匿名連結 Google、成員加入方式同步及設定頁登出警告。Windows Chrome 使用本機 Auth Emulator，兩種登入都能在關頁重開後保留模擬帳號並登出。正式建置與六項既有測試通過；匿名連結後的名單同步仍待階段 C、D 整合驗證，iPhone 三項登入流程待實測。
 
+- 2026-11-28：PR 2 階段 C 完成。已依 §5 定義全部資料型別，正式 Rules 限擁有者（UID 末四碼 `FcO2`）以 Google 建立行程。Firestore Emulator 的 11 組測試全數通過，含非成員讀取、成員編輯、封存子集合、七天邀請、並行加入的三人上限、移除、最後上線與 Google 升級。建置通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

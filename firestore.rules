@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member(trip) {
+      return request.auth != null && request.auth.uid in trip.memberUids;
+    }
+    function owner(trip) {
+      return member(trip) && trip.ownerUid == request.auth.uid;
+    }
+    function tripCreators() {
+      return ["nv6AZWIb7IQiVyOZ3HNqGBYpFcO2"];
+    }
+    function provider() {
+      return request.auth.token.firebase.sign_in_provider;
+    }
+    function label(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+    function dateOrNull(value) {
+      return value == null || (value is string && value.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'));
+    }
+    function validDetails(t) {
+      return label(t.name, 100) && label(t.timezone, 100)
+        && dateOrNull(t.startDate) && dateOrNull(t.endDate)
+        && (t.startDate == null || t.endDate == null || t.startDate <= t.endDate);
+    }
+    function validCode(code) {
+      return code is string && code.matches('[A-Za-z0-9_-]{22}');
+    }
+    function newTrip(t) {
+      let uid = request.auth.uid;
+      return t.keys().hasOnly(['name', 'startDate', 'endDate', 'timezone', 'ownerUid', 'memberUids',
+        'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode', 'offlineRegions', 'status',
+        'archivedAt', 'photosPurged', 'createdAt', 'updatedAt'])
+        && validDetails(t) && t.ownerUid == uid && t.memberUids == [uid]
+        && t.memberNames.keys().hasOnly([uid]) && label(t.memberNames[uid], 60)
+        && t.memberAuth.keys().hasOnly([uid]) && t.memberAuth[uid] == 'google'
+        && t.memberLastSeen.keys().hasOnly([uid]) && t.memberLastSeen[uid] == request.time
+        && t.lastJoinCode == null && t.offlineRegions == [] && t.status == 'active'
+        && t.archivedAt == null && t.photosPurged == false
+        && t.createdAt == request.time && t.updatedAt == request.time;
+    }
+    function validInvite(tripId, code) {
+      let path = /databases/$(database)/documents/trips/$(tripId)/invites/$(code);
+      return validCode(code) && exists(path) && get(path).data.expiresAt > request.time;
+    }
+    function join(tripId, old, next, changed) {
+      let uid = request.auth.uid;
+      return !member(old) && old.status == 'active'
+        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode'])
+        && next.memberUids == old.memberUids.concat([uid]) && next.memberUids.size() <= 3
+        && next.memberNames.diff(old.memberNames).affectedKeys().hasOnly([uid])
+        && label(next.memberNames[uid], 60)
+        && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
+        && ((provider() == 'anonymous' && next.memberAuth[uid] == 'code')
+          || (provider() == 'google.com' && next.memberAuth[uid] == 'google'))
+        && next.memberLastSeen.diff(old.memberLastSeen).affectedKeys().hasOnly([uid])
+        && next.memberLastSeen[uid] == request.time && validInvite(tripId, next.lastJoinCode);
+    }
+    function removedOnly(old, next, removed) {
+      let diff = next.diff(old);
+      return diff.affectedKeys() == removed && diff.removedKeys() == removed;
+    }
+    function removeMember(old, next, changed) {
+      let removed = old.memberUids.toSet().difference(next.memberUids.toSet());
+      return owner(old) && old.status == 'active'
+        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen'])
+        && removed.size() == 1 && !(old.ownerUid in removed)
+        && next.memberUids.size() == old.memberUids.size() - 1 && next.memberUids[0] == old.ownerUid
+        && removedOnly(old.memberNames, next.memberNames, removed)
+        && removedOnly(old.memberAuth, next.memberAuth, removed)
+        && removedOnly(old.memberLastSeen, next.memberLastSeen, removed);
+    }
+    function editMemberTrip(old, next, changed) {
+      let uid = request.auth.uid;
+      return (changed.hasOnly(['memberLastSeen'])
+          && next.memberLastSeen.diff(old.memberLastSeen).affectedKeys().hasOnly([uid])
+          && next.memberLastSeen[uid] == request.time)
+        || (changed.hasOnly(['memberAuth']) && provider() == 'google.com'
+          && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
+          && old.memberAuth[uid] == 'code' && next.memberAuth[uid] == 'google')
+        || (old.status == 'active' && changed.hasOnly(['name', 'startDate', 'endDate', 'timezone', 'updatedAt'])
+          && validDetails(next) && next.updatedAt == request.time)
+        || removeMember(old, next, changed);
+    }
+    match /trips/{tripId} {
+      function parentTrip() {
+        return get(/databases/$(database)/documents/trips/$(tripId)).data;
+      }
+      allow read: if member(resource.data);
+      allow create: if request.auth != null && request.auth.uid in tripCreators()
+        && provider() == 'google.com' && newTrip(request.resource.data);
+      allow update: if request.auth != null && (member(resource.data)
+        ? editMemberTrip(resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
+        : join(tripId, resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys()));
+      allow delete: if owner(resource.data);
+      match /invites/{code} {
+        allow read: if member(parentTrip());
+        allow create: if owner(parentTrip()) && parentTrip().status == 'active' && validCode(code)
+          && request.resource.data.keys().hasOnly(['createdAt', 'expiresAt', 'createdBy'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt is timestamp && request.resource.data.createdAt <= request.time
+          && request.resource.data.expiresAt == request.resource.data.createdAt + duration.value(7, 'd')
+          && request.resource.data.expiresAt > request.time;
+        allow delete: if owner(parentTrip()) && parentTrip().status == 'active';
+      }
+      match /{kind}/{itemId} {
+        allow read: if kind in ['days', 'places', 'legs'] && member(parentTrip());
+        allow write: if kind in ['days', 'places', 'legs'] && member(parentTrip()) && parentTrip().status == 'active';
+      }
+      match /places/{placeId}/photos/{photoId} {
+        allow read: if member(parentTrip());
+      }
+    }
+  }
+}
