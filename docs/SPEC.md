@@ -1,4 +1,4 @@
-# 旅遊規劃地圖 — 規格書 v1.5
+# 旅遊規劃地圖 — 規格書 v1.7
 
 > 本文件是給實作者（Codex）的開發依據。所有設計決策已與擁有者確認，見 §12。實作中如發現與本文件衝突或無法實現之處，先提出、不要自行改變設計。
 
@@ -51,11 +51,11 @@
 | 底圖樣式 | 以 OpenFreeMap 的 Positron 為基礎，自訂**一套**樣式，線上與離線共用 | 標示內容見 §4.1 |
 | 地點搜尋：打字建議 | Photon 公開服務（komoot） | 僅限線上；支援邊打字邊建議；須合理用量，見 §7.4 |
 | 地點搜尋：正式搜尋 / 地址定位 | OSM Nominatim 公開服務 | 僅限線上；**禁止用於打字建議**；須遵守其使用政策，見 §7.4 |
-| Google Maps 短網址解析 | Cloudflare Worker（免費方案） | 僅負責把 `maps.app.goo.gl` 轉成完整網址；可行性於 PR 0 驗證，見 §7.4 |
+| Google Maps 短網址解析 | Cloudflare Worker（免費方案） | 僅負責把 `maps.app.goo.gl` 轉成完整網址；iPhone App 分享的網址展開後多半只有名稱與地址，座標改以 Nominatim 地址定位取得，見 §7.4 |
 | 路線查詢 | Transitous（MOTIS 2 API） | 僅限線上、僅在規劃時手動查詢；須遵守其使用政策，見 §7.5 |
 | 距離計算 | 前端以路徑 geometry 計算（例：`@turf/length`） | 不依賴 API 是否回傳距離 |
 | 字型 / 圖示 | glyphs 與 sprites **自行打包**放在專案內 | 離線必需，不可依賴外部 CDN |
-| 帳號 | Firebase Authentication：Google 登入 + 匿名登入（邀請碼） | 擁有者限 Google；旅伴可選 Google 或只用邀請碼，見 §6.2 |
+| 帳號 | Firebase Authentication：Google 登入 + 匿名登入（邀請碼） | 擁有者限 Google；旅伴可選 Google 或只用邀請碼，見 §6.2；`authDomain` 與登入方式見 §6.3 |
 | 資料庫 | Cloud Firestore，啟用 `persistentLocalCache` | 提供離線讀取與離線寫入排隊 |
 | 部署 | Firebase Hosting | |
 | PWA | `vite-plugin-pwa`（Workbox） | 預先快取 App 本體 |
@@ -190,7 +190,10 @@ Region
 
 - 只有 `request.auth.uid` 在 `trips/{tripId}.memberUids` 內的使用者，可以讀寫該行程及其子集合。
 - 只有 `ownerUid` 可以刪除行程、移除成員、建立 / 撤銷邀請、封存 / 取消封存。
-- 建立行程（成為擁有者）必須是 Google 登入：Rules 檢查 `request.auth.token.firebase.sign_in_provider == 'google.com'`。
+- 建立行程（成為擁有者）限**擁有者本人的 Google 帳號**（決策 M，落實 §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）：
+  - Rules 同時檢查 `request.auth.token.firebase.sign_in_provider == 'google.com'`，以及 `request.auth.uid` 在「可建立行程的 UID 允許名單」內。
+  - 允許名單以 UID 寫在 Rules 中，不使用 email（公開 repo 不含個人資料）；目前只有擁有者一個 UID，日後可再加入。
+  - 只限制「建立新的空行程」這一個動作。成員在行程內的檢視、編輯地點 / 天數 / 交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限 `ownerUid`。
 - `status = 'archived'` 的行程，子集合一律禁止寫入；唯一例外是封存流程中擁有者刪除 `photos` 文件。
 - 加入行程只能透過邀請連結，見 §6.2。
 
@@ -203,9 +206,9 @@ Region
 - **禁止提交真正的密鑰**：服務帳號金鑰、任何需付費的 API key 一律不進 repo。開啟 GitHub 的 secret scanning 與 push protection。
 - **commit 作者 email**：使用 GitHub 提供的 noreply 地址，避免個人 email 出現在公開歷史中。
 - **限制請求來源（三道防線）**：
-  1. Google Cloud Console 將 Firebase 的 Browser API key 設為只接受本站網域的 HTTP referrer。
+  1. Google Cloud Console 將 Firebase 的 Browser API key 設為只接受本站網域的 HTTP referrer。**已設定（2026-11-28）**，允許清單：`https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`；API 限制維持原設定。開發用的網址或埠號改變時，需同步更新此清單。
   2. Firebase Authentication 的「已授權網域」只保留正式網域（與開發用的 localhost）。
-  3. 啟用 Firebase App Check（Web 使用 reCAPTCHA 方案），Firestore 開啟強制驗證，只接受從本站送出的請求。實作者請確認所選 reCAPTCHA 方案在免費額度內、不需綁卡。
+  3. 啟用 Firebase App Check（Web 使用 reCAPTCHA 方案），Firestore 開啟強制驗證，只接受從本站送出的請求。實作者請確認所選 reCAPTCHA 方案在免費額度內、不需綁卡。**PR 0 已啟用**：reCAPTCHA Enterprise（未連結帳單帳戶的 Essentials 級，每曆月 10,000 次免費評估，超額回 HTTP 429、不收費），Firestore 已強制驗證；公開 site key 見 `docs/STATUS.md`。
 - **Firebase 方案維持 Spark（免費、不綁卡）**：即使有人濫用，最壞情況是額度用完暫停服務，不會產生費用。本專案不使用需付費方案的功能（例如 Cloud Functions）。
 - **獨立的 Firebase 專案**：不與其他 App（如 Folia）共用，避免 Rules 互相影響。
 - **離線底圖檔不進 Git**：`.pmtiles` 檔較大，於部署前產生並直接上傳至 Hosting，不提交到 repo。
@@ -216,7 +219,7 @@ Region
 
 #### 擁有者端
 1. 在行程設定點「邀請旅伴」，App 產生一組隨機邀請碼（至少 128 bits，例如 22 字元 base64url），建立 `invites/{code}`，有效期 7 天。
-2. App 顯示邀請連結 `https://<網站>/join/<tripId>/<code>`，提供 iOS 分享選單（LINE、訊息等），並提示「只傳給要邀請的人」。
+2. App 顯示邀請連結 `https://travel-map-ba5ce.web.app/join/<tripId>/<code>`（一律使用 `web.app` 網址，見 §6.3），提供 iOS 分享選單（LINE、訊息等），並提示「只傳給要邀請的人」。
 
 #### 旅伴端
 點開連結後，頁面依情況引導：
@@ -229,7 +232,7 @@ Region
 1. 頁面先說明：「不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。」
 2. **必須先加入主畫面**：頁面顯示加入主畫面的步驟，並提供「複製邀請碼」按鈕。若偵測到目前在 Safari（非主畫面 App，`navigator.standalone !== true`），不允許以邀請碼加入，避免身分存在 Safari 裡、主畫面 App 卻沒有。
 3. 從主畫面開啟 App → 首頁「我有邀請碼」→ 貼上（App 會自動讀取剪貼簿中的邀請連結或邀請碼，需使用者確認）→ 輸入顯示名稱 → 加入。App 在背景以匿名登入取得 uid。
-4. 之後可隨時在設定中「改用 Google 帳號保存身分」（`linkWithPopup` / `linkWithRedirect` 將匿名帳號升級），升級後換手機也能登入。
+4. 之後可隨時在設定中「改用 Google 帳號保存身分」（以 `linkWithRedirect` 為主、`linkWithPopup` 為備用，將匿名帳號升級，見 §6.3），升級後換手機也能登入。
 
 #### 加入時寫入
 App 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNames`、`memberAuth`，以及 `lastJoinCode = code`。
@@ -239,12 +242,20 @@ App 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNa
 - `invites/{lastJoinCode}` 存在且 `expiresAt > request.time`。
 - 加入後成員數 ≤ 3。
 - `invites` 子集合只有成員可讀，只有擁有者可建立 / 刪除。
-- 匿名使用者不可建立行程。
+- 匿名使用者不可建立行程；不在 UID 允許名單內的 Google 帳號也不可建立行程（見 §6）。
 
 #### 成員管理
 - 擁有者在行程設定看到成員名單：名稱、加入方式（Google / 邀請碼）、最後上線時間。
 - 可移除成員、撤銷未使用的邀請。
 - 邀請碼成員換手機後重新加入，會產生新的身分；舊身分由擁有者移除（佔用 3 人名額），名單上以「最後上線時間」協助辨識。
+
+### 6.3 登入設定（決策 L，PR 0 第 2、11 項實測）
+
+- **`authDomain` 設為 `travel-map-ba5ce.web.app`**（與 App 網址相同），不使用預設的 `travel-map-ba5ce.firebaseapp.com`。
+  - 原因：iPhone 主畫面 App 以 `firebaseapp.com`＋redirect 收不到登入結果（推定為 iOS 對跨網域登入資料的隔離）；改用 `web.app`＋redirect 登入成功，冷啟動後仍保持登入。
+- **登入以 redirect 為主**（`signInWithRedirect`、匿名升級用 `linkWithRedirect`）；popup（`signInWithPopup`、`linkWithPopup`）為備用。
+- **主畫面 App 與邀請連結一律使用 `https://travel-map-ba5ce.web.app`**。
+- Google OAuth 用戶端的「授權重新導向 URI」需含 `https://travel-map-ba5ce.web.app/__/auth/handler`（PR 0 已加入）。
 
 ## 7. 畫面
 
@@ -307,8 +318,18 @@ App 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNa
 | 輸入內容 | 處理方式 |
 |---|---|
 | **Google Maps 完整網址** | 解析座標：**優先用 `!3d<lat>!4d<lng>`**（地點本身的座標），沒有時才用 `@<lat>,<lng>`（地圖畫面中心，較不精準，需提示）。網址路徑 `/place/<名稱>/` 有名稱時，預填為地點名稱 |
-| **Google Maps 短網址**（`maps.app.goo.gl`，iPhone 分享的預設格式） | 送到 Cloudflare Worker 取得轉址後的完整網址，再照上一列處理。Worker 不可用時，提示改用「在 Safari 開啟 Google Maps 後複製網址列」或改輸入名稱 / 地址 |
+| **Google Maps 短網址**（`maps.app.goo.gl`，iPhone 分享的預設格式） | 送到 Cloudflare Worker 取得轉址後的完整網址，再依格式處理（見下方「短網址展開後的處理」）。Worker 不可用時，提示改用「在 Safari 開啟 Google Maps 後複製網址列」或改輸入名稱 / 地址 |
 | **名稱或地址文字** | 見下方「名稱 / 地址搜尋」 |
+
+#### 短網址展開後的處理（決策 J，見 §12）
+iPhone Google Maps App 分享的短網址，展開後通常是 `maps.google.com/?q=<名稱 地址>&ftid=…`，**不含座標**（PR 0 第 9 項實測）。`ftid` 是 Google 內部編號，只能透過 Google API 換成座標，本專案不使用。依序處理：
+1. 展開結果含 `!3d…!4d…` 或 `@lat,lng` → 照「Google Maps 完整網址」一列處理。
+2. `q` 為座標（`lat,lng`，例如分享的是掉落的圖釘）→ 直接使用，定位來源標「Google Maps 網址」。
+3. `q` 為名稱與地址 → 取出地址部分，以 Nominatim **地址定位**（規則同「用地址建立」：顯示門牌 / 街道 / 區域精度，不精確時警告）。名稱預填為 `q` 的名稱部分（語言跟隨使用者的 Google Maps 設定），表單中可修改。
+4. 地址定位失敗 → 以 `q` 全文做一次 Nominatim 搜尋；仍失敗 → 顯示「找不到」畫面，並提示 Safari 繞路（Google Maps App 分享 →「以 Safari 開啟」→ 網頁版再分享，可取得含 `!3d!4d` 的完整網址）。
+- 從 `q` 取出地址的方式，於 PR 0 第 9 項補驗時決定並記錄於 `spike-report.md`。每次貼上最多送出 2 次 Nominatim 請求，遵守每秒 1 次的限制。
+- 不嘗試從 Worker 再次轉址取得 Google 座標：Google 會封鎖 Cloudflare 讀取地圖頁（PR 0 實測），換主機也可能再被封鎖，長期不可靠。
+- 位置確認畫面的定位來源標示「Google Maps 網址（地址定位）」，提醒使用者這不是 Google 的座標。
 
 另提供收合的「其他方式：輸入座標」，只作為最後備援，不在主要流程中出現。
 
@@ -334,8 +355,14 @@ App 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNa
 - 地圖放大到該點（zoom 17），顯示圖釘，周圍街道與地標名稱可見。
 - 顯示該點的地址與定位來源（Google Maps 網址 / 名稱搜尋 / 地址定位 / 座標）。
 - 「在 Google Maps 開啟」按鈕：用座標開 Google Maps，讓使用者與熟悉的地圖比對。
-- 兩個按鈕：「確認位置」→ 進入填寫名稱、備註、天數的表單；「重新選擇」→ 回到輸入框。
-- **圖釘不可拖曳**。地圖上所有已存在的標記也一律不可拖動，避免誤觸移位。
+- 三個按鈕：「確認位置」→ 進入填寫名稱、備註、天數的表單；「微調位置」→ 見下方；「重新選擇」→ 回到輸入框。
+- **微調位置（準星模式，決策 K，見 §12）**：
+  - 按下「微調位置」後，圖釘固定在畫面正中央，使用者拖動、縮放**地圖**，讓正確位置移到圖釘下方（不是拖動圖釘本身）。
+  - 微調中顯示「完成」與「取消」。「完成」→ 以畫面中心座標為新位置，回到確認畫面；「取消」→ 回到原位置。
+  - 微調後定位來源加註「（已微調）」，並更新顯示的地址（有網路時以 Nominatim reverse 查詢一次，遵守每秒 1 次；查不到時只顯示座標）。
+  - 定位精度為「街道」或「區域」，或來源為「Google Maps 網址（地址定位）」時，確認畫面提示「位置可能有偏差，可用『在 Google Maps 開啟』比對後微調」。
+  - 適用於位置大致正確、只需小幅修正的情況；位置完全不對時，應「重新選擇」改用其他輸入方式（例如 Safari 繞路取得完整網址）。
+- **圖釘本身不可拖曳**；地圖上所有已存在的標記也一律不可拖動，避免誤觸移位。位置只能在確認畫面以「微調位置」修正。
 - 已儲存的地點若位置有誤，從詳情面板點「重新定位」，用同一個輸入框重新指定，同樣經過本確認步驟。
 
 #### 外部服務使用規則（實作必須遵守）
@@ -596,7 +623,7 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | 6 | **Nominatim 搜尋與地址定位** | 從瀏覽器直接呼叫可用；以 5 個實際景點名稱（含德文名稱）測試命中率；以慕尼黑、薩爾斯堡、維也納各 3 個實際地址測試，記錄定位精度（門牌 / 街道 / 區域） |
 | 7 | **照片處理** | iPhone 選取 HEIC 照片，壓縮為 JPEG 後 ≤ 900 KB、EXIF 已移除，存入 Firestore 後可讀回顯示 |
 | 8 | **App Check** | 在 Spark 方案、不綁卡的前提下可啟用；iPhone 主畫面 App 中請求能通過驗證 |
-| 9 | **Google Maps 短網址解析** | 用 Cloudflare 免費方案（不綁卡）建立 Worker；iPhone Google Maps App 分享出的 5 個短網址（含奧地利、德國的地點）都能轉成含 `!3d…!4d…` 的完整網址並解析出座標 |
+| 9 | **Google Maps 短網址解析** | 用 Cloudflare 免費方案（不綁卡）建立 Worker；iPhone Google Maps App 分享出的 5 個短網址（含奧地利、德國的地點）都能經 Worker 展開，並依 §7.4「短網址展開後的處理」取得座標（含 `!3d!4d` / `@` 時直接解析；`?q=` 格式時以 Nominatim 地址定位）。記錄每筆的處理路徑與定位精度；至少 3 筆與 Safari 繞路取得的 Google 座標比對距離差 |
 | 10 | **Photon 打字建議** | 從瀏覽器直接呼叫可用（CORS）；以 5 個實際景點的部分名稱測試建議品質 |
 | 11 | **邀請連結與邀請碼加入** | 依 §6.2 的 Rules 設計：持有效邀請碼可加入；過期邀請碼、竄改其他欄位、超過 3 人、匿名建立行程時被拒絕（Emulator 測試）。iPhone 實機：主畫面 App 內以邀請碼加入後，關閉重開、隔 2 天仍是成員；匿名身分升級為 Google 後保留成員資格 |
 
@@ -607,8 +634,8 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | PR | 內容 | 驗收 |
 |---|---|---|
 | 1 | 專案骨架、PWA 外殼、MapLibre 顯示線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting | 手機可開啟並加入主畫面；提供薩爾斯堡、維也納市中心截圖，擁有者確認樣式後才進入 PR 2 |
-| 2 | Firebase 登入、資料模型、Security Rules、行程 CRUD、邀請連結（§6.2） | 非成員無法讀取行程；旅伴用 iPhone 點邀請連結可加入（Rules 測試 + 實機） |
-| 3 | 天數與地點（含 §7.8 未排日期、排入 / 對調日期）：單一輸入框（完整網址、短網址、名稱、地址）、打字建議、搜尋不到時的地址建立、位置確認步驟、新增 / 編輯、依天數上色、清單↔地圖連動 | 每種輸入都能建立地點；Nominatim 請求不超過每秒 1 次且不用於打字建議 |
+| 2 | Firebase 登入（§6.3）、資料模型、Security Rules、行程 CRUD、邀請連結（§6.2） | 非成員無法讀取行程；旅伴用 iPhone 點邀請連結可加入（Rules 測試 + 實機）。Rules 測試另須涵蓋：允許名單外的 Google 帳號與匿名身分不可建立行程、擁有者 UID 可建立、成員在行程內的編輯不受影響（§6）。iPhone 主畫面 App（`web.app`）實機：redirect 登入、popup 登入、匿名身分以 redirect 連結 Google 後保留成員資格，三者皆成功且冷啟動後保持（§6.3） |
+| 3 | 天數與地點（含 §7.8 未排日期、排入 / 對調日期）：單一輸入框（完整網址、短網址、名稱、地址）、打字建議、搜尋不到時的地址建立、短網址展開後的地址定位（§7.4）、位置確認步驟（含微調位置）、新增 / 編輯、依天數上色、清單↔地圖連動 | 每種輸入都能建立地點；Nominatim 請求不超過每秒 1 次且不用於打字建議 |
 | 4 | 交通段：Transitous 路線查詢、方案選擇、分段明細、實際路徑顯示、時間與距離標籤、查無路線時的直線備援 | 薩爾斯堡市區兩點可查出步行與大眾運輸方案；查無路線時正確改畫直線並標「直線」 |
 | 5 | 離線：`build-offline.ps1` 與 manifest、線上 / 離線底圖切換、離線檔下載與更新、字型圖示打包、Firestore 離線快取、狀態指示、`docs/remote-rebuild.md` | **iPhone 飛航模式下**可看地圖、行程、詳情；可做 §8.1 允許的編輯，恢復網路後兩台裝置都同步到最新 |
 | 6 | 地點照片（上傳壓縮、顯示、Rules 大小限制）、「準備離線」功能 | iPhone 選一張 HEIC 照片上傳後 ≤ 900 KB 且無 EXIF；飛航模式下可看所有照片 |
@@ -657,7 +684,11 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | G | Firebase 專案 | 獨立專案，不與 Folia 共用 | §6.1 |
 | H | 底圖標示 | 以溝通定位的參照物為原則：街道、區塊、自然景觀、大型地標 | §4.1 |
 | I | 程式碼公開 | 公開於 GitHub，MIT 授權 | §6.1 |
-| — | 加點方式 | 單一輸入框：Google Maps 網址（含短網址）、名稱、地址；搜尋不到可用地址建立；不提供長按放置；所有方式經位置確認；標記不可拖曳 | §7.4 |
+| — | 加點方式 | 單一輸入框：Google Maps 網址（含短網址）、名稱、地址；搜尋不到可用地址建立；不提供長按放置；所有方式經位置確認；標記不可拖曳（位置修正見決策 K） | §7.4 |
+| J | 短網址取得座標 | iPhone App 分享的短網址展開後只有名稱與地址：以 Nominatim 地址定位，失敗時提示 Safari 繞路；不嘗試從 Worker 取得 Google 座標 | §7.4 |
+| K | 位置修正 | 位置確認畫面提供「微調位置」（準星固定於中央、拖動地圖）；圖釘與已存標記仍不可拖曳（v0.3 決策的部分調整） | §7.4 |
+| L | 登入網域 | `authDomain` 採 `travel-map-ba5ce.web.app`、登入以 redirect 為主；主畫面 App 與邀請連結一律用 `web.app` 網址（PR 0 實測 `firebaseapp.com`＋redirect 在主畫面 App 收不到結果） | §6.3 |
+| M | 建立行程權限 | 限擁有者本人的 Google 帳號，Rules 以 UID 允許名單實作（不用 email）；只限制建立新行程，成員在行程內的操作不受影響 | §6 |
 | — | 邀請旅伴 | 邀請連結（7 天有效），不需輸入 email；最多 3 人；擁有者用 Google，旅伴可選 Google 或只用邀請碼（需在主畫面 App 內加入，可日後升級為 Google） | §6.2 |
 | — | 離線時刪除 | 地點、天數、照片的刪除在離線時停用 | §8.1 |
 | — | 同步衝突 | 欄位層級更新，同欄位後寫入者覆蓋 | §8.1 |
@@ -671,11 +702,12 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | 風險 | 影響 | 因應 |
 |---|---|---|
 | iPhone 無法穩定儲存大型離線檔 | 離線底圖不可用 | PR 0 第 1 項先驗證；失敗則改用較小的分區檔或降低縮放級別 |
-| iPhone 主畫面 App 的 Google 登入異常 | 無法登入 | PR 0 第 2 項先驗證 |
+| iPhone 主畫面 App 的 Google 登入異常 | 無法登入 | PR 0 第 2 項已驗證：`web.app`＋redirect 可用（§6.3）；PR 2 實機再驗收 redirect、popup 與匿名升級 |
 | OpenFreeMap 服務中斷 | 線上底圖消失 | 已下載的離線範圍不受影響；必要時改用自建檔放到 Hosting 作線上來源（注意 §8.2 傳輸額度） |
 | Transitous 某區域沒有資料或服務中斷 | 查不到路線 | 已存路線不受影響；查不到時改直線 + 手動填時間（§7.5）；PR 0 第 5 項先確認行程區域涵蓋 |
 | 搜尋找不到小型景點 | 加點不便 | 改用地址建立、Google Maps 網址，最後備援為座標（§7.4） |
 | Photon 或短網址解析服務中斷 | 沒有打字建議、短網址無法用 | 正式搜尋、地址、完整網址照常可用 |
+| 短網址的地址定位不準（無地址的地點：觀景台、步道口、湖等） | 圖釘偏離或定位到城鎮中心 | 確認畫面提示比對；小偏差用「微調位置」，完全不對時用 Safari 繞路取得完整網址（§7.4） |
 | Firebase 額度用完 | 暫時無法同步或下載 | 依 §8.2 控制用量；最壞情況退化為離線模式 |
 | 家中主機在旅途中離線 | 無法遠端補打包 | 出發前把可能去的區域盡量涵蓋；遠端打包只作為備援 |
 | 開發進度落後 | 出發前無法完成 | §10.2 時程與範圍檢討機制 |
@@ -697,3 +729,5 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 - v1.3：天數日期可不填（未排日期的一日行程），可排入或對調日期（§7.8）。
 - v1.4：加點改為單一輸入框並支援短網址、打字建議（Photon）、地址建立；取消長按放置；邀請改用連結；封存與釋放照片分開，可從 zip 還原。
 - v1.5：旅伴可只用邀請碼加入（匿名登入）；清除快取的警告加強。
+- v1.6：短網址展開後以 Nominatim 地址定位取得座標（PR 0 第 9 項實測：iPhone 分享網址不含座標）；位置確認畫面加入準星式「微調位置」。
+- v1.7：PR 0 結案。`authDomain` 改用 `web.app`、登入以 redirect 為主（新增 §6.3，決策 L）；建立行程限擁有者 UID 允許名單（決策 M）；PR 2 驗收補上 Rules 測試與 iPhone 登入三種流程；§6.1 記錄 API key referrer 允許清單與 App Check 啟用狀態。

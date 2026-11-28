@@ -1,0 +1,132 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function provider() {
+      return request.auth.token.firebase.sign_in_provider;
+    }
+
+    function isMember(trip) {
+      return signedIn() && request.auth.uid in trip.memberUids;
+    }
+
+    function isOwner(trip) {
+      return isMember(trip) && request.auth.uid == trip.ownerUid;
+    }
+
+    function validLabel(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+
+    function validTrip(trip) {
+      let fields = ['name', 'ownerUid', 'memberUids', 'memberNames', 'memberAuth', 'lastJoinCode', 'status'];
+      return trip.keys().hasAll(fields) && trip.keys().hasOnly(fields)
+        && validLabel(trip.name, 100)
+        && trip.ownerUid is string
+        && trip.memberUids is list && trip.memberUids.size() <= 3
+        && trip.ownerUid in trip.memberUids && trip.memberUids.size() == trip.memberUids.toSet().size()
+        && trip.memberNames is map && trip.memberNames.keys().toSet() == trip.memberUids.toSet()
+        && trip.memberAuth is map && trip.memberAuth.keys().toSet() == trip.memberUids.toSet()
+        && (trip.lastJoinCode == null || validCode(trip.lastJoinCode))
+        && trip.status in ['active', 'archived'];
+    }
+
+    function validCode(code) {
+      return code is string && code.matches('^[A-Za-z0-9_-]{22}$');
+    }
+
+    function usableInvite(tripId, code) {
+      let invite = /databases/$(database)/documents/trips/$(tripId)/invites/$(code);
+      return exists(invite) && get(invite).data.expiresAt > request.time;
+    }
+
+    function joinsWithInvite(tripId, before, after) {
+      let uid = request.auth.uid;
+      return !isMember(before) && before.status == 'active'
+        && after.diff(before).affectedKeys().hasOnly(['memberUids', 'memberNames', 'memberAuth', 'lastJoinCode'])
+        && after.memberUids == before.memberUids.concat([uid])
+        && after.memberNames.diff(before.memberNames).affectedKeys().hasOnly([uid])
+        && after.memberAuth.diff(before.memberAuth).affectedKeys().hasOnly([uid])
+        && validLabel(after.memberNames[uid], 60)
+        && ((provider() == 'anonymous' && after.memberAuth[uid] == 'code') ||
+            (provider() == 'google.com' && after.memberAuth[uid] == 'google'))
+        && validCode(after.lastJoinCode) && usableInvite(tripId, after.lastJoinCode);
+    }
+
+    function ownerUpdatesTrip(before, after) {
+      let removed = before.memberUids.toSet().difference(after.memberUids.toSet());
+      return after.diff(before).affectedKeys().hasOnly(['name', 'memberUids', 'memberNames', 'memberAuth', 'status'])
+        && after.memberUids.toSet().difference(before.memberUids.toSet()).size() == 0
+        && after.memberNames.diff(before.memberNames).affectedKeys().hasOnly(removed)
+        && after.memberAuth.diff(before.memberAuth).affectedKeys().hasOnly(removed);
+    }
+
+    match /trips/{tripId} {
+      allow read: if isMember(resource.data);
+      allow create: if signedIn() && provider() == 'google.com' && validTrip(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && validLabel(request.resource.data.memberNames[request.auth.uid], 60)
+        && request.resource.data.memberAuth[request.auth.uid] == 'google'
+        && request.resource.data.lastJoinCode == null && request.resource.data.status == 'active';
+      allow update: if signedIn() && validTrip(request.resource.data)
+        && (joinsWithInvite(tripId, resource.data, request.resource.data)
+          || (isOwner(resource.data) && ownerUpdatesTrip(resource.data, request.resource.data))
+          || (isMember(resource.data) && resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])));
+      allow delete: if isOwner(resource.data);
+
+      match /invites/{code} {
+        function trip() {
+          return get(/databases/$(database)/documents/trips/$(tripId)).data;
+        }
+
+        allow read: if isMember(trip());
+        allow create: if isOwner(trip()) && trip().status == 'active' && validCode(code)
+          && request.resource.data.keys().hasOnly(['createdAt', 'expiresAt', 'createdBy'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+        allow delete: if isOwner(trip()) && trip().status == 'active';
+      }
+    }
+
+    match /spikeUsers/{uid} {
+      function ownsData() {
+        return signedIn() && request.auth.uid == uid;
+      }
+
+      function mayWriteData() {
+        return ownsData() && provider() == 'google.com';
+      }
+
+      allow read: if ownsData();
+      allow delete: if mayWriteData();
+      allow create, update: if mayWriteData() && request.resource.data.keys().hasOnly(['note'])
+        && request.resource.data.note is string;
+
+      match /photos/{photoId} {
+        function mayWritePhoto() {
+          return mayWriteData() && photoId in ['0', '1', '2', '3', '4'];
+        }
+
+        allow read: if ownsData();
+        allow delete: if mayWritePhoto();
+        allow create, update: if mayWritePhoto()
+          && request.resource.data.keys().hasOnly(['data', 'width', 'height', 'caption', 'order', 'createdAt', 'createdBy'])
+          && request.resource.data.createdBy == uid
+          && request.resource.data.data is bytes && request.resource.data.data.size() <= 900000
+          && request.resource.data.width is int && request.resource.data.width > 0
+          && request.resource.data.height is int && request.resource.data.height > 0
+          && request.resource.data.caption is string && request.resource.data.order is int
+          && request.resource.data.createdAt is timestamp;
+      }
+    }
+  }
+}

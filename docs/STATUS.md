@@ -1,19 +1,29 @@
 # 專案狀態
 
 ## 目前階段
-**準備期已完成**：開發環境、帳號、專案設定都已就緒，下一步開始 PR 0。
+**PR 0（技術驗證）完成**（2026-11-28 合併至 `main`）：11 項驗證中第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）；結論見 [技術驗證報告](spike-report.md)。**下一個工作單位：PR 1**。
 
-- 規格書版本：`docs/SPEC.md` v1.5（2026-11-24 定稿）
+- 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
+- 工作分支：目前沒有進行中的 PR。PR 0 的 `pr0-spike` 已於 2026-11-28 合併至 `main`（保留分支作歷史）。PR 1 開始時另建分支並記於此行。
+
+## 交接規則（2026-11-26 起）
+- **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
+- **Claude 開新對話時**：先用 git 抓取 repo，讀最近修改過 `docs/STATUS.md` 的分支（`git log --all -1 -- docs/STATUS.md`），確認狀態後才回覆。不靠專案知識或舊對話搜尋判斷進度。舊對話只用來查本檔沒記到的討論細節，引用時要註明。
+- **寫入分工**：Codex 只寫「實作紀錄」；其他區塊由 Claude 直接 commit 並 push，不經擁有者轉交。詳見 `AGENTS.md`「分支與 STATUS 共同編輯」。
+- **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-由 Claude 撰寫 PR 0（技術驗證）的 Codex 指令。
+**PR 1 指令與驗收**（新對話）：Claude 依 SPEC v1.7 §10.1 PR 1（專案骨架、PWA 外殼、MapLibre 線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting）撰寫 Codex 指令；開工前與擁有者確認 PR 1 分支名稱。驗收需擁有者確認薩爾斯堡、維也納市中心截圖的樣式。
+
+- PR 0 的結案過程（第 8 項強制驗證、四個結案議題、Codex 清理）見「最近決策」與「對話紀錄」。
+- 目前 Firestore Rules 為全部拒絕、資料庫為空；正式站仍是 PR 0 spike 頁面（需 Firestore 的測試項目已無法使用），PR 1 部署後取代。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
-| 0 | 技術驗證 | 未開始 |
+| 0 | 技術驗證 | **完成**（2026-11-28 合併） |
 | 1 | 專案骨架、PWA、底圖樣式 | 未開始 |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
@@ -21,6 +31,21 @@
 | 5 | 離線 | 未開始 |
 | 6 | 照片、準備離線 | 未開始 |
 | 7 | 多行程、封存、細節修整 | 未開始 |
+
+### PR 0 各項進度
+| # | 項目 | 狀態 |
+|---|---|---|
+| 1 | iPhone 離線底圖 | **通過**（iPhone 12 Pro、iOS 27.0.1、OPFS createWritable、persist() true）：2026-11-25 首次下載與飛航模式冷啟動通過；2026-11-27 10:50（台北，距存入 2 天又 10 分）飛航模式冷啟動重測，檔案完整 41,688,360 / 41,688,360 bytes、存入時間不變（2026-11-25T02:40:58Z），未重新下載，地圖可顯示與縮放（12.0–16.3）。頁首 Safari UA 版本由 27.0.1 變為 27.2，實際 iOS 仍為 27.0.1，僅記錄 |
+| 2 | 主畫面 App 的 Google 登入 | **通過**（2026-11-27 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：authDomain `travel-map-ba5ce.web.app`＋**redirect** 登入成功（測試帳號 B，UID 末四碼 `Tqp1`），冷啟動後仍為同一帳號與 UID。popup 在 `firebaseapp.com` 已於第 11 項連結時驗證可用。`firebaseapp.com`＋redirect 在第 11 項收不到結果（與 App 網域不同）。Windows Chrome＋Auth Emulator 四組皆通過。iPhone 上另三組未測（擁有者同意精簡）。**建議正式版 authDomain 採 `web.app`**（PR 0 收尾確認） |
+| 3 | Firestore 離線快取 | **通過**（2026-11-27 iPhone 12 Pro、iOS 27.0.1 主畫面 App，測試帳號 B）：有網路讀取後，飛航模式冷啟動從本機快取讀到備註（hasPendingWrites=false）；離線修改顯示 hasPendingWrites=true，恢復網路後伺服器確認寫入，第二台裝置不到一分鐘自動收到新值。Windows＋Emulator 與 Rules 31 項亦通過 |
+| 4 | Planetiler 產生離線檔 | 通過（奧地利＋巴伐利亞以 Osmosis 合併後打包，Freilassing 補齊；薩爾斯堡範圍 10.09 MB） |
+| 5 | Transitous 涵蓋範圍 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1 主畫面 App）：三城市區與兩組城際皆 HTTP 200、CORS 可讀，全部分段含路徑（慕尼黑 5 段、薩爾斯堡 3 段、維也納 7 段、IC 115、RJX），無查不到的組別 |
+| 6 | Nominatim 搜尋與地址定位 | **通過**（2026-11-26 iPhone 12 Pro、iOS 27.0.1）：地標名稱命中 4/5（Schloss Mirabell 街道級、Festung Hohensalzburg 門牌、Stephansdom 門牌、Viktualienmarkt 街道級；小型景點 Hallstatt Skywalk 查無），地址 9/9 首筆正確且皆為門牌級；重開 App 後仍命中本機快取。觀察事項列入待確認議題（PR 3） |
+| 7 | 照片處理 | **通過**（2026-11-27 iPhone 12 Pro、iOS 27.0.1 主畫面 App，測試帳號 B）：首次因 Safari Canvas 輸出 JPEG 帶 EXIF（僅 0x8769，無 GPS／日期／廠牌）被檢查擋下；Codex 改為編碼後剝除 APP1／APP13 後重測兩條路徑皆通過——照片圖庫（iOS 轉出 `image/jpeg` 2,308,507 bytes，**輸入含 GPS、日期、廠牌型號**）→ 輸出 960×1280、96,431 bytes、無 EXIF、讀回一致並顯示；檔案 `.HEIC`（2,018,981 bytes，輸入含 GPS）→ 輸出 94,532 bytes、無 EXIF、讀回一致。Windows 49 項測試通過 |
+| 8 | App Check | **通過**（2026-11-27，強制驗證已開啟）：選用 reCAPTCHA Enterprise。未連結帳單帳戶的專案屬 Essentials 級，免費、每曆月每組織 10,000 次評估，超額回 HTTP 429、不收費（Claude 已對照 Google Cloud 計費文件確認）；估計用量約 60–4,464 次／月。評分式 Web 金鑰（網域 `travel-map-ba5ce.web.app`、`travel-map-ba5ce.firebaseapp.com`，未加 localhost），Firebase 以 reCAPTCHA Enterprise 註冊 `travel-map-web`（TTL 1 小時）。① 強制前指標（最近 7 天，全部在 11/27）：已驗證 42／68（62%）、逾期的用戶端 26（38%，推定為 site key 部署前的舊版與舊分頁）、來源未知 0、無效 0 → 可強制。② 對照組（改用 REST，擁有者同意；原定的本機預覽需在主機登入 Google，擁有者當時無法操作主機）：Claude 以內建瀏覽器建立匿名測試身分（UID 末四碼 `ALP2`），不帶 App Check token 讀取本人的 `spikeUsers/{uid}`：16:11 強制前 HTTP 404（通過 Rules、文件不存在）→ 16:37 擁有者按下強制實行 → 16:37 仍 404 → 16:45 **HTTP 403 `PERMISSION_DENIED`**。身分、Rules、文件皆未變，判定為 App Check 拒絕（Firestore 對兩種拒絕回相同訊息，另以讀他人文件確認 Rules 拒絕亦為 403 同訊息）。③ 強制後正式站（iPhone 主畫面 App，測試帳號 B）：第 3 項備註讀寫、第 7 項照片上傳與讀回、第 11 項成員資格檢查**三項皆成功**。④ token 過期後恢復同步（改為「離線修改後關閉 App，隔 >70 分鐘連網重開」，擁有者無法持續斷網 70 分鐘；App 前景長時間斷網的情境留待 PR 5 離線驗收）：18:05 離線修改備註、hasPendingWrites=true、關閉 App 後恢復網路；19:15 後（擁有者回報，19:48 前）連網重開，停留頁面後轉為「伺服器，hasPendingWrites=false」且為離線時的備註，再冷啟動仍從伺服器讀到新備註 → **通過**。SPEC 第 8 項標準（Spark、不綁卡可啟用；iPhone 主畫面 App 請求能通過驗證）皆符合 |
+| 9 | Google Maps 短網址解析 | **有條件通過（擁有者已接受）**（2026-11-26 重測，iPhone 12 Pro、iOS 27.0.1，SPEC v1.6 方案 A）：5 筆 iOS App 短網址皆經 Worker 展開；4 筆以地址定位取得門牌級座標（新天鵝堡、慕尼黑聖母教堂、海爾布倫宮、美泉宮），與 Google 座標距離 99／51／127 m（三筆比對）；Hallstatt 分享內容只有中文名稱「奧地利哈爾施塔特」、無地址，全文搜尋查無，依設計顯示找不到並提示 Safari 繞路。完整網址直接解析通過；紀錄重開後保留。待改善事項列入待確認議題（PR 3） |
+| 10 | Photon 打字建議 | **通過**（2026-11-26）：Windows Chrome 以測試頁相同參數查 5 筆部分名稱，皆 HTTP 200、CORS 可讀，4/5 前五名含目標（Mirab 第 1、Hohensal 第 1、Stephans 第 5、Viktual 第 2；Schönbr 未出現，首筆為車站）。iPhone 12 Pro（iOS 27.0.1）主畫面 App 確認可顯示建議並點選定位。觀察事項列入待確認議題（PR 3） |
+| 11 | 邀請連結與邀請碼加入 | **通過**：Emulator 31 項通過；iPhone 匿名加入兩天保留通過（2026-11-25 13:46 → 2026-11-27 13:51，UID 末四碼 `Z1z2`）；**popup 連結 Google 通過**（2026-11-27 13:55，測試帳號 A，UID 不變、Firestore 確認仍為成員）。**redirect 連結失敗**（authDomain `firebaseapp.com`）：新匿名身分（末四碼 `Tqp1`，已加入成為第 3 位成員）按下後未出現 Google 登入頁，回到 App 顯示「未收到 Google redirect 連結結果」，仍為匿名。原因未定：可能是 iOS 對跨網域登入資料的隔離，也可能與下述「Google 自動沿用帳號 A」相同。之後以帳號 B 對同一身分做 popup 連結，未出現選帳號畫面即失敗 `auth/credential-already-in-use`：spike 的 `GoogleAuthProvider` 未設 `prompt: 'select_account'`，Google 自動沿用已登入的帳號 A（已綁 `Z1z2`）。修正（`prompt: 'select_account'`）後，帳號 B 以 popup 連結 `Tqp1` 成功（2026-11-27）。之後第 2 項以 `web.app`＋redirect 登入成功，因此 `firebaseapp.com`＋redirect 的失敗較可能是網域隔離 |
 
 ## 環境資訊
 
@@ -33,19 +58,23 @@
 ### Windows 主機
 - Repo 路徑：`C:\Users\teimm\Projects\travel-map`
 - 已安裝：Git 2.54、Node.js v24、npm 11、Java 21（Temurin）、GitHub CLI 2.105（已登入）、Firebase CLI 15.37（已登入）
+- PR 0 期間新增（皆在使用者快取 `%LOCALAPPDATA%\travel-map\`，未加入系統 PATH）：Osmosis 0.49.2、Planetiler 0.10.2、Firestore Emulator 1.22.0，以及奧地利、巴伐利亞 OSM 原始資料與合併後的 PBF
 - 注意：Firebase CLI 帳號下還有其他專案（`lineage-mvp`）。部署前必須確認目標是 `travel-map-ba5ce`，並以 `.firebaserc` 固定預設專案
 
 ### Codex
 - 使用 Codex Windows 桌面版，專案資料夾指向上述 repo 路徑
 - 「要求核准」保持開啟
-- 模型建議：一般工作 GPT-6.2 Sol（中 / 高）；PR 0、PR 5、Security Rules 可考慮 Astra
+- 模型：PR 0 前段用 GPT-6.2 Astra（高），遇額度上限後改用 GPT-6.2 Sol（高），運作正常。一般工作建議 Sol（高）；PR 5、正式 Security Rules 可考慮 Astra
 
 ### Firebase
 - 專案 ID：`travel-map-ba5ce`（Spark 方案，未綁卡）
 - Google Analytics：未啟用；Gemini in Firebase：未啟用
 - 網頁應用程式：`travel-map-web`，已連結 Hosting 網站 `travel-map-ba5ce`
 - Authentication：已啟用 Google、匿名
-- Firestore：Standard 版、`(default)`、位置 `asia-east1`、正式版模式（全部拒絕）
+- Google 登入的 OAuth 用戶端（Web client, auto created）：2026-11-27 已加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`（第 2 項測 `web.app` authDomain 用）；Firebase 已授權網域已確認含 `travel-map-ba5ce.web.app`
+- Firestore：Standard 版、`(default)`、位置 `asia-east1`
+- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 仍是 PR 0 spike 頁面。PR 2 部署正式 Rules
+- Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
 - 前端設定（可公開，見 SPEC §6.1）：
 
 ```js
@@ -59,6 +88,12 @@ const firebaseConfig = {
 };
 ```
 
+### App Check（reCAPTCHA Enterprise／Fraud Defense）
+- 金鑰顯示名稱 `travel-map-web-appcheck`，公開 site key：`6Lc1RjQuAAAAAIiIL7A-Iy4k0_nC3rjNyCdtXzSD`（可公開提交）
+- Google Cloud 專案未連結帳單帳戶（Essentials 級）。主控台頂端的「$300 抵免額免費試用」不要點（需綁卡）
+- Firestore 強制驗證：**已開啟**（2026-11-27 16:37 台北，約 8 分鐘內生效）。在主控台 App Check → APIs → Cloud Firestore 可「取消強制實行」改回
+- 對照測試建立的匿名測試身分（UID 末四碼 `ALP2`）留在 Firebase Authentication，未加入任何行程、無資料，可於主控台刪除
+
 ### Cloudflare
 - 沿用擁有者既有帳號（Workers 免費方案，每日 10 萬次請求，與帳號內其他 Workers 共用；本專案用量可忽略）
 - 帳號內已有其他專案的 Workers。本專案的安全規則：
@@ -66,16 +101,64 @@ const firebaseConfig = {
   - 部署前先列出現有 Workers，確認名稱不重複
   - 禁止執行任何刪除指令（`wrangler delete` 等）
   - 不修改其他 Workers 與帳號設定
+- Wrangler（4.168.0，經 npx 執行）OAuth 憑證存於 `%APPDATA%\xdg.config\.wrangler\config\default.toml`。Codex 沙箱無法寫入此目錄，**wrangler 指令一律在沙箱外執行**（需擁有者核准），更新後的權杖才能寫回
+- 登入 Cloudflare 網站 ≠ `wrangler login`。憑證失效時：在主機旁可自行執行 `npx wrangler login`；不在主機旁時，請 Codex 在沙箱外執行 `npx wrangler login --device --browser=false`，用手機開網址輸入代碼授權
+- 2026-11-25 已重新登入（原憑證為 2026-08-12，refresh token 已失效）
+
+### 實機測試
+- 測試裝置：iPhone 12 Pro，iOS 27.0.1
+- 主畫面 App 必須在「加入主畫面」時開啟「打開為網頁 App」，測試前確認頁首 `standalone=true`
+- 新版 Safari 的 UA 中 OS 版本為固定值（顯示 18.7），實際版本以「設定 → 一般 → 關於本機」為準
+- 公開 repo 與報告中只記錄機型與 iOS 版本，不記錄序號等裝置識別資訊；UID 只記錄末四碼
+- **第 11 項重測完成前**（2026-11-27 13:46 之後），iPhone 上不可：刪除「地圖驗證」主畫面 App、清除 Safari 網站資料、在 App 內登出或登入 Google。一般開關 App 不受影響
+- 第 11 項第 5 步需要兩個擁有者以外的 Google 帳號（popup、redirect 各一個），可用擁有者的備用帳號。2026-11-27 擁有者已確認備妥兩個未在本專案登入過的帳號（帳號資訊不記錄於 repo）
 
 ## 待確認議題
-（階段驗收時再確認）
-- PR 0 的 11 項技術驗證結果，特別是：iPhone 離線底圖、主畫面 App 的 Google 登入、Transitous 對慕尼黑 / 薩爾斯堡 / 維也納的涵蓋、Google Maps 短網址解析。
-- **延後到 PR 0 收尾時設定**：
-  - Browser API key 的 HTTP referrer 限制（SPEC §6.1）：等確定開發用的本機連接埠後再設定，避免開發期間被擋
-  - App Check 強制驗證（SPEC §6.1、PR 0 第 8 項）：Firebase 主控台的「設定 App Check」提示先不要按
-- `authDomain` 目前是 `firebaseapp.com`。PR 0 第 2 項（iPhone 主畫面 App 的 Google 登入）需確認是否要改為 `travel-map-ba5ce.web.app`。
+（PR 0 收尾時一併討論）
+- **主機本機還原確認**：第 8 項對照用的本機預覽曾把 `spike/src/firebase-config.ts` 的 site key 暫時清空（未 commit）。擁有者已通知 Codex 結束對照（2026-11-27）；下次 Codex 工作前確認已還原、`git status` 乾淨、預覽已停止。
+- **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
+- **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
+- **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
+- 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
+- **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
+- 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
+- **PR 3：短網址地址定位的改善（第 9 項 iPhone 重測觀察，擁有者決定留到 PR 3）**：
+  - 沒有地址的地點（城鎮、湖、山）：分享內容只有名稱，且語言跟隨 Google Maps 設定（例：「奧地利哈爾施塔特」），OSM 中文名稱少，查無結果。可評估：擁有者把 iPhone 的 Google Maps 語言改為英文（設定 → Google Maps → 語言），使分享內容為拉丁字母名稱；或程式端改善全文搜尋（去除國名、簡繁轉換等）。
+  - 多字街名切分錯誤：美泉宮切成名稱「美泉宮 Schönbrunner」、地址「Schloßstraße 47」（本次仍定位成功）。正式版需改進切分規則。
+  - 地址定位與 Google 座標差 50–130 m（地址點多在大門），以位置確認的「微調位置」處理。
+- **PR 3：Photon 打字建議品質（第 10 項觀察）**：部分名稱常優先列出同名車站、廣場、街道（例：Stephans 的大教堂排第 5，Schönbr 未出現美泉宮）。可評估：依 OSM 類型調整排序或過濾、提高 `limit`、或提示使用者打完整名稱後按搜尋（Nominatim）。
+- **PR 3：Nominatim 結果呈現（第 6 項 iPhone 觀察）**：
+  - 結果語言跟隨 iPhone 語系，回傳中文名稱且簡繁混雜（「萨尔茨堡」「德国;德國」）。需決定顯示語言（例如當地語言，或當地語言＋中文）。
+  - 搜尋未限定範圍：Stephansdom 第 2、3 筆在法國梅斯與捷克。需決定是否偏向目前地圖範圍或行程區域（SPEC §7.4 只對 Photon 規定偏向地圖範圍）。
+  - 地址查詢會回傳同門牌的多個店家（例：Bayerstraße 10a 有 5 筆），清單需要去重或精簡。
+  - 精度分級依地址欄位判定：有名稱的地標（如 Schloss Mirabell）沒有門牌時會標成「街道」。SPEC §7.4 的「位置可能不精確」警告只用在「用地址建立」，不應套用到名稱搜尋。
+  - 小型景點（Hallstatt Skywalk）查無結果，符合 SPEC §13 的已知風險，改用地址、Google Maps 網址或座標備援。
+- PR 3：Google Maps 網址 place 段落的名稱可能包含完整地址（「名稱, 地址, 城市 郵遞區號 國家」），決定是否只取第一段當名稱（位置確認步驟可修改）。
+- **PR 6：照片 EXIF 必須在編碼後剝除**（第 7 項 iPhone 觀察）：iOS Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍帶 EXIF 區段，不能只靠 Canvas 重新編碼去除中繼資料。
+- **PR 6：照片的主要輸入其實是 JPEG**（第 7 項 iPhone 觀察）：從照片圖庫選取時，iOS 會自動把 HEIC 轉成 JPEG 交給網頁；只有從「檔案」選取才會收到 HEIC。兩條路徑都要支援與驗收，且 iOS 轉出的 JPEG 可能帶有定位等 EXIF，同樣必須剝除。
+- 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
+- 2026-11-27：**PR 0 結束時 Firestore Rules 改回全部拒絕**，到 PR 2 再部署正式 Rules（PR 1 不使用 Firestore）。擁有者要求**測試資料由 AI 全部刪除**：Codex 先列出 `travel-map-ba5ce` `(default)` 資料庫的所有集合與文件數（皆為 PR 0 虛構測試資料與測試照片），擁有者核准後刪除，並確認為空。Firebase Authentication 的測試身分不在此範圍。
+- 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。已寫入 SPEC v1.7（決策 M，§6）。
+- 2026-11-27：**正式版 authDomain 採 `travel-map-ba5ce.web.app`**（與 App 網址相同），登入以 redirect 為主（PR 0 第 2 項 iPhone 實測通過；`firebaseapp.com`＋redirect 在第 11 項收不到結果）。主畫面 App 與邀請連結一律使用 `web.app` 網址。`web.app`＋popup 與匿名連結 Google 的 redirect 流程列入 PR 2 驗收。擁有者操作不受影響。已寫入 SPEC v1.7（決策 L，§6.3）。
+- 2026-11-26：第 10 項的建議品質改由 Codex 在 Windows 測試，擁有者只在 iPhone 做簡單確認（SPEC 第 10 項未要求實機；減少擁有者測試負擔）。
+- 2026-11-26：擁有者接受第 9 項有條件通過；無地址地點與多字街名切分的改善留到 PR 3。
+- 2026-11-26：第 9 項採方案 A（SPEC v1.6 決策 J）：iPhone App 分享的短網址展開後只有名稱與地址，取地址以 Nominatim 定位；不再嘗試從 Worker 取得 Google 座標（Google 封鎖 Cloudflare，換主機長期不可靠）。未採用：B 換主機再轉址（可能再被封鎖）、C 只收 Safari 繞路的完整網址（每點多 3–4 步）。
+- 2026-11-26：位置確認畫面加入「微調位置」（決策 K）：準星固定於中央、拖動地圖；圖釘與已存標記仍不可拖曳。擁有者提出地址定位精度較低時需要修正手段，採準星式而非恢復拖曳圖釘（避免誤觸、手指遮擋）。
+- 2026-11-26：SPEC 在 PR 期間也由 Claude 直接 push 到工作分支（不再由擁有者 commit），PR 合併時一併進 `main`。
+- 2026-11-26：交接流程修正。原因：專案知識只同步 `main`，PR 0 期間一直是舊版；STATUS 由 Claude 撰寫、擁有者轉交 Codex 寫入，曾因指令不清而沒有寫進 repo；Claude 開新對話時先搜尋舊對話，誤判進度。改為：repo 為唯一依據，Claude 開場直接讀 repo，STATUS 除「實作紀錄」外由 Claude 直接 push。對話切分頻率維持不變（擁有者考量長對話的 token 效率與回覆品質）。
+- 2026-11-26：第 9 項 Worker 改為「轉址目的地已是完整 Maps 網址即回傳，不再請求」。原因：Google 對 Cloudflare 出口 IP 讀取 `www.google.com/maps` 回傳 `/sorry/` 封鎖頁；`maps.app.goo.gl` 轉址本身未被封鎖。不需改規格。
+- 2026-11-26：接受短網址解析的長期風險（本 App 為長期多次使用，`maps.app.goo.gl` 未來也可能封鎖 Cloudflare）。設計原則：失效時明確顯示；可改走 Safari 繞路（Google Maps App 分享 →「以 Safari 開啟」→ 網頁版再分享，擁有者已在 iPhone 確認可取得含 `!3d!4d` 的完整網址）或名稱／地址搜尋；解析服務保持可替換（其他免費主機或 iPhone 捷徑「展開 URL」）。目前不加入捷徑測試。
+- 2026-11-25：第 6 項維持瀏覽器直連 Nominatim 與本機節流（單一裝置測試即符合政策）；跨裝置節流列為 PR 3 前的規格議題。
+- 2026-11-25：PR 0 測試順序調整（方案 A）：iPhone 上只有一個主畫面 App，在其中登入 Google 會取代第 11 項的匿名身分，使兩天重測失效。因此第 2、3、7 項的 iPhone 實測移到 11/27 第 11 項重測之後；11/27 前先做不需登入的第 5、6、9、10 項。擁有者要求推進速度不放慢，第 2、3、7 項的實作與主機驗證照常先進行。
+- 2026-11-25：第 11 項由擁有者一人分飾兩角：擁有者用 Windows Chrome，旅伴用 iPhone 主畫面 App（匿名身分）。
+- 2026-11-25：spike 的 `spikeUsers` 測試區收緊為僅 Google 帳號本人可寫入、照片 ID 限 0–4，避免匿名身分灌入資料。
+- 2026-11-25：停用 spike 中從 Hosting 遠端逐段讀取 `.pmtiles` 的模式，只保留整檔下載後本機讀取，避免 Range 不支援時耗盡 Hosting 每日傳輸額度。
+- 2026-11-25：Codex 遇額度上限後，改用 GPT-6.2 Sol（高）繼續 PR 0。
+- 2026-11-24：第 4 項不接受「只記錄德國側缺圖」，改為在 PR 0 先驗證奧地利＋巴伐利亞合併打包（已通過）；spike 以 Osmosis 0.49.2 合併。
+- 2026-11-24：Firestore 位置選定 `asia-east1`（規劃期多在台灣，旅途中由離線快取補足）。
 - 2026-11-24：Cloudflare 沿用既有帳號（不另開帳號），以命名與禁止刪除規則隔離。
 - 2026-11-24：API key 限制與 App Check 延後到 PR 0 收尾時設定。
 - 2026-11-24：Codex 使用 Windows 桌面版，直接在本機 repo 工作。
@@ -85,9 +168,71 @@ const firebaseConfig = {
 - 2026-11-24：分工為 Claude 規劃與驗收、Codex 實作；ChatGPT 端只使用 Codex。
 
 ## 實作紀錄
-（由 Codex 在每個 PR 完成時更新這一節）
+- 2026-11-24：已從最新的 `origin/main` 建立 `pr0-spike` 分支，完整任務與執行順序已存於 `docs/tasks/pr0.md`。11 項驗證皆尚未執行。
+- 2026-11-24：第 4 項已備妥 Planetiler 與樣式資產腳本、同步視角比對頁及操作手冊。TypeScript 與 PWA 本體建置通過，本體預快取清單未含圖磚。首次打包估計下載約 2.42 GB（含字型與圖示）。等待擁有者核准下載、執行 Windows 打包及實際比圖，第 4 項仍為未測。
+
+- 2026-11-24：已依核准下載，在 Windows 產出 8,567,892 bytes 的薩爾斯堡 PMTiles，完成建置、Chrome 同視角比圖及離線重載。第 4 項有條件通過：奧地利市中心正常，德國 Freilassing 的路網與建築大多缺漏。依 §10.0 暫停於部署前，待決定跨境範圍與第 1 項約 40 MB 測試檔；iPhone 各項仍未測。詳見 [技術驗證報告](spike-report.md)。
+
+- 2026-11-24：依擁有者決定補驗奧地利與巴伐利亞合併打包。確認 Planetiler 0.10.2 限單一 OSM 檔，已準備 Osmosis 合併流程。待分別核准巴伐利亞資料下載（858.98 MB）與 Osmosis 安裝（14.18 MB）後執行，並比對原範圍與約 40 MB 測試檔。
+
+- 2026-11-25：Osmosis 在 Windows 合併奧地利與巴伐利亞 PBF，耗時 4 分 10 秒。Planetiler 重建原範圍，產物 10,088,267 bytes。Freilassing 的道路、街名與建築在 Chrome 同視角比對已補齊，第 4 項 Windows 跨國補驗通過。第 1 項測試檔 41,688,360 bytes 已用本機合併快取完成，兩份跨國檔均通過完整圖磚解碼及本機 preview 檢查。等待 Firebase Hosting 部署核准，iPhone 仍未測。
+
+- 2026-11-25：確認目標為 `travel-map-ba5ce` 後，依擁有者核准部署 Firebase Hosting。正式站清單、三份 PMTiles 的 ETag 與檔頭均核對一致。已發布的 Service Worker 共 782 筆預快取、其中 PMTiles 0 筆。Hosting 的 Range 請求回應 HTTP 200，遠端逐段比對未通過。Firestore Rules 待第 11 項 Emulator 全數通過後另外核准。
+
+- 2026-11-25：移除 spike 的 Hosting PMTiles 逐段讀取，改為手動整檔下載後選取本機檔。新版已重新建置，待核准發布。補查 HEAD 看到 gzip，無法確認 Range 失敗的根因。流量估算與 SPEC §13 備援限制見 [技術驗證報告](spike-report.md)。
+
+- 2026-11-25：再次透過 `firebase use` 確認 `travel-map-ba5ce`，依核准僅部署 Firebase Hosting。正式站第 4 項已採手動整檔下載及本機選檔，開頁驗證的 `/tiles/` 請求及 PMTiles 預快取皆為 0。[新版比對頁](https://travel-map-ba5ce.web.app/#test-4)
+
+- 2026-11-25：第 1 項測試頁與操作步驟已完成。Windows Chrome 用本機 gzip 串流驗證 41,688,360 bytes 檔案及四種儲存方式，離線重新開頁無地圖下載，可讀回並縮放。截短下載和截短已存檔均能辨識。新版等 Hosting 部署核准，iPhone 實機仍未測。第 11 項於第 1 項部署後進行。
+
+- 2026-11-25：第 1 項已依核准發布至 `travel-map-ba5ce` Hosting。正式站首頁、程式及 Service Worker 與本機建置相同，iPhone 冷啟動與兩日重測待實機。[第 1 項](https://travel-map-ba5ce.web.app/#test-1)
+
+- 2026-11-25：第 11 項 Firestore Emulator 1.22.0 共 28 項 Rules 測試全數通過。Windows Chrome 以模擬帳號驗證擁有者邀請、匿名加入、重開及 popup／redirect 連結後 UID 和成員資格不變。另修正頁首版本讀值並加入實際 iOS 版本手填欄位。新版 Hosting 與 Rules 待核准部署，iPhone 實機仍未測。
+
+- 2026-11-25：第 1 項 iPhone 12 Pro（實際 iOS 27.0.1）首次下載與飛航模式冷啟動通過。OPFS `createWritable` 存入完整的 41,688,360 bytes，冷啟動未重新下載。結果為有條件通過，預定 2026-11-27 10:40 台北時間之後重測。[實測紀錄](spike-report.md#1-iphone-離線底圖)
+
+- 2026-11-25：`spikeUsers` 筆記及照片改為僅 Google 登入的本人可寫入，照片 ID 限 0 至 4。31 項 Emulator Rules 測試全數通過。確認 `travel-map-ba5ce` 後依核准發布 Hosting 及 Firestore Rules。第 11 項 iPhone 首次加入、兩天保留及 Google 連結待實測。
+
+- 2026-11-25：第 11 項在 iPhone 12 Pro（實際 iOS 27.0.1）以主畫面 App 匿名加入，同日冷啟動後 Firestore 仍確認為同一位成員。有條件通過，待 2026-11-27 13:46 台北時間之後重測，再做 popup／redirect 連結 Google。為保留匿名身分，調整為先測第 5、6、9、10 項，第 2、3、7 項的 iPhone Google 登入等第 11 項重測完成後再做。[實測紀錄](spike-report.md#11-邀請碼加入)
+
+- 2026-11-25：完成第 5、6、9、10 項測試頁與操作步驟。Windows Chrome 完成本機操作、路徑繪製、節流、快取與 Worker handler 驗證。Transitous、Nominatim、Photon 的少量正式查詢確認 CORS 可讀，短網址六項單元測試通過。第 6 項維持擁有者單一裝置直連，跨裝置節流留待 PR 3 前討論。待一次核准 Hosting 與 `travel-map-shortlink` Worker 部署，四項 iPhone 實測仍未測。[技術驗證報告](spike-report.md)
+
+- 2026-11-25：依擁有者核准發布第 5、6、9、10 項。Firebase Hosting 在確認 `travel-map-ba5ce` 後發布，四頁可開啟，Service Worker 的 783 筆預快取中有 0 筆 PMTiles。擁有者重新授權 Wrangler 後，確認既有 3 個 Workers 無同名，發布 `travel-map-shortlink`。Worker 允許 Hosting 來源，拒絕其他來源及非 Google 網址。慕尼黑奧林匹克公園和維也納博物館的公開短網址在線上 Worker 均回傳 HTTP 502，同兩筆在 Windows 的相同處理程式皆能完成 302 → 200，使用模擬上游回應的本機 Workers 執行環境也能成功解析。第 9 項雲端實際轉址未通過，根因待查，iPhone 尚未測。[Hosting](https://travel-map-ba5ce.web.app/) · [Worker](https://travel-map-shortlink.viatharos.workers.dev/)
+
+- 2026-11-25：第 9 項用 Wrangler Tail 各測一筆公開地標短網址。慕尼黑奧林匹克公園為 `maps.app.goo.gl` → 302 `www.google.com/maps/place/…` → 302 `www.google.com/sorry/index`。維也納博物館為 `maps.app.goo.gl` → 302 `www.google.at/maps/place/…` → 302 `www.google.com/sorry/index`。兩筆皆因封鎖頁不在允許範圍而觸發 `Invalid redirect target`，Worker 回 HTTP 502。依擁有者指示保留原解析邏輯，移除暫時診斷後已重新部署，六項既有單元測試全部通過。第 9 項雲端實際轉址未通過，iPhone 尚未測。
+
+- 2026-11-26：第 9 項修正 Worker，遇到通過驗證的 Google Maps 完整網址時直接回傳。八項單元測試全數通過，`/sorry/` 目標仍回 HTTP 502。確認帳號內只有一個同名 Worker 後更新 `travel-map-shortlink`。Windows Chrome 從正式頁面用兩筆公開地標短網址皆取得 HTTP 200，顯示名稱及 `!3d…!4d…` 座標，另驗證 `@lat,lng` 備用解析。五筆 iPhone 短網址仍待實測。[第 9 項報告](spike-report.md#9-google-maps-短網址)
+
+- 2026-11-26：第 2 項完成 popup、redirect 與兩個 `authDomain` 的切換。Windows Chrome 搭配 Auth Emulator 跑通四種組合及關頁重開後的 UID 比對。正式 Google 與 iPhone 主畫面仍待實測。[第 2 項報告](spike-report.md#2-主畫面-google-登入)
+
+- 2026-11-26：第 3 項完成 IndexedDB 持久快取與備註欄位更新。Windows Chrome 搭配 Emulator 確認離線關頁重開能讀取、離線更新進入待同步，回線後第二個獨立情境收到新值。31 項 Rules 測試全數通過，iPhone 飛航模式仍待實測。[第 3 項報告](spike-report.md#3-firestore-離線快取)
+
+- 2026-11-26：第 7 項完成照片 JPEG 壓縮、EXIF 檢查及 Firestore Bytes 讀回。Windows Chrome 將含合成 EXIF 的 JPEG 從 2,476,868 bytes 壓至 253,928 bytes，讀回內容一致、重新載入後可顯示。iPhone 選取及解碼原生 HEIC 仍待實測。[第 7 項報告](spike-report.md#7-照片處理)
+
+- 2026-11-26：依擁有者核准將第 2、3、7 項發布到 `travel-map-ba5ce` 的 Firebase Hosting。正式站首頁、程式、Service Worker 與地圖清單和本機建置逐位元組一致。783 筆預快取中有 0 筆 PMTiles。iPhone 上的 Google 登入仍等第 11 項匿名重測與 Google 連結完成後再做。[操作手冊](../spike/README.md)
+
+- 2026-11-26：第 9 項依 SPEC v1.6 決策 J 完成 `q` 座標、Nominatim 地址與全文備援、Google 座標距離比對和本機紀錄。Windows Chrome 驗證跨分頁共用節流與快取、重開及清除紀錄，海爾布倫宮實際地址取得門牌級結果，13 項單元測試全數通過。已依核准發布至 Firebase Hosting 並比對正式站資源，iPhone 重測待填。[第 9 項報告](spike-report.md#9-google-maps-短網址)
+
+- 2026-11-26：第 10 項在 Windows Chrome 依指定中心依序各查一次 Photon，共五筆，最短間隔 2.074 秒。全部 HTTP 200 且可跨來源讀取。四筆建議含目標地標，`Schönbr` 未回傳美泉宮。已記錄各筆排名、名稱及類型，iPhone 待擁有者簡單確認。[第 10 項報告](spike-report.md#10-photon-打字建議)
+
+- 2026-11-27：第 8 項完成第一階段。官方文件確認無帳單帳戶可用 reCAPTCHA Enterprise Essentials，組織每月 10,000 次免費評估，超額回 429。已加上空 site key 略過的初始化與收尾操作步驟，Windows 建置、Chrome 開關驗證與 13 項既有單元測試通過。另依擁有者確認補寫第 5、6 項 iPhone 通過及第 9 項有條件通過的結果。本次未部署，實際金鑰與強制驗證待收尾。[技術驗證報告](spike-report.md)
+
+- 2026-11-27：第 8 項已在 spike 設定擁有者提供的 reCAPTCHA Enterprise 公開 site key。Windows 建置通過並確認產物含金鑰，13 項短網址單元測試及 31 項 Firestore Emulator Rules 測試全數通過。等擁有者通知第 11 項匿名重測完成後，再申請 Hosting 部署核准。
+
+- 2026-11-27：第 11 項匿名重測完成後，依擁有者核准將含第 8 項公開 site key 的版本發布到 `travel-map-ba5ce` Firebase Hosting。正式站首頁、程式、Service Worker、地圖清單與已驗證的本機建置逐位元組一致，預快取無 PMTiles。這次僅發布 Hosting，Firestore 強制驗證維持關閉，App Check 實際請求與指標待觀察。
+
+- 2026-11-27：依 iPhone 實測，在第 2、11 項的所有 Google 登入與連結流程加上 `prompt=select_account`，讓使用者可選擇測試帳號。Windows 建置、13 項短網址測試及 31 項 Firestore Emulator Rules 測試全數通過。已依核准僅發布 Firebase Hosting，正式站程式及 Service Worker 與本機建置一致。Firestore 強制驗證仍關閉，iPhone 選帳號待確認。
+
+- 2026-11-27：第 7 項補上輸入 JPEG／HEIC 與剝除前的 Canvas JPEG 的 EXIF 欄位診斷。編碼後先移除 APP1、APP13，保留 APP0、ICC 色彩描述與影像資料，再檢查大小及上傳。Windows 建置、5 項照片單元測試、13 項短網址、31 項 Firestore Emulator Rules 與 Chrome 模擬皆通過。已依核准僅發布 Hosting 並核對正式資源，Firestore 強制驗證仍關閉，iPhone 兩種選檔路徑待重測。[第 7 項報告](spike-report.md#7-照片處理)
+
+- 2026-11-28：PR 0 結案清理完成。確認 App Check site key 與 `pr0-spike` 一致、工作樹乾淨、5173 無監聽且無 Vite 程序。依本檔進度表更新 11 項驗證結果、正式版登入網域與後續議題。全部拒絕的 Firestore Rules 通過 3 組 Emulator 測試，於台北時間 00:46:37 成功編譯並部署到 `travel-map-ba5ce`。`(default)` 盤點共 4 個集合、4 份虛構測試文件，含測試照片。經擁有者核准後於 09:53:57 刪除，09:56:04 以同一方法複查為 0 個集合、0 份文件。[PR 0 結案報告](spike-report.md#pr-0-結案)
 
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
 | 2026-11-24 | 可行性評估、規格討論、環境建置 | 規格書 v0.1 → v1.5 定稿；GitHub、Claude 專案、Codex、Firebase、Cloudflare、Windows 開發環境全部就緒 |
+| 2026-11-24～25 | PR 0 指令撰寫與執行（第 1、4、11 項） | PR 0 指令定稿；第 4 項跨國合併通過；第 1 項首次與冷啟動通過；第 11 項 Rules 收緊後部署；發現 SPEC §9 多來源、§13 Range 備援兩項規格議題 |
+| 2026-11-25 | PR 0 實機測試：第 11 項 | iPhone 首次匿名加入與當天冷啟動通過；測試順序改為方案 A（11/27 前做 5、6、9、10，2、3、7 的 iPhone 實測移到第 11 項重測後）；Nominatim 跨裝置節流列為 PR 3 前規格議題 |
+| 2026-11-25～26 | PR 0：第 5、6、9、10 項部署與第 9 項修正 | Hosting、Worker 部署；Wrangler 憑證問題排除（舊憑證失效、沙箱外執行）；第 9 項 Google 封鎖 Cloudflare 讀取地圖頁，Worker 修正後 Windows 通過；接受短網址長期風險 |
+| 2026-11-26～27 | PR 0：第 1、2、3、5、6、7、9、10、11 項實機測試；交接流程修正 | 交接改為 repo 唯一依據、Claude 直接 push STATUS／SPEC；SPEC v1.6（短網址地址定位、微調位置）；第 9 項有條件通過、其餘通過；發現 iOS 分享網址格式、Google 自動沿用帳號（需 select_account）、Canvas JPEG 帶 EXIF、照片圖庫轉 JPEG 且含 GPS；App Check 金鑰建立並部署（未強制） |
+| 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |

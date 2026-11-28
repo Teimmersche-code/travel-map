@@ -1,0 +1,96 @@
+const googleMapsHosts = new Set([
+  'google.com', 'www.google.com', 'maps.google.com',
+  'google.com.tw', 'www.google.com.tw', 'maps.google.com.tw',
+  'google.at', 'www.google.at', 'maps.google.at',
+  'google.de', 'www.google.de', 'maps.google.de',
+  'google.co.uk', 'www.google.co.uk', 'maps.google.co.uk'
+])
+
+function httpsUrl(input: string): URL | undefined {
+  try {
+    const url = new URL(input)
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url
+  } catch {
+    return
+  }
+}
+
+export function shortMapsUrl(input: string) {
+  const url = httpsUrl(input)
+  if (!url) return
+  if (url.hostname === 'maps.app.goo.gl' && /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url
+  if (url.hostname === 'goo.gl' && /^\/maps\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url
+}
+
+export function fullMapsUrl(input: string) {
+  const url = httpsUrl(input)
+  if (url && googleMapsHosts.has(url.hostname) &&
+    (/^\/maps(?:\/|$)/.test(url.pathname) || (url.hostname.startsWith('maps.') && url.pathname === '/'))) return url
+}
+
+export function parseMapsPlace(input: string) {
+  const url = fullMapsUrl(input)
+  if (!url) return
+  let pathname: string
+  try {
+    pathname = decodeURI(url.pathname)
+  } catch {
+    return
+  }
+  const data = [pathname, ...url.searchParams.values()].join(' ')
+  const place = data.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=[!/?&#\s]|$)/)
+  const center = pathname.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?=,|\/|$)/)
+  const coords = place ?? center
+  if (!coords) return
+  const lat = Number(coords[1])
+  const lng = Number(coords[2])
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return
+  const encodedName = url.pathname.match(/\/place\/([^/]+)/)?.[1] ?? ''
+  let name = ''
+  try { name = decodeURIComponent(encodedName.replaceAll('+', ' ')) } catch { /* Coordinates remain usable. */ }
+  return { lat, lng, name, precision: place ? 'place' : 'center' }
+}
+
+const queryCoordinates = /^([+-]?\d+(?:\.\d+)?),\s*([+-]?\d+(?:\.\d+)?)$/
+const streetSuffix = /(?:stra(?:ße|sse|ẞe)|gasse|allee|platz|weg|ring|kai|ufer|steig|damm|zeile)$/iu
+const houseNumber = /^\d+\p{L}?(?:[-/]\d+\p{L}?)*$/u
+
+export function parseMapsQuery(url: URL) {
+  const query = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ')
+  if (!query) return
+  const coords = query.match(queryCoordinates)
+  if (coords) {
+    const lat = Number(coords[1])
+    const lng = Number(coords[2])
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { kind: 'coordinates' as const, lat, lng }
+    return
+  }
+
+  const parts = query.split(/[,，]/).map(part => part.trim())
+  for (const [index, part] of parts.slice(0, 2).entries()) {
+    const words = part.split(' ')
+    if (words.length < 2 || !houseNumber.test(words.at(-1) ?? '')) continue
+    const streetWord = words.at(-2) ?? ''
+    if (!streetSuffix.test(streetWord)) continue
+    if (index === 1 && parts[0]) {
+      return { kind: 'text' as const, query, name: parts[0], address: parts.slice(1).join(', ') }
+    }
+    const streetStart = words.length - (streetWord.match(streetSuffix)?.[0].length === streetWord.length ? 3 : 2)
+    if (streetStart > 0) {
+      const address = [words.slice(streetStart).join(' '), ...parts.slice(1)].join(', ')
+      return { kind: 'text' as const, query, name: words.slice(0, streetStart).join(' '), address }
+    }
+    break
+  }
+  return { kind: 'text' as const, query, name: query }
+}
+
+export type Coordinates = { lat: number, lng: number }
+
+export function distanceMeters(a: Coordinates, b: Coordinates) {
+  const radians = Math.PI / 180
+  const lat = (b.lat - a.lat) * radians
+  const lng = (b.lng - a.lng) * radians
+  const h = Math.sin(lat / 2) ** 2 + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(lng / 2) ** 2
+  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(Math.min(1, h)))
+}

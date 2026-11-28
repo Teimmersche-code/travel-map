@@ -1,0 +1,30 @@
+{
+  "name": "travel-map-pr0-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build && node scripts/stage-tiles.mjs",
+    "test:photo": "node --test test/photo-jpeg.test.mjs",
+    "test:shortlink": "node --test test/shortlink.test.mjs",
+    "test:rules": "node --test test/firestore.rules.test.mjs",
+    "test:emulator": "firebase emulators:exec --only firestore --project travel-map-ba5ce \"npm run test:rules\"",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "firebase": "^12.0.0",
+    "maplibre-gl": "^5.0.0",
+    "pmtiles": "^4.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0",
+    "vite-plugin-pwa": "^1.0.0"
+  }
+}
