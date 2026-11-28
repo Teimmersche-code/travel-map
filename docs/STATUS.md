@@ -251,6 +251,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 2 修正 1 已依 SPEC v1.8 決策 N 將加入行程與消耗單次邀請改為同一批次，邀請建立時間可容許手機快 5 分鐘。修正前驗證到合法加入後邀請仍存在，舊版省略邀請碼的越權情境僅經靜態審查。修正後建置、6 項一般測試與 15 組 Rules Emulator 測試通過。Windows Chrome 三個獨立身分確認 A 加入後邀請從清單消失、B 重用被拒、移除 A 後 A 重用也被拒，兩人都收到索取新邀請的提示。待 Claude 複審 Rules，尚未部署。
 
+- 2026-11-28：PR 2 已依擁有者核准發布至 `travel-map-ba5ce` 的 Firestore Rules 與 Hosting。部署分支版本為 `5d4df84`，與 Claude 複審通過的 `8d41f6a` 僅有進度文件差異。發布前建置、6 項一般測試與 15 組 Rules Emulator 測試全部通過。Firebase CLI 確認 Rules 編譯及發布成功、Hosting 新版生效。正式站首頁、帳號設定與邀請入口、Service Worker、Workbox 及 22 筆預快取資產皆與本機建置逐位元組相符。待擁有者依 [PR #4](https://github.com/Teimmersche-code/travel-map/pull/4) 完成 iPhone 五步實測。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
