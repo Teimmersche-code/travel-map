@@ -29,11 +29,15 @@ export function editTrip(id: string, details: Details) {
 }
 
 export function joinTrip(id: string, code: string, user: User, name: string) {
-  return updateDoc(tripRef(id),
+  const ref = tripRef(id)
+  const batch = writeBatch(db)
+  batch.update(ref,
     'memberUids', arrayUnion(user.uid), 'lastJoinCode', code,
     new FieldPath('memberNames', user.uid), name,
     new FieldPath('memberAuth', user.uid), user.isAnonymous ? 'code' : 'google',
     new FieldPath('memberLastSeen', user.uid), serverTimestamp())
+  batch.delete(doc(ref, 'invites', code))
+  return batch.commit()
 }
 export function removeMember(id: string, uid: string) {
   return updateDoc(tripRef(id), 'memberUids', arrayRemove(uid),

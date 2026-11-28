@@ -36,7 +36,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setMessage('請選取上方的完整連結手動複製。')
     }
   }
-  return <section><h2>邀請旅伴</h2><p>邀請連結有效七天，只傳給要邀請的人。</p>
+  return <section><h2>邀請旅伴</h2><p>邀請連結有效七天。每個連結只能讓一個人加入，只傳給要邀請的人。</p>
     <button disabled={action.busy} onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
     }, '無法建立邀請，請確認網路與裝置時間後重試。')}>產生邀請連結</button>

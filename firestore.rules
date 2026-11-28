@@ -42,7 +42,8 @@ service cloud.firestore {
     }
     function validInvite(tripId, code) {
       let path = /databases/$(database)/documents/trips/$(tripId)/invites/$(code);
-      return validCode(code) && exists(path) && get(path).data.expiresAt > request.time;
+      return validCode(code) && exists(path) && get(path).data.expiresAt > request.time
+        && !existsAfter(path);
     }
     function join(tripId, old, next, changed) {
       let uid = request.auth.uid;
@@ -95,14 +96,20 @@ service cloud.firestore {
         : join(tripId, resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys()));
       allow delete: if owner(resource.data);
       match /invites/{code} {
+        function usedToJoin() {
+          let after = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
+          return request.auth != null && !member(parentTrip()) && member(after)
+            && after.lastJoinCode == code;
+        }
         allow read: if member(parentTrip());
         allow create: if owner(parentTrip()) && parentTrip().status == 'active' && validCode(code)
           && request.resource.data.keys().hasOnly(['createdAt', 'expiresAt', 'createdBy'])
           && request.resource.data.createdBy == request.auth.uid
-          && request.resource.data.createdAt is timestamp && request.resource.data.createdAt <= request.time
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.createdAt <= request.time + duration.value(5, 'm')
           && request.resource.data.expiresAt == request.resource.data.createdAt + duration.value(7, 'd')
           && request.resource.data.expiresAt > request.time;
-        allow delete: if owner(parentTrip()) && parentTrip().status == 'active';
+        allow delete: if (owner(parentTrip()) && parentTrip().status == 'active') || usedToJoin();
       }
       match /{kind}/{itemId} {
         allow read: if kind in ['days', 'places', 'legs'] && member(parentTrip());

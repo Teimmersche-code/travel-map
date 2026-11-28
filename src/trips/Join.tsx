@@ -53,8 +53,14 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
       await joinTrip(invitation.tripId, invitation.code, current, name.trim())
     } catch (reason) {
       // A retried submission may already have reached Firestore.
-      const existing = await getDocFromServer(tripRef(invitation.tripId))
-      if (!existing.data()?.memberUids.includes(current.uid)) throw reason
+      const existing = await getDocFromServer(tripRef(invitation.tripId)).catch(() => null)
+      if (!existing?.data()?.memberUids.includes(current.uid)) {
+        if (reason && typeof reason === 'object' && 'code' in reason && reason.code === 'permission-denied') {
+          action.setError('這個邀請已被使用或已失效，請向擁有者索取新的邀請連結')
+          return
+        }
+        throw reason
+      }
     }
     setJoined(true)
   }
