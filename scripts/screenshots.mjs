@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -25,14 +26,34 @@ try {
       const page = await context.newPage()
       try {
         const errors = []
+        let tilesLoaded = 0
         page.on('pageerror', error => errors.push(error.message))
+        page.on('console', message => {
+          if (message.type() === 'error') errors.push(message.text())
+        })
+        page.on('requestfailed', request => {
+          const reason = request.failure()?.errorText
+          if (reason !== 'net::ERR_ABORTED') errors.push(`${reason} ${request.url()}`)
+        })
         page.on('response', response => {
           if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+          const url = new URL(response.url())
+          if (url.hostname === 'tiles.openfreemap.org') {
+            if (response.fromServiceWorker()) errors.push(`Service Worker intercepted ${url}`)
+            if (response.ok() && url.pathname.endsWith('.pbf')) tilesLoaded++
+          }
         })
-        await page.goto(`http://localhost:5173/#map=${zoom}/${latitude}/${longitude}`)
-        await page.locator('main.map[aria-busy="false"]').waitFor({ timeout: 45_000 })
-        if (errors.length) throw new Error(errors.join('\n'))
         const filename = `${name}-z${zoom}.png`
+        await page.goto(`http://localhost:5173/#map=${zoom}/${latitude}/${longitude}`)
+        await page.locator('main.map[aria-busy="false"]').waitFor({ timeout: 45_000 }).catch(error => {
+          throw new Error([filename, ...errors, error.message].join('\n'), { cause: error })
+        })
+        assert.deepEqual(errors, [], filename)
+        assert.ok(tilesLoaded > 0, `${filename} did not load any vector tiles`)
+        const attribution = page.locator('.maplibregl-ctrl-attrib a')
+        assert.deepEqual(await attribution.allTextContents(), [
+          'OpenFreeMap', '© OpenMapTiles', '© OpenStreetMap contributors',
+        ])
         await page.screenshot({ path: fileURLToPath(new URL(filename, output)) })
         console.log(filename)
       } finally {

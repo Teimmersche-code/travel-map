@@ -158,11 +158,13 @@ function tuneLayer(layer: LayerSpecification): LayerSpecification {
 }
 
 export function buildStyle(source: VectorSourceSpecification = onlineSource): StyleSpecification {
+  // MapLibre requires an absolute sprite URL when the style is supplied as an object.
+  const origin = globalThis.location?.origin ?? ''
   return {
     version: 8,
     sources: { [sourceId]: source },
-    glyphs: '/basemap/fonts/{fontstack}/{range}.pbf',
-    sprite: '/basemap/sprites/ofm',
+    glyphs: origin + '/basemap/fonts/{fontstack}/{range}.pbf',
+    sprite: origin + '/basemap/sprites/ofm',
     layers: baseLayers.flatMap(layer => [...(additionalLayers[layer.id] ?? []), layer]).map(tuneLayer),
   }
 }
