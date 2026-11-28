@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。Codex 會在階段 C 請擁有者提供本人 Google 帳號的 UID（Firebase 主控台 → Authentication → 使用者），部署前停下等核准。完成後擁有者依 PR 說明做 iPhone 實測（redirect 登入、popup 登入、匿名以 redirect 連結 Google），Claude 驗收。
+**Claude 審查 PR #4 的 `firestore.rules` 與 Emulator 測試**（對照 `docs/tasks/pr2.md` 階段 C 與 SPEC §6、§6.2），**審查通過前擁有者不核准部署**。Codex 四個階段已完成（2026-11-28），正在等部署核准。審查通過後：擁有者核准部署 → iPhone 實測（PR 說明的步驟）→ Claude 驗收。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
