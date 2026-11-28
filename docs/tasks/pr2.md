@@ -131,8 +131,8 @@ commit、push 到 `pr2-auth`，在 STATUS「實作紀錄」新增一則，PR 說
 0. **確認正式環境目前生效的 Rules**：用 Firebase Rules API（`firebaserules.googleapis.com`，`projects/travel-map-ba5ce/releases/cloud.firestore` → 取 ruleset 原文）或 Firebase 主控台，確認生效版本含 `usedToJoin` 與 `!existsAfter(path)`，並與 repo 的 `firestore.rules` 逐字比對。不一致就停下回報。
 1. **Windows Chrome 正式環境重現**：擁有者會在對話中直接給你邀請連結（只在本機使用，不可寫進 repo、PR、STATUS）。用已安裝的 PWA（獨立視窗，未登入狀態）走「我有邀請碼」→ 只用邀請碼加入，名稱用「旅伴測試二」。記錄結果、DevTools Console 的錯誤（code 與 message）、Network 中 Firestore commit 請求的回應。
    - 若成功：問題只在 iPhone。記下並停下回報（擁有者之後會移除這個測試成員、重新產生邀請）。
-3. **若 Windows 也失敗**：用擁有者帳號讀出正式環境該行程文件與邀請文件的**完整欄位與型別**（`memberUids`、`memberNames`、`memberAuth`、`memberLastSeen`、`lastJoinCode`、`status`；邀請的 `createdAt`、`expiresAt`、`createdBy`），在 Emulator 以相同內容 seed（文件 ID、uid 可換成虛構值，但型別與結構要一致），再用 **App 的 `joinTrip`（不是測試輔助函式）** 搭配 Auth Emulator 匿名登入執行一次。開 Rules 覆蓋報告（`/emulator/v1/projects/<projectId>:ruleCoverage.html`）找出哪一個條件為 false。
-4. 回報：原因、證據（Console 錯誤、覆蓋報告截圖或摘錄、Rules 比對結果）、建議修法。修法等 Claude 審查、擁有者同意後才進行。
+2. **若 Windows 也失敗**：用擁有者帳號讀出正式環境該行程文件與邀請文件的**完整欄位與型別**（`memberUids`、`memberNames`、`memberAuth`、`memberLastSeen`、`lastJoinCode`、`status`；邀請的 `createdAt`、`expiresAt`、`createdBy`），在 Emulator 以相同內容 seed（文件 ID、uid 可換成虛構值，但型別與結構要一致），再用 **App 的 `joinTrip`（不是測試輔助函式）** 搭配 Auth Emulator 匿名登入執行一次。開 Rules 覆蓋報告（`/emulator/v1/projects/<projectId>:ruleCoverage.html`）找出哪一個條件為 false。
+3. 回報：原因、證據（Console 錯誤、覆蓋報告截圖或摘錄、Rules 比對結果）、建議修法。修法等 Claude 審查、擁有者同意後才進行。
 
 ### 交付
 在 STATUS「實作紀錄」新增一則調查結果（不可含邀請連結、email、真實資料），commit、push 到 `pr2-auth`，停下回報。
