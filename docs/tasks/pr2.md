@@ -116,3 +116,23 @@ SPEC §10.1 PR 2：在主畫面 App（`web.app`）測
 
 ### 6. 交付
 commit、push 到 `pr2-auth`，在 STATUS「實作紀錄」新增一則，PR 說明補上本次修正與第 1 步的重現結果。iPhone 實機步驟不變。**不要部署**，停下來回報。
+
+## 修正 2（2026-11-28，iPhone 實測發現：正式環境旅伴無法加入）——先調查，不修改、不部署
+模型用 Astra（高）。本節只做調查並回報；**不改 Rules、不部署、不 commit 任何邀請連結或真實資料**。
+
+### 現象（擁有者 iPhone 實測第 4 步）
+- 擁有者在正式環境建立「測試行程」並產生邀請（有效至 2026-12-05），成員只有擁有者，邀請仍在清單中。
+- 主畫面 App 登出後，「我有邀請碼」貼上邀請連結 →「確認邀請」→ 只用邀請碼加入、填名稱、勾選 →「加入行程」：顯示「這個邀請已被使用或已失效…」（即 `joinTrip` 收到 `permission-denied`）。
+- 同一畫面再按一次（匿名身分已存在）仍失敗 → 不是「匿名登入後立刻寫入」的時間差。
+- 擁有者帳號回去看：成員仍只有 1 人，邀請仍在 → 伺服器在邀請有效時拒絕了加入。
+- Emulator 15 組測試通過，代表問題可能在正式環境（部署的 Rules 版本、資料內容）或 Emulator 測不到的差異。
+
+### 調查步驟（依序，找到原因就停下回報）
+0. **確認正式環境目前生效的 Rules**：用 Firebase Rules API（`firebaserules.googleapis.com`，`projects/travel-map-ba5ce/releases/cloud.firestore` → 取 ruleset 原文）或 Firebase 主控台，確認生效版本含 `usedToJoin` 與 `!existsAfter(path)`，並與 repo 的 `firestore.rules` 逐字比對。不一致就停下回報。
+1. **Windows Chrome 正式環境重現**：擁有者會在對話中直接給你邀請連結（只在本機使用，不可寫進 repo、PR、STATUS）。用已安裝的 PWA（獨立視窗，未登入狀態）走「我有邀請碼」→ 只用邀請碼加入，名稱用「旅伴測試二」。記錄結果、DevTools Console 的錯誤（code 與 message）、Network 中 Firestore commit 請求的回應。
+   - 若成功：問題只在 iPhone。記下並停下回報（擁有者之後會移除這個測試成員、重新產生邀請）。
+3. **若 Windows 也失敗**：用擁有者帳號讀出正式環境該行程文件與邀請文件的**完整欄位與型別**（`memberUids`、`memberNames`、`memberAuth`、`memberLastSeen`、`lastJoinCode`、`status`；邀請的 `createdAt`、`expiresAt`、`createdBy`），在 Emulator 以相同內容 seed（文件 ID、uid 可換成虛構值，但型別與結構要一致），再用 **App 的 `joinTrip`（不是測試輔助函式）** 搭配 Auth Emulator 匿名登入執行一次。開 Rules 覆蓋報告（`/emulator/v1/projects/<projectId>:ruleCoverage.html`）找出哪一個條件為 false。
+4. 回報：原因、證據（Console 錯誤、覆蓋報告截圖或摘錄、Rules 比對結果）、建議修法。修法等 Claude 審查、擁有者同意後才進行。
+
+### 交付
+在 STATUS「實作紀錄」新增一則調查結果（不可含邀請連結、email、真實資料），commit、push 到 `pr2-auth`，停下回報。
