@@ -344,3 +344,14 @@ Vite 開發與 preview 固定為 `http://localhost:5173`，啟用 `strictPort`�
 ## PR 0 結案
 
 2026-11-28 00:46:37（台北），Firebase CLI 已將 `travel-map-ba5ce` 的 Firestore Rules 改回全部拒絕。部署前以 Emulator 驗證未登入、匿名及 Google 三種身分在頂層與子集合的讀取、列出、新增、更新和刪除皆遭拒絕。CLI 確認規則編譯成功、發布至 `cloud.firestore` 並完成部署。部署用的暫存資料夾已移除。
+
+刪除前用 Firestore REST API 逐層唯讀盤點 `travel-map-ba5ce` 的 `(default)` 資料庫，涵蓋父文件已不存在的子集合。盤點共 4 個集合、4 份文件，均為 PR 0 的虛構測試資料與測試照片。
+
+| 集合路徑 | 文件數 |
+|---|---:|
+| `spikeUsers` | 1 |
+| `spikeUsers/*/photos` | 1 |
+| `trips` | 1 |
+| `trips/*/invites` | 1 |
+
+經擁有者核准，重跑盤點確認清單一致後，於 2026-11-28 09:53:57（台北）以 Firebase CLI 刪除 `(default)` 的所有集合與文件。09:56:04 以同一方法複查，確認 **0 個集合、0 份文件**。
