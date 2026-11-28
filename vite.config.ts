@@ -1,0 +1,53 @@
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+import { precacheGlyphs, spriteFiles } from './src/map/basemap-assets.ts'
+
+const localServer = { port: 5173, strictPort: true }
+const appIcons = [192, 512].map(size => ({
+  src: `/icon-${size}.png`,
+  sizes: `${size}x${size}`,
+  type: 'image/png',
+}))
+
+export default defineConfig({
+  server: localServer,
+  preview: localServer,
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        id: '/',
+        name: '旅遊地圖',
+        short_name: '旅遊地圖',
+        lang: 'zh-Hant',
+        start_url: '/',
+        display: 'standalone',
+        theme_color: '#25473f',
+        background_color: '#f4f3ef',
+        icons: appIcons,
+      },
+      workbox: {
+        cleanupOutdatedCaches: true,
+        globPatterns: [
+          'index.html',
+          'assets/*.{js,css}',
+          'registerSW.js',
+          // VitePWA adds the generated manifest and its icons.
+          ...precacheGlyphs,
+          ...spriteFiles,
+        ],
+        navigateFallbackDenylist: [/^\/__\//, /^\/tiles\//],
+        runtimeCaching: [{
+          urlPattern: ({ sameOrigin, url }) => sameOrigin &&
+            url.pathname.startsWith('/basemap/fonts/') && url.pathname.endsWith('.pbf'),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'basemap-glyphs-v1',
+            expiration: { maxEntries: 32 },
+            cacheableResponse: { statuses: [200] },
+          },
+        }],
+      },
+    }),
+  ],
+})

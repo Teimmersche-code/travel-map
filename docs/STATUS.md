@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）完成**（2026-11-28 合併至 `main`）：11 項驗證中第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）；結論見 [技術驗證報告](spike-report.md)。**下一個工作單位：PR 1**。
+**PR 1（專案骨架、PWA、底圖樣式）完成**（2026-11-28 驗收通過、合併至 `main`）。PR 0 已於 2026-11-28 合併（見 [技術驗證報告](spike-report.md)）。**下一個工作單位：PR 2**。
 
 - 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
-- 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
-- 工作分支：目前沒有進行中的 PR。PR 0 的 `pr0-spike` 已於 2026-11-28 合併至 `main`（保留分支作歷史）。PR 1 開始時另建分支並記於此行。
+- 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
+- 工作分支：PR 1 的 `pr1-skeleton` 已合併（PR #3）。PR 2 分支 `pr2-auth` 由 Claude 自合併後的 `main` 建立，之後以該分支的本檔為準。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,16 +15,13 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 1 指令與驗收**（新對話）：Claude 依 SPEC v1.7 §10.1 PR 1（專案骨架、PWA 外殼、MapLibre 線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting）撰寫 Codex 指令；開工前與擁有者確認 PR 1 分支名稱。驗收需擁有者確認薩爾斯堡、維也納市中心截圖的樣式。
-
-- PR 0 的結案過程（第 8 項強制驗證、四個結案議題、Codex 清理）見「最近決策」與「對話紀錄」。
-- 目前 Firestore Rules 為全部拒絕、資料庫為空；正式站仍是 PR 0 spike 頁面（需 Firestore 的測試項目已無法使用），PR 1 部署後取代。
+**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
 | 0 | 技術驗證 | **完成**（2026-11-28 合併） |
-| 1 | 專案骨架、PWA、底圖樣式 | 未開始 |
+| 1 | 專案骨架、PWA、底圖樣式 | **完成**（2026-11-28 合併，PR #3） |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
 | 4 | 交通段與路線 | 未開始 |
@@ -73,8 +70,8 @@
 - Authentication：已啟用 Google、匿名
 - Google 登入的 OAuth 用戶端（Web client, auto created）：2026-11-27 已加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`（第 2 項測 `web.app` authDomain 用）；Firebase 已授權網域已確認含 `travel-map-ba5ce.web.app`
 - Firestore：Standard 版、`(default)`、位置 `asia-east1`
-- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 仍是 PR 0 spike 頁面。PR 2 部署正式 Rules
-- Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
+- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 為 PR 1 正式版。PR 2 部署正式 Rules
+- Hosting：PR 1 正式版（2026-11-28 部署，取代 PR 0 spike 頁面）；`/tiles/` 已無 `.pmtiles`，PR 5 再上傳
 - 前端設定（可公開，見 SPEC §6.1）：
 
 ```js
@@ -114,12 +111,11 @@ const firebaseConfig = {
 - 第 11 項第 5 步需要兩個擁有者以外的 Google 帳號（popup、redirect 各一個），可用擁有者的備用帳號。2026-11-27 擁有者已確認備妥兩個未在本專案登入過的帳號（帳號資訊不記錄於 repo）
 
 ## 待確認議題
-（PR 0 收尾時一併討論）
-- **主機本機還原確認**：第 8 項對照用的本機預覽曾把 `spike/src/firebase-config.ts` 的 site key 暫時清空（未 commit）。擁有者已通知 Codex 結束對照（2026-11-27）；下次 Codex 工作前確認已還原、`git status` 乾淨、預覽已停止。
+（依處理時機標示）
+- **PR 3：底圖樣式再檢視**（PR 1 驗收時擁有者決定先接受現狀）：純底圖加上不熟悉的德文地名，擁有者無法判斷好不好用；等 PR 3 能加入實際地點後再看。Claude 觀察的兩點一併決定：① 維也納 z15 看不到 Stephansdom（z17 才出現；薩爾斯堡 z15 有 Salzburger Dom）；② 小噴泉、小水池名稱在 z15 顯示（例：Pegasusbrunnen、Amphibienteich），畫面略雜。修改只需動 `src/map/style-config.ts`。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
-- 匿名身分升級為 Google 後 `memberAuth` 仍為 `'code'`；SPEC §6.2 未規定，留待 PR 2 決定。
 - **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
 - 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
 - **PR 3：短網址地址定位的改善（第 9 項 iPhone 重測觀察，擁有者決定留到 PR 3）**：
@@ -139,6 +135,11 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**PR 1 驗收通過**（PR #3）：iPhone 加入主畫面成功、首次開啟約 1–2 秒（§11 目標 < 3 秒）；6 張截圖對照 §4.1 逐項符合；Service Worker 預先快取 20 筆、2.35 MB（Brotli 傳輸 0.76 MB），線上圖磚不進快取；三方署名顯示。**樣式由擁有者先接受現狀**，PR 3 有實際地點後再檢視（見待確認議題）；SPEC §10.1「確認樣式後才進入 PR 2」以此視為滿足。PR 1 部署已取代 PR 0 spike 頁面，Hosting 上的 `/tiles/*.pmtiles` 已移除（三個網址回 404）。
+- 2026-11-28：**成員名單的「最後上線時間」改為自動記錄**（擁有者選 A）：trips 新增 `memberLastSeen: { [uid]: timestamp }`（§5 原無此欄位），成員有網路時開啟行程，距上次超過 24 小時才寫一次；Rules 只允許改自己那筆且值須為伺服器時間。用途：旅伴換手機重新加入時，辨識可移除的舊身分。未採用：只記加入日期（無法分辨舊身分是否仍在使用）。依擁有者指示不另改 SPEC，記於本檔與 `docs/tasks/pr2.md`。
+- 2026-11-28：**匿名身分升級為 Google 後，`memberAuth` 改為 `'google'`**（擁有者選 A）。Rules 只允許成員把自己的值由 `'code'` 改為 `'google'`，且須為 Google 登入；附 Emulator 測試。未採用：維持 `'code'`（名單與實際登入方式不符）。
+- 2026-11-28：**擁有者要求大幅提速，不改 SPEC**。SPEC §10.1、§10.2 維持原樣（PR 不合併，樣式確認後才進入 PR 2）。提速做法：等待擁有者實測或確認時，Claude 先備妥下一個 PR 的指令；各 PR 的待確認議題提前討論定案；能在 Windows 自動測的交給 Codex，iPhone 實測集中一次。
+- 2026-11-28：PR 1 分支 `pr1-skeleton`。Codex 指令改為由 Claude 直接寫入 `docs/tasks/pr1.md` 並 push，擁有者只需貼一句短指令給 Codex。PR 1 字型改為只預先快取拉丁文字區段（spike 預先快取全部 768 個字型檔、約 104.6 MB，會耗盡 Hosting 每日傳輸額度）。
 - 2026-11-28：**Browser API key 已設 HTTP referrer 限制**（SPEC §6.1 第一道防線；擁有者 2026-11-28 00:25 前設定）：只允許 `https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`，API 限制未改。Claude 驗證：從 `https://example.com` 呼叫回 HTTP 403 `API_KEY_HTTP_REFERRER_BLOCKED`；從正式站呼叫被接受（以無效 token 測試回 400 `INVALID_ID_TOKEN`，未建立任何資料）。
 - 2026-11-27：**PR 0 結束時 Firestore Rules 改回全部拒絕**，到 PR 2 再部署正式 Rules（PR 1 不使用 Firestore）。擁有者要求**測試資料由 AI 全部刪除**：Codex 先列出 `travel-map-ba5ce` `(default)` 資料庫的所有集合與文件數（皆為 PR 0 虛構測試資料與測試照片），擁有者核准後刪除，並確認為空。Firebase Authentication 的測試身分不在此範圍。
 - 2026-11-27：**「新增行程」限擁有者本人的 Google 帳號**（落實 SPEC §2「不對外開放」，避免陌生 Google 帳號建立行程、占用 Firestore 免費額度）。範圍只有「建立新的空行程」一個動作；成員在行程內的檢視、編輯地點／天數／交通段、照片、準備離線、改名皆不受影響；邀請、移除成員、封存、刪除行程本來就限擁有者。Rules 以擁有者 UID 允許名單實作（不使用 email，公開 repo 不含個人資料），日後可加入其他 UID。PR 2 實作並附 Emulator 測試。已寫入 SPEC v1.7（決策 M，§6）。
@@ -227,6 +228,16 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 0 結案清理完成。確認 App Check site key 與 `pr0-spike` 一致、工作樹乾淨、5173 無監聽且無 Vite 程序。依本檔進度表更新 11 項驗證結果、正式版登入網域與後續議題。全部拒絕的 Firestore Rules 通過 3 組 Emulator 測試，於台北時間 00:46:37 成功編譯並部署到 `travel-map-ba5ce`。`(default)` 盤點共 4 個集合、4 份虛構測試文件，含測試照片。經擁有者核准後於 09:53:57 刪除，09:56:04 以同一方法複查為 0 個集合、0 份文件。[PR 0 結案報告](spike-report.md#pr-0-結案)
 
+- 2026-11-28：PR 1 階段 A 完成。正式程式骨架設於 repo 根目錄，開發與預覽固定使用 5173，新增開發及部署說明。根目錄建置與兩項骨架測試通過。
+
+- 2026-11-28：PR 1 階段 B 完成。以 Positron 建立可更換向量來源的樣式，集中 §4.1 圖層參數，改用本站字型與 sprite，加入全螢幕地圖、薩爾斯堡預設視角、網址縮放定位及三方署名。本機資產準備、建置與 MapLibre 樣式規格檢查通過。
+
+- 2026-11-28：PR 1 階段 C 完成。加入繁體中文獨立視窗 manifest、iOS 主畫面圖示與自動更新。正式建置預快取 20 筆（2,353,600 bytes），含 9 筆拉丁字型及 4 筆 sprite。其餘本站字型由 CacheFirst 快取，上限 32 筆。建置與產出清單檢查通過。
+
+- 2026-11-28：PR 1 階段 D 的部署前驗證完成。根目錄建置和六項測試通過。Chrome 擷取薩爾斯堡與維也納各 z13、z15、z17 的六張截圖，並驗證舊 Workbox 快取清理、離線外殼、三方署名及圖磚直連。最終建置的預快取為 20 筆（2,353,691 bytes）。Firebase CLI 已核對專案為 `travel-map-ba5ce`，等擁有者核准部署。[六張截圖](screenshots/pr1/)
+
+- 2026-11-28：PR 1 階段 D 完成。依擁有者核准將 `8ae8ed6` 的建置發布至 `travel-map-ba5ce` Firebase Hosting。首頁、SPA 回退頁、Service Worker 與 20 筆預快取資產與本機建置一致，三個 PR 0 PMTiles 網址皆回傳 404。預快取原始大小 2,353,691 bytes，Hosting 實測 Brotli 回應本文合計 764,160 bytes。Chrome 已驗證正式底圖與 Service Worker，iPhone 實測及樣式確認待擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
@@ -236,3 +247,4 @@ const firebaseConfig = {
 | 2026-11-25～26 | PR 0：第 5、6、9、10 項部署與第 9 項修正 | Hosting、Worker 部署；Wrangler 憑證問題排除（舊憑證失效、沙箱外執行）；第 9 項 Google 封鎖 Cloudflare 讀取地圖頁，Worker 修正後 Windows 通過；接受短網址長期風險 |
 | 2026-11-26～27 | PR 0：第 1、2、3、5、6、7、9、10、11 項實機測試；交接流程修正 | 交接改為 repo 唯一依據、Claude 直接 push STATUS／SPEC；SPEC v1.6（短網址地址定位、微調位置）；第 9 項有條件通過、其餘通過；發現 iOS 分享網址格式、Google 自動沿用帳號（需 select_account）、Canvas JPEG 帶 EXIF、照片圖庫轉 JPEG 且含 GPS；App Check 金鑰建立並部署（未強制） |
 | 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |
+| 2026-11-28 | PR 1 指令與驗收（含提速） | 擁有者要求提速、不改 SPEC；PR 1 任務檔改由 Claude 直接寫入 repo；PR 2 議題提前定案（`memberAuth` 升級改 `'google'`、新增 `memberLastSeen`）並備妥 PR 2 指令；PR 1 當天完成部署與驗收，樣式待 PR 3 再檢視 |
