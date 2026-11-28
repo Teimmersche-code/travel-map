@@ -15,7 +15,8 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 依 `docs/tasks/pr2.md`「修正 1」修正 Rules 與加入流程**（SPEC v1.8 決策 N），測試通過並 push 後停下。之後：Claude 重新審查 `firestore.rules` → 擁有者核准部署 → iPhone 實測（PR 說明的步驟）→ Claude 驗收。**重新審查通過前不部署。**
+**擁有者核准 Codex 部署**（`firestore:rules,hosting`，目標 `travel-map-ba5ce`）。Claude 已於 2026-11-28 複審修正 1 的 Rules（commit `8d41f6a`）並通過。部署後：iPhone 實測（PR #4 說明的 5 個步驟）→ Claude 驗收。
+- iPhone 實測前注意：PR 0 的測試帳號 A、B 已綁定 spike 時的匿名身分（UID 末四碼 `Z1z2`、`Tqp1`），第 5 步「改用 Google 帳號保存身分」若選這兩個帳號會出現「已綁定其他身分」。需改用第三個 Google 帳號，或先在 Firebase 主控台 Authentication 刪除這兩個 spike 身分（擁有者自行操作）。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
@@ -135,6 +136,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-28：**PR 2 修正 1 的 Rules 複審通過**（commit `8d41f6a`）：`validInvite` 加上 `!existsAfter`、加入者只能在同一批次刪除自己使用的邀請、邀請 `createdAt` 容許快 5 分鐘；Emulator 15 組通過，含不帶邀請碼、未刪邀請、重用、被移除者重新加入、同碼與異碼並行。Codex 未對舊版 Rules 執行重現測試（任務檔第 1 步），新測試已直接涵蓋該攻擊路徑，Claude 接受此差異。可核准部署。
 - 2026-11-28：**PR 2 Rules 審查：部署暫停，邀請改為一人一個、用過即失效**（擁有者選 B；SPEC v1.8 決策 N）。發現：加入時 Rules 只檢查 `next.lastJoinCode`，加入者不寫此欄位即沿用上一位旅伴的有效邀請碼，不需要知道邀請碼就能加入（被移除者、拿過舊連結或看過行程網址的人皆可）。修法：加入與刪除邀請在同一批次，Rules 以 `existsAfter` 確認邀請已刪除。未採用：A 邀請可重複使用、另記每位成員的邀請碼（被移除者在有效期內仍可回來，轉傳的連結人人可用）。另修小問題：邀請 `createdAt` 容許比伺服器快 5 分鐘（手機時鐘誤差）。其餘 Rules 項目審查通過。Claude 環境無法下載 Firestore Emulator，本次為靜態審查；Codex 先寫重現測試確認漏洞。
 - 2026-11-28：**PR 1 驗收通過**（PR #3）：iPhone 加入主畫面成功、首次開啟約 1–2 秒（§11 目標 < 3 秒）；6 張截圖對照 §4.1 逐項符合；Service Worker 預先快取 20 筆、2.35 MB（Brotli 傳輸 0.76 MB），線上圖磚不進快取；三方署名顯示。**樣式由擁有者先接受現狀**，PR 3 有實際地點後再檢視（見待確認議題）；SPEC §10.1「確認樣式後才進入 PR 2」以此視為滿足。PR 1 部署已取代 PR 0 spike 頁面，Hosting 上的 `/tiles/*.pmtiles` 已移除（三個網址回 404）。
 - 2026-11-28：**成員名單的「最後上線時間」改為自動記錄**（擁有者選 A）：trips 新增 `memberLastSeen: { [uid]: timestamp }`（§5 原無此欄位），成員有網路時開啟行程，距上次超過 24 小時才寫一次；Rules 只允許改自己那筆且值須為伺服器時間。用途：旅伴換手機重新加入時，辨識可移除的舊身分。未採用：只記加入日期（無法分辨舊身分是否仍在使用）。依擁有者指示不另改 SPEC，記於本檔與 `docs/tasks/pr2.md`。
