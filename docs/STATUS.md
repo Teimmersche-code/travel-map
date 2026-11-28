@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 0（技術驗證）收尾中**：11 項驗證全部完成——第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）。第 11 項的 redirect 連結在 `firebaseapp.com` 網域失敗，popup 通過；第 2 項以 `web.app`＋redirect 通過。
+**PR 0（技術驗證）完成**（2026-11-28 合併至 `main`）：11 項驗證中第 1、2、3、4、5、6、7、8、10、11 項通過，第 9 項有條件通過（擁有者已接受）；結論見 [技術驗證報告](spike-report.md)。**下一個工作單位：PR 1**。
 
 - 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：12 月上旬完成 PR 0；2027-02 底完成 PR 1–7（詳見 SPEC §10.2）
-- PR 0 工作分支：`pr0-spike`（尚未合併；PR 0 期間最新的 STATUS 以此分支為準）
+- 工作分支：目前沒有進行中的 PR。PR 0 的 `pr0-spike` 已於 2026-11-28 合併至 `main`（保留分支作歷史）。PR 1 開始時另建分支並記於此行。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,19 +15,15 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 0 結案**（四個結案議題已全部決定，見「最近決策」）：~~① Claude 修訂 SPEC v1.7~~（2026-11-28 擁有者核准並 push）→ ~~② Codex 清理~~（2026-11-28 完成，Claude 驗收通過：主機 site key 已還原且工作樹乾淨；`spike-report.md` 與 STATUS 一致；全部拒絕 Rules 00:46:37 部署；`(default)` 4 個集合 4 份測試文件經擁有者核准於 09:53:57 刪除，09:56:04 複查為空）→ **③ 目前步驟**：開 PR 0（`pr0-spike` → `main`，目前領先 `main` 67 個 commit，已檢查無 `.pmtiles`、`.env`、服務帳號等禁止提交的檔案）並經擁有者確認後合併。合併後下一個工作單位為 PR 1。
+**PR 1 指令與驗收**（新對話）：Claude 依 SPEC v1.7 §10.1 PR 1（專案骨架、PWA 外殼、MapLibre 線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting）撰寫 Codex 指令；開工前與擁有者確認 PR 1 分支名稱。驗收需擁有者確認薩爾斯堡、維也納市中心截圖的樣式。
 
-之後的順序（2026-11-25 調整，見「最近決策」）：
-1. ~~第 5、6、9、10 項 iPhone 實測~~（2026-11-26 完成：5、6、10 通過；9 有條件通過）。
-2. ~~Codex 實作第 2、3、7 項並在 Windows 主機驗證~~（2026-11-26 完成並部署）。**iPhone 上的 Google 登入要等第 11 項重測完成後才做**；第 2 項測 `web.app` 前，需先在 Google OAuth 用戶端加入對應的重新導向 URI（見 `spike/README.md`）。
-3. **2026-11-27**：10:40（台北）之後重測第 1 項；13:46（台北）之後重測第 11 項，接著做第 11 項的 popup／redirect 連結 Google。
-4. 第 2、3、7 項 iPhone 實測。
-5. 第 8 項（App Check）於 PR 0 收尾時執行。
+- PR 0 的結案過程（第 8 項強制驗證、四個結案議題、Codex 清理）見「最近決策」與「對話紀錄」。
+- 目前 Firestore Rules 為全部拒絕、資料庫為空；正式站仍是 PR 0 spike 頁面（需 Firestore 的測試項目已無法使用），PR 1 部署後取代。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
-| 0 | 技術驗證 | 進行中 |
+| 0 | 技術驗證 | **完成**（2026-11-28 合併） |
 | 1 | 專案骨架、PWA、底圖樣式 | 未開始 |
 | 2 | 登入、資料模型、Rules、邀請 | 未開始 |
 | 3 | 天數與地點 | 未開始 |
@@ -77,7 +73,7 @@
 - Authentication：已啟用 Google、匿名
 - Google 登入的 OAuth 用戶端（Web client, auto created）：2026-11-27 已加入授權重新導向 URI `https://travel-map-ba5ce.web.app/__/auth/handler`（第 2 項測 `web.app` authDomain 用）；Firebase 已授權網域已確認含 `travel-map-ba5ce.web.app`
 - Firestore：Standard 版、`(default)`、位置 `asia-east1`
-- **目前部署中的是 PR 0 spike 的 Hosting 與 Firestore Rules**（不再是「全部拒絕」）。spike Rules 只開放：Google 帳號建立行程、持有效邀請碼加入、Google 帳號本人寫入 `spikeUsers`（照片 ID 限 0–4）。PR 2 將整份替換
+- **Firestore Rules：全部拒絕**（2026-11-28 00:46:37 部署，PR 0 結案）；`(default)` 資料庫已清空（2026-11-28 09:56:04 複查）。Hosting 仍是 PR 0 spike 頁面。PR 2 部署正式 Rules
 - Hosting：`/tiles/` 有 `salzburg.pmtiles`（8.57 MB）、`salzburg-bayern.pmtiles`（10.09 MB）、`salzburg-chiemgau.pmtiles`（41.69 MB，第 1 項測試檔）
 - 前端設定（可公開，見 SPEC §6.1）：
 
