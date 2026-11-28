@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { buildStyle } from './map/style.ts'
 import './app.css'
+import './firebase/client'
 
 const attribution = [
   '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>',

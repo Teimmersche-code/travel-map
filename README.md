@@ -14,6 +14,12 @@ npm run dev
 
 開發和預覽皆使用 [http://localhost:5173](http://localhost:5173)。
 
+登入與行程資料的本機開發需在另一個終端機啟動 Auth 與 Firestore Emulator。開發及本機預覽均使用模擬專案。
+
+```powershell
+firebase emulators:start --only auth,firestore --project demo-travel-map
+```
+
 ```powershell
 npm test
 npm run build

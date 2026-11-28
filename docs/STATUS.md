@@ -238,6 +238,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 1 階段 D 完成。依擁有者核准將 `8ae8ed6` 的建置發布至 `travel-map-ba5ce` Firebase Hosting。首頁、SPA 回退頁、Service Worker 與 20 筆預快取資產與本機建置一致，三個 PR 0 PMTiles 網址皆回傳 404。預快取原始大小 2,353,691 bytes，Hosting 實測 Brotli 回應本文合計 764,160 bytes。Chrome 已驗證正式底圖與 Service Worker，iPhone 實測及樣式確認待擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/)
 
+- 2026-11-28：PR 2 階段 A 完成。正式站使用同站 `web.app` Auth 網域、reCAPTCHA Enterprise 自動刷新、IndexedDB 登入持久化與 Firestore 多分頁持久快取。本機開發與預覽使用 `demo-travel-map` 的 Auth／Firestore Emulator。正式建置及既有六項測試通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
