@@ -1,4 +1,4 @@
-# 旅遊規劃地圖 — 規格書 v1.7
+# 旅遊規劃地圖 — 規格書 v1.8
 
 > 本文件是給實作者（Codex）的開發依據。所有設計決策已與擁有者確認，見 §12。實作中如發現與本文件衝突或無法實現之處，先提出、不要自行改變設計。
 
@@ -103,7 +103,7 @@ trips/{tripId}
   photosPurged: boolean        // 封存時是否已刪除照片
   createdAt, updatedAt: timestamp
 
-  invites/{code}               // 邀請連結，見 §6.2；成員以外無法讀取
+  invites/{code}               // 邀請連結，見 §6.2；成員以外無法讀取；一人一個，加入時刪除（用過即失效）
     createdAt: timestamp
     expiresAt: timestamp       // 建立後 7 天
     createdBy: string          // uid
@@ -218,7 +218,7 @@ Region
 不需要輸入 email。擁有者一律用 Google 登入；旅伴可自選 **Google 登入** 或 **只用邀請碼**（Firebase 匿名登入）。
 
 #### 擁有者端
-1. 在行程設定點「邀請旅伴」，App 產生一組隨機邀請碼（至少 128 bits，例如 22 字元 base64url），建立 `invites/{code}`，有效期 7 天。
+1. 在行程設定點「邀請旅伴」，App 產生一組隨機邀請碼（至少 128 bits，例如 22 字元 base64url），建立 `invites/{code}`，有效期 7 天。**一個邀請只供一人使用**（決策 N）：邀請 2 位旅伴就產生 2 個連結，各傳給一人；有人用它加入後，該邀請即失效。
 2. App 顯示邀請連結 `https://travel-map-ba5ce.web.app/join/<tripId>/<code>`（一律使用 `web.app` 網址，見 §6.3），提供 iOS 分享選單（LINE、訊息等），並提示「只傳給要邀請的人」。
 
 #### 旅伴端
@@ -235,18 +235,24 @@ Region
 4. 之後可隨時在設定中「改用 Google 帳號保存身分」（以 `linkWithRedirect` 為主、`linkWithPopup` 為備用，將匿名帳號升級，見 §6.3），升級後換手機也能登入。
 
 #### 加入時寫入
-App 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNames`、`memberAuth`，以及 `lastJoinCode = code`。
+App 以**同一個批次寫入（batch）**完成兩件事：
+1. 更新行程文件：把自己的 uid 加進 `memberUids`，寫入 `memberNames`、`memberAuth`、`memberLastSeen`，以及 `lastJoinCode = code`。
+2. 刪除 `invites/{code}`（用過即失效）。
+
+邀請已被使用、過期或撤銷時，顯示「這個邀請已被使用或已失效，請向擁有者索取新的邀請連結」。
 
 #### Security Rules 必須檢查（沒有伺服器端程式，全靠 Rules）
 - 這次更新**只**把呼叫者自己的 uid 加進 `memberUids`，並只寫入自己在 `memberNames` / `memberAuth` 的項目與 `lastJoinCode`，其他欄位不變。
-- `invites/{lastJoinCode}` 存在且 `expiresAt > request.time`。
+- `invites/{lastJoinCode}` 在這次寫入前存在且 `expiresAt > request.time`，且在這次寫入後**不存在**（加入與刪除邀請必須在同一批次；Rules 以 `exists` 檢查寫入前、`existsAfter` 檢查寫入後）。
+  - 原因（決策 N，PR 2 Rules 審查發現）：若只檢查寫入前，加入者可以不寫 `lastJoinCode`，沿用上一位旅伴留下的有效邀請碼，不需要知道邀請碼就能加入。
+- 非成員只能在加入的同一批次中，刪除**自己這次使用的**邀請（寫入後自己在 `memberUids` 內，且 `lastJoinCode` 等於該邀請碼）。
 - 加入後成員數 ≤ 3。
 - `invites` 子集合只有成員可讀，只有擁有者可建立 / 刪除。
 - 匿名使用者不可建立行程；不在 UID 允許名單內的 Google 帳號也不可建立行程（見 §6）。
 
 #### 成員管理
 - 擁有者在行程設定看到成員名單：名稱、加入方式（Google / 邀請碼）、最後上線時間。
-- 可移除成員、撤銷未使用的邀請。
+- 可移除成員、撤銷未使用的邀請。已使用的邀請會自動消失，被移除的成員無法再用原本的邀請碼回來。
 - 邀請碼成員換手機後重新加入，會產生新的身分；舊身分由擁有者移除（佔用 3 人名額），名單上以「最後上線時間」協助辨識。
 
 ### 6.3 登入設定（決策 L，PR 0 第 2、11 項實測）
@@ -634,7 +640,7 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | PR | 內容 | 驗收 |
 |---|---|---|
 | 1 | 專案骨架、PWA 外殼、MapLibre 顯示線上底圖與 §4.1 自訂樣式、部署到 Firebase Hosting | 手機可開啟並加入主畫面；提供薩爾斯堡、維也納市中心截圖，擁有者確認樣式後才進入 PR 2 |
-| 2 | Firebase 登入（§6.3）、資料模型、Security Rules、行程 CRUD、邀請連結（§6.2） | 非成員無法讀取行程；旅伴用 iPhone 點邀請連結可加入（Rules 測試 + 實機）。Rules 測試另須涵蓋：允許名單外的 Google 帳號與匿名身分不可建立行程、擁有者 UID 可建立、成員在行程內的編輯不受影響（§6）。iPhone 主畫面 App（`web.app`）實機：redirect 登入、popup 登入、匿名身分以 redirect 連結 Google 後保留成員資格，三者皆成功且冷啟動後保持（§6.3） |
+| 2 | Firebase 登入（§6.3）、資料模型、Security Rules、行程 CRUD、邀請連結（§6.2） | 非成員無法讀取行程；旅伴用 iPhone 點邀請連結可加入（Rules 測試 + 實機）。Rules 測試另須涵蓋：允許名單外的 Google 帳號與匿名身分不可建立行程、擁有者 UID 可建立、成員在行程內的編輯不受影響（§6）、已使用的邀請不可再用、不寫邀請碼或未刪除邀請不可加入、被移除的成員不可用原邀請碼重新加入（§6.2，決策 N）。iPhone 主畫面 App（`web.app`）實機：redirect 登入、popup 登入、匿名身分以 redirect 連結 Google 後保留成員資格，三者皆成功且冷啟動後保持（§6.3） |
 | 3 | 天數與地點（含 §7.8 未排日期、排入 / 對調日期）：單一輸入框（完整網址、短網址、名稱、地址）、打字建議、搜尋不到時的地址建立、短網址展開後的地址定位（§7.4）、位置確認步驟（含微調位置）、新增 / 編輯、依天數上色、清單↔地圖連動 | 每種輸入都能建立地點；Nominatim 請求不超過每秒 1 次且不用於打字建議 |
 | 4 | 交通段：Transitous 路線查詢、方案選擇、分段明細、實際路徑顯示、時間與距離標籤、查無路線時的直線備援 | 薩爾斯堡市區兩點可查出步行與大眾運輸方案；查無路線時正確改畫直線並標「直線」 |
 | 5 | 離線：`build-offline.ps1` 與 manifest、線上 / 離線底圖切換、離線檔下載與更新、字型圖示打包、Firestore 離線快取、狀態指示、`docs/remote-rebuild.md` | **iPhone 飛航模式下**可看地圖、行程、詳情；可做 §8.1 允許的編輯，恢復網路後兩台裝置都同步到最新 |
@@ -689,7 +695,8 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | K | 位置修正 | 位置確認畫面提供「微調位置」（準星固定於中央、拖動地圖）；圖釘與已存標記仍不可拖曳（v0.3 決策的部分調整） | §7.4 |
 | L | 登入網域 | `authDomain` 採 `travel-map-ba5ce.web.app`、登入以 redirect 為主；主畫面 App 與邀請連結一律用 `web.app` 網址（PR 0 實測 `firebaseapp.com`＋redirect 在主畫面 App 收不到結果） | §6.3 |
 | M | 建立行程權限 | 限擁有者本人的 Google 帳號，Rules 以 UID 允許名單實作（不用 email）；只限制建立新行程，成員在行程內的操作不受影響 | §6 |
-| — | 邀請旅伴 | 邀請連結（7 天有效），不需輸入 email；最多 3 人；擁有者用 Google，旅伴可選 Google 或只用邀請碼（需在主畫面 App 內加入，可日後升級為 Google） | §6.2 |
+| N | 邀請使用次數 | 一個邀請只供一人使用：加入與刪除邀請在同一批次，Rules 檢查寫入後邀請已不存在（PR 2 Rules 審查發現：原設計可沿用他人留下的邀請碼，不需邀請碼即可加入）。未採用：邀請可重複使用並另記每位成員的邀請碼（被移除者在邀請有效期內仍可回來、轉傳的連結人人可用） | §6.2 |
+| — | 邀請旅伴 | 邀請連結（7 天有效、一人一個，見決策 N），不需輸入 email；最多 3 人；擁有者用 Google，旅伴可選 Google 或只用邀請碼（需在主畫面 App 內加入，可日後升級為 Google） | §6.2 |
 | — | 離線時刪除 | 地點、天數、照片的刪除在離線時停用 | §8.1 |
 | — | 同步衝突 | 欄位層級更新，同欄位後寫入者覆蓋 | §8.1 |
 | — | 旅途中補打包 | 經 Tailscale 遠端請 Claude Code 執行打包腳本 | §9.2 |
@@ -731,3 +738,4 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 - v1.5：旅伴可只用邀請碼加入（匿名登入）；清除快取的警告加強。
 - v1.6：短網址展開後以 Nominatim 地址定位取得座標（PR 0 第 9 項實測：iPhone 分享網址不含座標）；位置確認畫面加入準星式「微調位置」。
 - v1.7：PR 0 結案。`authDomain` 改用 `web.app`、登入以 redirect 為主（新增 §6.3，決策 L）；建立行程限擁有者 UID 允許名單（決策 M）；PR 2 驗收補上 Rules 測試與 iPhone 登入三種流程；§6.1 記錄 API key referrer 允許清單與 App Check 啟用狀態。
+- v1.8：邀請改為一人一個、用過即失效（決策 N，§5、§6.2）：加入與刪除邀請在同一批次，Rules 檢查寫入前存在、寫入後不存在（PR 2 Rules 審查發現可不帶邀請碼加入）；PR 2 驗收補上對應 Rules 測試。

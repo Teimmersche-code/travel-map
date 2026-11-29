@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import { precacheGlyphs, spriteFiles } from './src/map/basemap-assets.ts'
 
 const localServer = { port: 5173, strictPort: true }
+const rules = readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8')
+const creators = rules.match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)
+if (!creators) throw new Error('Trip creator list is missing from firestore.rules')
 const appIcons = [192, 512].map(size => ({
   src: `/icon-${size}.png`,
   sizes: `${size}x${size}`,
@@ -10,6 +14,7 @@ const appIcons = [192, 512].map(size => ({
 }))
 
 export default defineConfig({
+  define: { __TRIP_CREATORS__: JSON.stringify(JSON.parse(creators[1])) },
   server: localServer,
   preview: localServer,
   plugins: [

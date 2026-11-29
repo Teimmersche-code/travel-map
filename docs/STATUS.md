@@ -1,12 +1,12 @@
 # 專案狀態
 
 ## 目前階段
-**PR 1（專案骨架、PWA、底圖樣式）完成**（2026-11-28 驗收通過、合併至 `main`）。PR 0 已於 2026-11-28 合併（見 [技術驗證報告](spike-report.md)）。**下一個工作單位：PR 2**。
+**PR 2（登入、資料模型、Rules、行程 CRUD、邀請）驗收通過（2026-11-29），待合併 PR #4**。PR 0、PR 1 已於 2026-11-28 合併至 `main`（PR #2、#3）。
 
-- 規格書版本：`docs/SPEC.md` v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
+- 規格書版本：`docs/SPEC.md` v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
-- 工作分支：PR 1 的 `pr1-skeleton` 已合併（PR #3）。PR 2 分支 `pr2-auth` 由 Claude 自合併後的 `main` 建立，之後以該分支的本檔為準。
+- 工作分支：**`pr2-auth`**（2026-11-28 由 Claude 自合併 PR 1 後的 `main` 建立）。任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -15,14 +15,16 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 執行 PR 2**（[docs/tasks/pr2.md](tasks/pr2.md)，分支 `pr2-auth`）。
+**Claude 合併 PR #4（`pr2-auth` → `main`）**。2026-11-29 收尾時 Claude 的 GitHub 連線失效（git 403、gh 401），本次 STATUS 尚未 push、PR 未合併；擁有者在 Claude 設定重新連接 GitHub 後，Claude push 並合併。之後開新對話：PR 3 指令（先處理「待確認議題」中標示 PR 3 前的項目，尤其 Nominatim 跨裝置節流與 PR 3 觀察事項）。
+- Codex 本機 `git pull` 也出現 GitHub HTTP 401（2026-11-28 23:00），下次交付 Codex 前需在 Windows 重新登入 GitHub（`gh auth login`）。
+- 正式環境留有虛構「測試行程」（擁有者＋「旅伴測試」，後者已以第三個 Google 帳號保存身分），可供 PR 3 實測使用。測試帳號狀態：主帳號＝擁有者；第二帳號＝非成員 Google 身分；第三帳號＝「旅伴測試」；PR 0 的第三帳號舊身分已由擁有者於主控台刪除。
 
 ## 進度總覽
 | PR | 內容 | 狀態 |
 |---|---|---|
 | 0 | 技術驗證 | **完成**（2026-11-28 合併） |
 | 1 | 專案骨架、PWA、底圖樣式 | **完成**（2026-11-28 合併，PR #3） |
-| 2 | 登入、資料模型、Rules、邀請 | 未開始 |
+| 2 | 登入、資料模型、Rules、邀請 | **驗收通過**（2026-11-29，待合併 PR #4，分支 `pr2-auth`） |
 | 3 | 天數與地點 | 未開始 |
 | 4 | 交通段與路線 | 未開始 |
 | 5 | 離線 | 未開始 |
@@ -115,9 +117,7 @@ const firebaseConfig = {
 - **PR 3：底圖樣式再檢視**（PR 1 驗收時擁有者決定先接受現狀）：純底圖加上不熟悉的德文地名，擁有者無法判斷好不好用；等 PR 3 能加入實際地點後再看。Claude 觀察的兩點一併決定：① 維也納 z15 看不到 Stephansdom（z17 才出現；薩爾斯堡 z15 有 Salzburger Dom）；② 小噴泉、小水池名稱在 z15 顯示（例：Pegasusbrunnen、Amphibienteich），畫面略雜。修改只需動 `src/map/style-config.ts`。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
-- **PR 2：Google 登入一律加上 `prompt: 'select_account'`**（第 11 項 iPhone 觀察）：未設定時，Google 會自動沿用裝置上已登入的帳號、不讓使用者選擇；使用者有多個 Google 帳號時會綁錯帳號或連結失敗（`auth/credential-already-in-use`）。
 - **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
-- 第 11 項 iPhone 實測時，「從剪貼簿讀取」失敗（剪貼簿中不是邀請碼）時，擁有者起初以為按鈕沒有反應。錯誤訊息的位置可能不夠顯眼，PR 2 實作邀請流程時考慮。
 - **PR 3：短網址地址定位的改善（第 9 項 iPhone 重測觀察，擁有者決定留到 PR 3）**：
   - 沒有地址的地點（城鎮、湖、山）：分享內容只有名稱，且語言跟隨 Google Maps 設定（例：「奧地利哈爾施塔特」），OSM 中文名稱少，查無結果。可評估：擁有者把 iPhone 的 Google Maps 語言改為英文（設定 → Google Maps → 語言），使分享內容為拉丁字母名稱；或程式端改善全文搜尋（去除國名、簡繁轉換等）。
   - 多字街名切分錯誤：美泉宮切成名稱「美泉宮 Schönbrunner」、地址「Schloßstraße 47」（本次仍定位成功）。正式版需改進切分規則。
@@ -135,6 +135,11 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-29：**PR 2 驗收通過**。SPEC §10.1 PR 2 標準逐項：Rules Emulator 15 組 ✅（含決策 N 各項）；非成員無法讀取 ✅（Rules＋iPhone Safari 以非成員開行程網址）；旅伴以邀請加入 ✅（iPhone 主畫面 App 匿名加入，名單「邀請碼・今天」）；iPhone `web.app` 三種登入 ✅——redirect（擁有者）、popup（第二帳號，出現選帳號頁）、匿名以 redirect 連結 Google 後保留成員資格（第三帳號，名單改為「Google」），皆冷啟動後保持。PR 0 遺留議題 `select_account` 與剪貼簿錯誤訊息位置已於 PR 2 處理，自待確認議題移除。測試中觀察：Google 帳號一旦在本 App 登入或連結就會綁定一個身分，旅伴換用已綁定的帳號會出現「已綁定其他身分」（正確行為）。
+- 2026-11-29：**PR 2 iPhone 第 4 步改判通過，「修正 2」調查取消**：失敗原因是測試時貼了另一條較早的邀請連結（行程 ID 與「測試行程」不同），非程式問題；用行程設定「顯示連結」複製正確連結後，匿名旅伴加入成功。
+- 2026-11-28：**PR 2 iPhone 實測第 4 步失敗，暫停實測**：正式環境匿名旅伴以有效邀請加入被拒（`permission-denied`），擁有者端確認成員仍 1 人、邀請仍在；同畫面第二次按仍失敗，排除匿名登入時間差。交 Codex 調查（修正 2），先確認生效 Rules 版本，再於 Windows 正式環境重現，必要時以正式資料結構在 Emulator 執行 App 的 `joinTrip` 並看 Rules 覆蓋報告。
+- 2026-11-28：**PR 2 修正 1 的 Rules 複審通過**（commit `8d41f6a`）：`validInvite` 加上 `!existsAfter`、加入者只能在同一批次刪除自己使用的邀請、邀請 `createdAt` 容許快 5 分鐘；Emulator 15 組通過，含不帶邀請碼、未刪邀請、重用、被移除者重新加入、同碼與異碼並行。Codex 未對舊版 Rules 執行重現測試（任務檔第 1 步），新測試已直接涵蓋該攻擊路徑，Claude 接受此差異。可核准部署。
+- 2026-11-28：**PR 2 Rules 審查：部署暫停，邀請改為一人一個、用過即失效**（擁有者選 B；SPEC v1.8 決策 N）。發現：加入時 Rules 只檢查 `next.lastJoinCode`，加入者不寫此欄位即沿用上一位旅伴的有效邀請碼，不需要知道邀請碼就能加入（被移除者、拿過舊連結或看過行程網址的人皆可）。修法：加入與刪除邀請在同一批次，Rules 以 `existsAfter` 確認邀請已刪除。未採用：A 邀請可重複使用、另記每位成員的邀請碼（被移除者在有效期內仍可回來，轉傳的連結人人可用）。另修小問題：邀請 `createdAt` 容許比伺服器快 5 分鐘（手機時鐘誤差）。其餘 Rules 項目審查通過。Claude 環境無法下載 Firestore Emulator，本次為靜態審查；Codex 先寫重現測試確認漏洞。
 - 2026-11-28：**PR 1 驗收通過**（PR #3）：iPhone 加入主畫面成功、首次開啟約 1–2 秒（§11 目標 < 3 秒）；6 張截圖對照 §4.1 逐項符合；Service Worker 預先快取 20 筆、2.35 MB（Brotli 傳輸 0.76 MB），線上圖磚不進快取；三方署名顯示。**樣式由擁有者先接受現狀**，PR 3 有實際地點後再檢視（見待確認議題）；SPEC §10.1「確認樣式後才進入 PR 2」以此視為滿足。PR 1 部署已取代 PR 0 spike 頁面，Hosting 上的 `/tiles/*.pmtiles` 已移除（三個網址回 404）。
 - 2026-11-28：**成員名單的「最後上線時間」改為自動記錄**（擁有者選 A）：trips 新增 `memberLastSeen: { [uid]: timestamp }`（§5 原無此欄位），成員有網路時開啟行程，距上次超過 24 小時才寫一次；Rules 只允許改自己那筆且值須為伺服器時間。用途：旅伴換手機重新加入時，辨識可移除的舊身分。未採用：只記加入日期（無法分辨舊身分是否仍在使用）。依擁有者指示不另改 SPEC，記於本檔與 `docs/tasks/pr2.md`。
 - 2026-11-28：**匿名身分升級為 Google 後，`memberAuth` 改為 `'google'`**（擁有者選 A）。Rules 只允許成員把自己的值由 `'code'` 改為 `'google'`，且須為 Google 登入；附 Emulator 測試。未採用：維持 `'code'`（名單與實際登入方式不符）。
@@ -238,6 +243,18 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 1 階段 D 完成。依擁有者核准將 `8ae8ed6` 的建置發布至 `travel-map-ba5ce` Firebase Hosting。首頁、SPA 回退頁、Service Worker 與 20 筆預快取資產與本機建置一致，三個 PR 0 PMTiles 網址皆回傳 404。預快取原始大小 2,353,691 bytes，Hosting 實測 Brotli 回應本文合計 764,160 bytes。Chrome 已驗證正式底圖與 Service Worker，iPhone 實測及樣式確認待擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/)
 
+- 2026-11-28：PR 2 階段 A 完成。正式站使用同站 `web.app` Auth 網域、reCAPTCHA Enterprise 自動刷新、IndexedDB 登入持久化與 Firestore 多分頁持久快取。本機開發與預覽使用 `demo-travel-map` 的 Auth／Firestore Emulator。正式建置及既有六項測試通過。
+
+- 2026-11-28：PR 2 階段 B 已接上 Google redirect 登入、備用 popup、匿名連結 Google、成員加入方式同步及設定頁登出警告。Windows Chrome 使用本機 Auth Emulator，兩種登入都能在關頁重開後保留模擬帳號並登出。正式建置與六項既有測試通過；匿名連結後的名單同步仍待階段 C、D 整合驗證，iPhone 三項登入流程待實測。
+
+- 2026-11-28：PR 2 階段 C 完成。已依 §5 定義全部資料型別，正式 Rules 限擁有者（UID 末四碼 `FcO2`）以 Google 建立行程。Firestore Emulator 的 11 組測試全數通過，含非成員讀取、成員編輯、封存子集合、七天邀請、並行加入的三人上限、移除、最後上線與 Google 升級。建置通過。
+
+- 2026-11-28：PR 2 階段 D 完成部署前驗證。新增行程列表、行程設定、邀請與成員管理。最終建置、六項既有測試、11 組 Firestore Emulator 測試通過。Windows Chrome 以獨立身分驗證建立／編輯／刪除、分享與撤銷、剪貼簿失敗後手動加入、Google 加入、匿名 redirect 升級後兩個行程同步並重開、移除後禁止讀取，以及最近一次上線距今超過 24 小時才更新。刪除後已核對行程及邀請均不存在。Firebase CLI 確認目標為 `travel-map-ba5ce`；正式部署待擁有者核准，iPhone 實機待驗收。
+
+- 2026-11-28：PR 2 修正 1 已依 SPEC v1.8 決策 N 將加入行程與消耗單次邀請改為同一批次，邀請建立時間可容許手機快 5 分鐘。修正前驗證到合法加入後邀請仍存在，舊版省略邀請碼的越權情境僅經靜態審查。修正後建置、6 項一般測試與 15 組 Rules Emulator 測試通過。Windows Chrome 三個獨立身分確認 A 加入後邀請從清單消失、B 重用被拒、移除 A 後 A 重用也被拒，兩人都收到索取新邀請的提示。待 Claude 複審 Rules，尚未部署。
+
+- 2026-11-28：PR 2 已依擁有者核准發布至 `travel-map-ba5ce` 的 Firestore Rules 與 Hosting。部署分支版本為 `5d4df84`，與 Claude 複審通過的 `8d41f6a` 僅有進度文件差異。發布前建置、6 項一般測試與 15 組 Rules Emulator 測試全部通過。Firebase CLI 確認 Rules 編譯及發布成功、Hosting 新版生效。正式站首頁、帳號設定與邀請入口、Service Worker、Workbox 及 22 筆預快取資產皆與本機建置逐位元組相符。待擁有者依 [PR #4](https://github.com/Teimmersche-code/travel-map/pull/4) 完成 iPhone 五步實測。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
@@ -248,3 +265,4 @@ const firebaseConfig = {
 | 2026-11-26～27 | PR 0：第 1、2、3、5、6、7、9、10、11 項實機測試；交接流程修正 | 交接改為 repo 唯一依據、Claude 直接 push STATUS／SPEC；SPEC v1.6（短網址地址定位、微調位置）；第 9 項有條件通過、其餘通過；發現 iOS 分享網址格式、Google 自動沿用帳號（需 select_account）、Canvas JPEG 帶 EXIF、照片圖庫轉 JPEG 且含 GPS；App Check 金鑰建立並部署（未強制） |
 | 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |
 | 2026-11-28 | PR 1 指令與驗收（含提速） | 擁有者要求提速、不改 SPEC；PR 1 任務檔改由 Claude 直接寫入 repo；PR 2 議題提前定案（`memberAuth` 升級改 `'google'`、新增 `memberLastSeen`）並備妥 PR 2 指令；PR 1 當天完成部署與驗收，樣式待 PR 3 再檢視 |
+| 2026-11-28～29 | PR 2 驗收（部署前審 Rules、iPhone 實測） | Rules 審查發現可不帶邀請碼加入 → SPEC v1.8 邀請一人一個、用過即失效（決策 N）→ Codex 修正 1、Claude 複審通過、部署；iPhone 五步實測全部通過（第 4 步首次失敗為貼錯舊邀請連結，非程式問題）；PR 2 驗收通過，待合併 PR #4 |

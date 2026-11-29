@@ -7,15 +7,18 @@
     "dev": "vite",
     "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build",
     "test": "node --test test/*.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-travel-map \"node --test test/rules/*.test.mjs\"",
     "preview": "vite preview",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
+    "firebase": "12.19.0",
     "maplibre-gl": "5.24.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "playwright-core": "^1.58.0",

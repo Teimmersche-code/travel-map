@@ -19,3 +19,60 @@ body {
 .map .maplibregl-ctrl-attrib {
   line-height: 1.5;
 }
+
+.sheet {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  background: #f4f3ef;
+  color: #1c342e;
+  font: 1rem/1.55 system-ui, "PingFang TC", sans-serif;
+  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, calc((100% - 36rem) / 2)) max(1.5rem, env(safe-area-inset-bottom));
+}
+.sheet header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #bac7bf; }
+.sheet h1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 1.2em 0 .5em; }
+.sheet a { color: #25473f; }
+.sheet header a, .sheet summary, .sheet .action { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.sheet summary { display: list-item; align-content: center; width: fit-content; cursor: pointer; }
+.sheet button {
+  min-width: 44px; min-height: 44px; padding: .6em 1em; border: 1px solid #758a7d;
+  border-radius: .5rem; background: white; color: #25473f; font: inherit; cursor: pointer;
+}
+.sheet button.primary { background: #25473f; color: white; border-color: #25473f; }
+.sheet button:disabled { opacity: .55; cursor: wait; }
+.account-actions { display: grid; gap: .65rem; margin: 1.5rem 0; }
+.sheet [role="alert"] { color: #8b291b; border-left: .25rem solid currentColor; padding-left: .75rem; }
+.sheet { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.sheet > * { flex-shrink: 0; }
+.sheet header a { text-decoration: none; }
+.sheet header a:first-child { font-weight: 700; }
+.sheet h2 { font-size: 1.25rem; margin: .5rem 0; }
+.sheet section { padding-block: 1rem; }
+.sheet form, .sheet label, .bottom-actions, .share { display: grid; gap: .6rem; }
+.sheet form { margin: 1rem 0; gap: 1rem; }
+.sheet input:not([type=checkbox]) {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 46px; padding: .55rem .65rem;
+  color: #1c342e; border: 1px solid #758a7d; border-radius: .4rem; background: white; font: inherit;
+}
+.sheet label { min-width: 0; }
+.sheet label.check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.sheet :focus-visible, .map-nav a:focus-visible { outline: 3px solid #286a9b; outline-offset: 2px; }
+.bottom-actions { margin-top: auto; padding-top: 2rem; }
+.bottom-actions .account-actions { margin: 0; }
+.invite-entry > button { width: 100%; }
+.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.members, .trip-list { padding: 0; margin: .75rem 0; list-style: none; }
+.trip-list li { margin-bottom: .75rem; }
+.trip-list a { display: grid; gap: .25rem; border-left: .3rem solid #527969; border-radius: .35rem; background: white; padding: 1rem; text-decoration: none; }
+.trip-list strong { font-size: 1.2rem; }
+.trip-list span, .members small { color: #455b52; }
+.members li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; padding: .75rem 0; border-bottom: 1px solid #c3cec7; }
+.members small { display: block; }
+.sheet dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; }
+.sheet dd { margin: 0; }
+.share { margin: .75rem 0; }
+.sheet button.danger { color: #8b291b; border-color: #8b291b; margin-top: 2rem; }
+.map-nav { position: absolute; left: max(1rem, env(safe-area-inset-left)); bottom: calc(2rem + env(safe-area-inset-bottom)); display: flex; gap: 2px; }
+.map-nav a { align-content: center; min-height: 44px; padding-inline: 1rem; background: #25473f; color: white; text-decoration: none; font: 1rem system-ui; }
+.visit-error { position: fixed; top: env(safe-area-inset-top); z-index: 2; padding: .5rem; background: white; }
