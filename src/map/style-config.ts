@@ -1,6 +1,6 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
 
-type StyleValue = string | number | ExpressionSpecification
+type StyleValue = string | number | boolean | string[] | ExpressionSpecification
 
 interface LayerTuning {
   minzoom?: number
@@ -25,6 +25,17 @@ function label(minzoom: number, size: number | ExpressionSpecification, color: s
     paint: { 'text-color': color, 'text-halo-color': white, 'text-halo-width': 1 },
   }
 }
+
+const waterPointName: ExpressionSpecification = ['case', ['all', ['has', 'name:latin'], ['has', 'name:nonlatin']],
+  ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']],
+  ['coalesce', ['get', 'name:latin'], ['get', 'name'], ['get', 'name_en'], '']]
+const lowerWaterName: ExpressionSpecification = ['downcase', waterPointName]
+// The water_name points use class=lake for everything from fountains to lakes, with no area attribute.
+const smallWater: ExpressionSpecification = ['any', ['match', ['get', 'class'], ['pond', 'fountain'], true, false],
+  ...['brunnen', 'teich', 'tümpel', 'fountain', 'pond', 'fontaine'].map(
+    (word): ExpressionSpecification => ['in', word, lowerWaterName],
+  )]
+const waterPointLabel = label(0, ['interpolate', ['linear'], ['zoom'], 0, 10, 13, 12], waterText, 0.06)
 
 // OpenMapTiles ranks are local to a grid cell and differ greatly by category.
 export const poiMaxRank = {
@@ -51,7 +62,13 @@ export const layerTuning: Record<string, LayerTuning> = {
   landcover_wood: { minzoom: 10, paint: { 'fill-color': '#dce8dc' } },
   waterway: { paint: { 'line-color': water } },
   waterway_line_label: label(10, 12, waterText, 0.07),
-  water_name_point_label: label(0, ['interpolate', ['linear'], ['zoom'], 0, 10, 13, 12], waterText, 0.06),
+  water_name_point_label: {
+    ...waterPointLabel,
+    layout: {
+      ...waterPointLabel.layout,
+      'text-field': ['step', ['zoom'], ['case', smallWater, '', waterPointName], 17, waterPointName],
+    },
+  },
   water_name_line_label: label(7, 12, waterText, 0.07),
   'hill-name': label(12, 11, '#506851', 0.04),
   'park-name': label(14, 11, '#506851', 0.04),
@@ -107,5 +124,15 @@ export const layerTuning: Record<string, LayerTuning> = {
   label_country_2: { ...label(0, ['interpolate', ['linear'], ['zoom'], 2, 9, 5, 17], '#323c38'), maxzoom: 9 },
   label_country_1: { ...label(0, ['interpolate', ['linear'], ['zoom'], 1, 9, 4, 17], '#323c38'), maxzoom: 9 },
   'district-name': label(12.5, ['interpolate', ['linear'], ['zoom'], 13, 11, 17, 13], '#62706a', 0.16),
-  'landmark-name': label(13, 11, '#60686b', 0.02),
+  'landmark-name': {
+    ...label(13, 11, '#60686b', 0.02),
+    layout: {
+      'text-size': 11,
+      'text-letter-spacing': 0.02,
+      // The layer's filter already limits worship sites to cathedrals. Give them first placement.
+      'symbol-sort-key': ['match', ['get', 'class'], ['cathedral', 'place_of_worship'], 0, 1],
+      'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
+      'text-radial-offset': 1.3,
+    },
+  },
 }

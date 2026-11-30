@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
 import { useOnline } from './online'
@@ -8,11 +8,13 @@ import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
 import { offlineHint, type LocationResult } from '../places/search'
+import type { MapFocus } from '../map/TripMarkers'
 
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
+const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 
 export function TripWorkspace({ trip, uid, MapView }: {
-  trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void }>,
+  trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
 }) {
   const { days, error, pending: pendingDays } = useDays(trip.id)
   const [filter, setFilter] = useState<DayFilter>({ kind: 'all' })
@@ -24,17 +26,33 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [pending, setPending] = useState(0)
   const [placeError, setPlaceError] = useState('')
   const [placeId, setPlaceId] = useState<string>()
+  const [focus, setFocus] = useState<MapFocus>()
   const [expanded, setExpanded] = useState(true)
+  const panel = useRef<HTMLElement>(null)
   const online = useOnline()
   const editable = trip.status === 'active'
   const selected = filter.kind === 'day' ? days?.find(day => day.id === filter.id) : undefined
   const activeFilter = selected || filter.kind !== 'day' ? filter : { kind: 'all' } as const
-  const groups = placeGroups(places ?? [], days ?? [], activeFilter)
+  const kind = activeFilter.kind
+  const groups = useMemo(() => placeGroups(places ?? [], days ?? [], selected ?
+    { kind: 'day', id: selected.id } : { kind: kind === 'day' ? 'all' : kind }), [places, days, kind, selected])
   const place = mode === 'edit' || mode === 'relocate' ? places?.find(item => item.id === placeId) :
     groups.flatMap(group => group.rows).find(row => row.place.id === placeId)?.place
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
+  const selectMarker = useCallback((item: PlaceEntry) => {
+    setExpanded(true)
+    setPlaceId(item.id)
+    requestAnimationFrame(() => panel.current?.querySelector(`[data-place-id="${CSS.escape(item.id)}"]`)
+      ?.scrollIntoView({ block: 'nearest' }))
+    setFocus({ place: item })
+  }, [])
+  function selectRow(item: PlaceEntry) {
+    setPlaceId(item.id)
+    setFocus({ place: item })
+    requestAnimationFrame(() => panel.current?.querySelector('.place-detail')?.scrollIntoView({ block: 'nearest' }))
+  }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
   function chooseDay(next: DayFilter) {
     setFilter(next)
@@ -61,6 +79,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
     if (fields.category === 'lodging') setFilter({ kind: fields.checkInDate ? 'all' : 'candidates' })
     else setFilter(fields.dayId ? { kind: 'day', id: fields.dayId } : { kind: 'candidates' })
     setPlaceId(id)
+    setFocus({ place: fields })
     closeEditor()
   }
   async function saveEdit(fields: PlaceFields, initial: PlaceFields) {
@@ -75,7 +94,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
     closeEditor()
   }
   return <main className={'trip-workspace' + (expanded ? '' : ' panel-collapsed')}>
-    <aside className="trip-panel" aria-label="行程安排">
+    <aside ref={panel} className="trip-panel" aria-label="行程安排">
       <header><a href="/">我的行程</a><h1>{trip.name}</h1><a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
         <button className="panel-toggle" aria-expanded={expanded} aria-controls="trip-panel-content"
           onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>
@@ -110,7 +129,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
           remove={() => networkAction(() => {
             if (window.confirm(`確定刪除「${place.name}」？`)) write(deletePlace(trip.id, place.id), '無法刪除地點，請稍後重試。')
           })} />}
-        <PlaceList groups={groups} editable={editable} selected={placeId} select={item => setPlaceId(item.id)}
+        <PlaceList groups={groups} editable={editable} selected={placeId} select={selectRow}
           reorder={(rows, from, to) => {
             const changes = reorderGroup(rows, from, to)
             if (changes.length) write(reorderPlaces(trip.id, uid, changes), '無法調整地點順序，請稍後重試。')
@@ -118,7 +137,11 @@ export function TripWorkspace({ trip, uid, MapView }: {
       </>)}
       </div>
     </aside>
-    <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} /></Suspense>
+    <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} itinerary /></Suspense>
+      {map && days && places && <Suspense fallback={null}>
+        <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
+          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate'} select={selectMarker} />
+      </Suspense>}
       <span className="trip-network" role="status">{pending + pendingDays ? `有 ${pending + pendingDays} 筆未同步變更` : online ? '線上' : '離線'}</span>
     </div>
   </main>

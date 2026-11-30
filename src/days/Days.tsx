@@ -58,8 +58,10 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
       if (!window.confirm(`確定刪除「${day.title}」？${places.size} 個地點會移到候選清單。`)) return
       await deleteDay(trip.id, day.id, uid, places)
       choose({ kind: 'all' })
-    } catch {
-      setError('無法刪除天數，請確認網路與行程權限後重試。')
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message === 'places-changed'
+        ? '當日地點已變更，請重新確認後刪除。'
+        : '無法刪除天數，請確認網路與行程權限後重試。')
     } finally {
       setDeleting(false)
     }

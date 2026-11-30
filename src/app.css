@@ -155,6 +155,21 @@ body {
 .place-detail dt { color: #455b52; }
 .place-detail dd { margin: 0; }
 .place-note { white-space: pre-wrap; }
+.trip-marker {
+  isolation: isolate; display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; border: 0; background: transparent; color: white; font: 700 14px system-ui; cursor: pointer;
+}
+.trip-marker::before {
+  content: ''; position: absolute; z-index: -1; width: 27px; height: 27px; border: 2px solid #fff;
+  border-radius: 50%; box-shadow: 0 1px 4px #20352b80; background: var(--marker-color, #52605b);
+}
+.trip-marker.candidate-marker::before { width: 19px; height: 19px; background: #6e777a; }
+.trip-marker.lodging-marker::before {
+  width: 31px; height: 31px; border: 0; border-radius: 0; background: #34434a;
+  clip-path: polygon(50% 0, 100% 40%, 89% 40%, 89% 100%, 61% 100%, 61% 67%, 39% 67%, 39% 100%, 11% 100%, 11% 40%, 0 40%);
+}
+.trip-marker[aria-pressed=true] { filter: drop-shadow(0 0 3px #152722); z-index: 1; }
+.trip-marker:focus-visible { outline: 3px solid #286a9b; border-radius: 50%; }
 .trip-workspace:has(.map-crosshair) .trip-map::after {
   content: ''; position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: 32px; height: 32px; border: 2px solid #a8283f; border-radius: 50%; pointer-events: none;

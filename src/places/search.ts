@@ -92,9 +92,12 @@ const normalize = (value: string) => value.trim().replace(/\s+/g, ' ')
 export async function searchPlaces(text: string, view: MapView | undefined, signal: AbortSignal,
   source: Source = '名稱搜尋') {
   const params = new URLSearchParams({ ...geocoderOptions, q: normalize(text), limit: '10' })
-  if (view?.bounds && view.zoom > 2) {
-    const [west, south, east, north] = view.bounds
-    if (west >= -180 && east <= 180 && east > west) {
+  if (view?.bounds && view.zoom > 1) {
+    const [left, south, right, north] = view.bounds
+    const worldShift = 360 * Math.round(((left + right) / 2 - view.lng) / 360)
+    const west = Math.max(-180, left - worldShift)
+    const east = Math.min(180, right - worldShift)
+    if (right - left < 360 && east > west) {
       params.set('viewbox', [west, north, east, south].map(value => value.toFixed(4)).join(','))
       params.set('bounded', '0')
     }
@@ -173,9 +176,14 @@ export async function locateGoogle(value: string, view: MapView | undefined, sig
   search = searchPlaces, simplify = async (text: string) => (await import('./chinese.ts')).simplified(text)): Promise<LocationResult | undefined> {
   let url = fullMapsUrl(value)
   if (shortMapsUrl(value)) {
-    const response = await fetch(worker + '/resolve?url=' + encodeURIComponent(value), { signal })
-    if (!response.ok) throw new Error('shortlink')
-    url = fullMapsUrl(await response.text())
+    try {
+      const response = await fetch(worker + '/resolve?url=' + encodeURIComponent(value), { signal })
+      if (!response.ok) throw new Error('shortlink')
+      url = fullMapsUrl(await response.text())
+    } catch {
+      signal.throwIfAborted()
+      throw new Error('shortlink')
+    }
   }
   if (!url) return
   const point = parseMapsPlace(url.href)

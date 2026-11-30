@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, doc, getDocsFromServer, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Day, Place } from '../model'
@@ -37,13 +37,24 @@ export function dayPlaces(tripId: string, id: string) {
 }
 
 export async function deleteDay(tripId: string, id: string, uid: string, places: Awaited<ReturnType<typeof dayPlaces>>) {
-  const candidates = await getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', null)))
-  let order = candidates.docs.reduce((max, item) => Math.max(max, (item.data() as Place).order), -1)
-  const batch = writeBatch(db)
-  const affected = [...places.docs].sort((a, b) => Number(a.get('order')) - Number(b.get('order')))
-  for (const item of affected) {
-    batch.update(item.ref, { dayId: null, order: ++order, updatedAt: serverTimestamp(), updatedBy: uid })
+  const [current, candidates] = await Promise.all([
+    dayPlaces(tripId, id),
+    getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', null))),
+  ])
+  const confirmed = new Set(places.docs.map(item => item.id))
+  if (current.size !== confirmed.size || current.docs.some(item => !confirmed.has(item.id))) {
+    throw new Error('places-changed')
   }
-  batch.delete(dayRef(tripId, id))
-  await batch.commit()
+  const order = candidates.docs.reduce((max, item) => Math.max(max, (item.data() as Place).order), -1)
+  const ref = dayRef(tripId, id)
+  await runTransaction(db, async transaction => {
+    const [day, ...affected] = await Promise.all([transaction.get(ref), ...current.docs.map(item => transaction.get(item.ref))])
+    if (!day.exists()) return
+    if (affected.some(item => item.get('dayId') !== id)) throw new Error('places-changed')
+    affected.sort((a, b) => Number(a.get('order')) - Number(b.get('order')))
+    affected.forEach((item, index) => {
+      transaction.update(item.ref, { dayId: null, order: order + index + 1, updatedAt: serverTimestamp(), updatedBy: uid })
+    })
+    transaction.delete(ref)
+  })
 }
