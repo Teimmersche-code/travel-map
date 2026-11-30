@@ -9,10 +9,10 @@ import type { DayEntry } from './schedule'
 const daysRef = (tripId: string) => collection(tripRef(tripId), 'days')
 const dayRef = (tripId: string, id: string) => doc(daysRef(tripId), id)
 
-export function watchDays(tripId: string, receive: (days: DayEntry[]) => void, fail: () => void) {
-  return onSnapshot(daysRef(tripId), snapshot => receive(snapshot.docs.map(item => ({
+export function watchDays(tripId: string, receive: (days: DayEntry[], pending: number) => void, fail: () => void) {
+  return onSnapshot(daysRef(tripId), { includeMetadataChanges: true }, snapshot => receive(snapshot.docs.map(item => ({
     ...item.data() as Day, id: item.id,
-  }))), fail)
+  })), snapshot.docs.filter(item => item.metadata.hasPendingWrites).length), fail)
 }
 
 export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced?: DayEntry) {

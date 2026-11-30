@@ -8,9 +8,14 @@ export const categoryLabels: Record<Place['category'], string> = {
 }
 
 export function PlaceForm({ initial, days, save, cancel, editing = false }: {
-  initial: PlaceFields, days: DayEntry[], save: (fields: PlaceFields) => Promise<void>, cancel: () => void, editing?: boolean,
+  initial: PlaceFields, days: DayEntry[], save: (fields: PlaceFields, original: PlaceFields) => Promise<void>, cancel: () => void, editing?: boolean,
 }) {
-  const [fields, setFields] = useState(initial)
+  const [original] = useState<PlaceFields>(() => ({
+    name: initial.name, lat: initial.lat, lng: initial.lng, category: initial.category, dayId: initial.dayId, order: initial.order,
+    plannedTime: initial.plannedTime, stayMinutes: initial.stayMinutes, note: initial.note, hours: initial.hours, price: initial.price,
+    links: initial.links, checkInDate: initial.checkInDate, checkOutDate: initial.checkOutDate,
+  }))
+  const [fields, setFields] = useState(original)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const lodging = fields.category === 'lodging'
@@ -30,7 +35,7 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
     setSaving(true)
     try {
       await save({ ...fields, name: fields.name.trim(), dayId: lodging ? null : fields.dayId,
-        checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null })
+        checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null }, original)
     } catch (error) {
       setError(error instanceof Error && error.message === '此功能需要網路' ? error.message : '無法儲存地點，請確認行程權限後重試。')
       setSaving(false)

@@ -9,9 +9,10 @@ export type DayFilter = { kind: 'all' | 'candidates' } | { kind: 'day', id: stri
 export function useDays(tripId: string) {
   const [days, setDays] = useState<DayEntry[]>()
   const [error, setError] = useState('')
-  useEffect(() => watchDays(tripId, days => setDays(sortedDays(days)),
+  const [pending, setPending] = useState(0)
+  useEffect(() => watchDays(tripId, (days, count) => { setDays(sortedDays(days)); setPending(count) },
     () => setError('無法讀取天數，請確認網路與行程權限。')), [tripId])
-  return { days, error }
+  return { days, error, pending }
 }
 
 export function DayTabs({ days, filter, choose }: {
