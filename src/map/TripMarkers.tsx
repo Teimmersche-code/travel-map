@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { PlaceEntry } from '../places/data'
 import type { PlaceGroup } from '../places/itinerary'
 import type { Coordinates } from '../places/google-maps'
+import { fitTopPadding, measureSafeAreaBottom } from './fit-padding'
 
 export type MapFocus = { place: Coordinates }
 
@@ -18,7 +19,8 @@ function visiblePlaces(groups: PlaceGroup[]) {
 }
 
 function frameMap(map: Map, places: PlaceEntry[]) {
-  const { clientWidth, clientHeight } = map.getContainer()
+  const container = map.getContainer()
+  const { clientWidth, clientHeight } = container
   const animate = motion()
   if (!places.length) {
     const zoom = Math.log2(Math.max(128, Math.min(clientWidth, clientHeight * 2)) / 540)
@@ -45,7 +47,8 @@ function frameMap(map: Map, places: PlaceEntry[]) {
   for (const place of places) bounds.extend([place.lng < west ? place.lng + 360 : place.lng, lat(place.lat)])
   const horizontal = Math.min(46, clientWidth / 6)
   const vertical = Math.min(46, clientHeight / 6)
-  map.fitBounds(bounds, { padding: { left: horizontal, right: horizontal, top: vertical, bottom: vertical * 1.4 },
+  const top = fitTopPadding(vertical, container.getBoundingClientRect(), measureSafeAreaBottom(container.ownerDocument))
+  map.fitBounds(bounds, { padding: { left: horizontal, right: horizontal, top, bottom: vertical * 1.4 },
     maxZoom: 15, duration: animate ? 500 : 0 })
 }
 

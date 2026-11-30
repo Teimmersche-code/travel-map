@@ -270,6 +270,8 @@ const firebaseConfig = {
 
 - 2026-11-30：PR 3 依擁有者核准，已將 `pr3-places` 的 `e398b1d` 部署至 `travel-map-ba5ce` 的 Firestore Rules 與 Hosting。該版與 `2de5d4f` 的差異為 STATUS。部署前正式建置、App 13 項、Worker 20 項與 Rules Emulator 20 項全數通過。Firebase 確認 Rules 編譯與發布成功、Hosting 新版已生效。正式站六個入口、25 個預快取項目、Service Worker、Workbox 與按需載入的簡繁轉換資產逐位元組符合本機建置。iPhone 主畫面 App 與飛航模式實測待擁有者依 [PR #6](https://github.com/Teimmersche-code/travel-map/pull/6) 的七步驗收。[正式站](https://travel-map-ba5ce.web.app/)
 
+- 2026-11-30：PR 3 修正 1 調整多個地點自動縮放的上方邊距。以 `env(safe-area-inset-top)` 量測上方安全區域，只將與地圖容器實際重疊的高度加到原邊距。其他邊距、最高 zoom 15、動畫與前往單一地點的行為沿用原設定。正式建置與 15 項 App 測試通過。Windows Chrome 以模擬安全區域確認四種重疊情形的 `fitBounds` 邊距與標記位置。已核對 Firebase 專案及 Hosting 站點皆為 `travel-map-ba5ce`，待擁有者核准僅部署 Hosting，之後在 iPhone 主畫面 App 複驗。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
