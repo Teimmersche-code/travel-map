@@ -268,6 +268,8 @@ const firebaseConfig = {
 
 - 2026-11-30：PR 3 階段 F 完成代表色與順序標記、住宿房屋、候選灰色無數字標記、地圖視角及清單連動。Chrome 實測兩城主教堂於 z15 顯示，噴泉／小水池延至 z17，另存 8 張對照與 1 張色票。Photon 五組新舊流程皆 HTTP 200。Chrome 搭配 Emulator 通過四種新增、位置微調、日期警示、排序、離線編輯同步、刪除天數移動地點及標記連動。正式建置、App 13 項、Worker 20 項、Rules Emulator 20 項通過。Firebase 目標確認為 `travel-map-ba5ce`，Rules 與 Hosting 等候擁有者核准。
 
+- 2026-11-30：PR 3 依擁有者核准，已將 `pr3-places` 的 `e398b1d` 部署至 `travel-map-ba5ce` 的 Firestore Rules 與 Hosting。該版與 `2de5d4f` 的差異為 STATUS。部署前正式建置、App 13 項、Worker 20 項與 Rules Emulator 20 項全數通過。Firebase 確認 Rules 編譯與發布成功、Hosting 新版已生效。正式站六個入口、25 個預快取項目、Service Worker、Workbox 與按需載入的簡繁轉換資產逐位元組符合本機建置。iPhone 主畫面 App 與飛航模式實測待擁有者依 [PR #6](https://github.com/Teimmersche-code/travel-map/pull/6) 的七步驗收。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
