@@ -252,6 +252,8 @@ const firebaseConfig = {
 
 - 2026-11-28：PR 2 已依擁有者核准發布至 `travel-map-ba5ce` 的 Firestore Rules 與 Hosting。部署分支版本為 `5d4df84`，與 Claude 複審通過的 `8d41f6a` 僅有進度文件差異。發布前建置、6 項一般測試與 15 組 Rules Emulator 測試全部通過。Firebase CLI 確認 Rules 編譯及發布成功、Hosting 新版生效。正式站首頁、帳號設定與邀請入口、Service Worker、Workbox 及 22 筆預快取資產皆與本機建置逐位元組相符。待擁有者依 [PR #4](https://github.com/Teimmersche-code/travel-map/pull/4) 完成 iPhone 五步實測。[正式站](https://travel-map-ba5ce.web.app/)
 
+- 2026-11-30：PR 3 階段 A 已完成本機實作。正式 `worker/` 沿用短網址解析，新增 Nominatim 搜尋與反查、全域 SQLite Durable Object 節流、30 天快取、UTC 每日上限與遠端設定。Worker 測試 20/20、App 測試 6/6 與正式建置通過。本機 workerd 以模擬上游驗證 RPC 與 SQLite，4 個請求共送出 2 次，其餘共用結果。待擁有者核准部署前檢查與 Worker 部署，再以正式站 Origin 查詢 `Salzburger Dom`；該項通過後才進入階段 B。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
