@@ -15,6 +15,12 @@ const code = 'AAAAAAAAAAAAAAAAAAAAAQ'
 const otherCode = 'BBBBBBBBBBBBBBBBBBBBBA'
 const thirdCode = 'CCCCCCCCCCCCCCCCCCCCCA'
 const week = 7 * 86400000
+const makeDay = () => ({ title: '星港散步', date: null, color: '#22aaBB', order: 0 })
+const makePlace = (uid = owner) => ({
+  name: '月光展館', lat: 12, lng: 34, category: 'sight', dayId: null, order: 0,
+  plannedTime: null, stayMinutes: null, note: '', hours: '', price: '', links: [],
+  checkInDate: null, checkOutDate: null, updatedBy: uid, updatedAt: serverTimestamp(),
+})
 let env
 const login = (uid, provider = 'google.com') => env.authenticatedContext(uid, {
   firebase: { sign_in_provider: provider, identities: {} },
@@ -116,8 +122,9 @@ test('members can edit trip details and active subcollections, photos remain rea
   await assertFails(setDoc(doc(trip(db), 'places/p/photos/photo'), { order: 0 }))
   for (const path of ['days/d', 'places/p', 'legs/l']) {
     const ref = doc(trip(db), path)
-    await assertSucceeds(setDoc(ref, { order: 0 }))
-    await assertSucceeds(updateDoc(ref, { order: 1 }))
+    const isPlace = path === 'places/p'
+    await assertSucceeds(setDoc(ref, isPlace ? makePlace(guest) : path === 'days/d' ? makeDay() : { order: 0 }))
+    await assertSucceeds(updateDoc(ref, isPlace ? { order: 1, updatedAt: serverTimestamp() } : { order: 1 }))
     await assertSucceeds(deleteDoc(ref))
   }
   await issue(otherCode)
@@ -247,4 +254,75 @@ test('two people presenting one invitation concurrently admit exactly one member
   const winner = results[0].status === 'fulfilled' ? guest : outsider
   assert.deepEqual((await getDoc(trip(db))).data().memberUids, [owner, winner])
   assert.equal((await getDoc(invite(db))).exists(), false)
+})
+
+test('day writes require the four specified fields and a calendar date or null', async () => {
+  const ref = doc(trip(login(owner)), 'days/d')
+  await assertSucceeds(setDoc(ref, makeDay()))
+  await assertSucceeds(updateDoc(ref, { date: '2028-02-29', title: '月'.repeat(100) }))
+  for (const patch of [{ date: '2027-02-29' }, { date: '2027-00-04' }, { date: 0 },
+    { title: '月'.repeat(101) }, { title: null }, { color: 'orange' }, { color: '#fff' },
+    { order: '1' }, { extra: true }, { date: deleteField() }]) {
+    await assertFails(updateDoc(ref, patch))
+  }
+})
+
+test('place fields enforce coordinates, categories, text limits, time, attribution and schema', async () => {
+  const ref = doc(trip(login(owner)), 'places/p')
+  const valid = makePlace()
+  await assertSucceeds(setDoc(ref, valid))
+  for (const category of ['sight', 'food', 'cafe', 'shop', 'lodging', 'station', 'other']) {
+    await assertSucceeds(updateDoc(ref, { category, updatedAt: serverTimestamp() }))
+  }
+  await assertSucceeds(updateDoc(ref, { lat: -90, lng: 180, plannedTime: '23:59', stayMinutes: 45,
+    dayId: 'fictional-day', updatedAt: serverTimestamp() }))
+  for (const patch of [
+    { name: '' }, { name: 'a'.repeat(201) }, { lat: 90.01 }, { lat: -91 }, { lat: '0' },
+    { lng: 181 }, { lng: -180.01 }, { category: 'unknown' }, { dayId: 4 }, { order: null },
+    { plannedTime: '24:01' }, { plannedTime: 3 }, { stayMinutes: -1 }, { stayMinutes: '30' },
+    { hours: 'a'.repeat(1001) }, { price: 'a'.repeat(501) }, { note: 'a'.repeat(5001) },
+    { checkInDate: '2027-04-01' }, { checkOutDate: '2027-04-02' }, { extra: true },
+    { updatedAt: Timestamp.fromMillis(0) }, { updatedBy: guest }, { links: deleteField() },
+  ]) await assertFails(updateDoc(ref, { updatedAt: serverTimestamp(), ...patch }))
+  await assertFails(updateDoc(ref, { name: '新名稱' }))
+})
+
+test('lodging can be unscheduled or use ordered stay dates, independent of days', async () => {
+  const ref = doc(trip(login(owner)), 'places/p')
+  const lodging = { ...makePlace(), category: 'lodging' }
+  await assertSucceeds(setDoc(ref, lodging))
+  await assertSucceeds(setDoc(ref, { ...lodging, checkInDate: '2028-02-29', checkOutDate: '2028-03-02' }))
+  for (const change of [{ dayId: 'fictional-day' }, { checkInDate: '2027-02-29' },
+    { checkOutDate: 1 }, { checkInDate: '2028-03-03', checkOutDate: '2028-03-02' }]) {
+    await assertFails(setDoc(ref, { ...lodging, ...change }))
+  }
+})
+
+test('validates all twenty links, including their fields and URLs', async () => {
+  const ref = doc(trip(login(owner)), 'places/p')
+  const links = Array.from({ length: 20 }, (_, i) => ({ label: '參考', url: (i % 2 ? 'https' : 'http') + '://fixture.example/' + i }))
+  await assertSucceeds(setDoc(ref, { ...makePlace(), links }))
+  for (const bad of [links.concat(links[0]), {}, ['url'], [{ url: 'https://fixture.example' }],
+    [{ ...links[0], extra: 3 }], [{ ...links[0], label: 'a'.repeat(101) }],
+    [{ ...links[0], url: 'https://fixture.example/' + 'a'.repeat(2048) }]]) {
+    await assertFails(setDoc(ref, { ...makePlace(), links: bad }))
+  }
+  for (let i = 0; i < links.length; i++) {
+    await assertFails(setDoc(ref, { ...makePlace(), links: links.with(i, { label: '參考', url: 'ftp://fixture.example/' }) }))
+  }
+})
+
+test('nonmembers and members of archived trips cannot write valid day or place documents', async () => {
+  for (const [path, fields] of [['days/d', makeDay()], ['places/p', makePlace(outsider)]]) {
+    await assertFails(setDoc(doc(trip(login(outsider)), path), fields))
+  }
+  const db = login(owner)
+  await assertSucceeds(setDoc(doc(trip(db), 'days/d'), makeDay()))
+  await assertSucceeds(setDoc(doc(trip(db), 'places/p'), makePlace()))
+  await seed(db => updateDoc(trip(db), { status: 'archived' }))
+  for (const [path, fields] of [['days/d', makeDay()], ['places/p', makePlace()]]) {
+    await assertFails(setDoc(doc(trip(db), path + '2'), fields))
+    await assertFails(updateDoc(doc(trip(db), path), fields))
+    await assertFails(deleteDoc(doc(trip(db), path)))
+  }
 })

@@ -1,11 +1,12 @@
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, onSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { AccountActions } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, type TripEntry } from './data'
 import { inviteLink } from './invite'
 import { TripForm } from './TripForm'
+import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
@@ -120,10 +121,7 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">正在讀取行程…</p>}</main>
   return <>{visitError && <div className="visit-error" role="status">最後上線時間尚未同步。</div>}
-    {settings ? <TripSettings trip={trip} user={user} /> : <>
-      <Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense>
-      <nav className="map-nav" aria-label="行程導覽"><a href="/">我的行程</a><a href={'/trips/' + id + '/settings'}>行程設定</a></nav>
-    </>}
+    {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id} trip={trip} uid={user.uid} MapView={TravelMap} />}
   </>
 }
 export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {

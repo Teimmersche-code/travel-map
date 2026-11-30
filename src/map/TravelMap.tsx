@@ -9,7 +9,7 @@ const attribution = [
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
 ].join(' · ')
 
-export default function TravelMap() {
+export default function TravelMap({ onReady, itinerary = false }: { onReady?: (map: Map) => void, itinerary?: boolean }) {
   const container = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -17,14 +17,19 @@ export default function TravelMap() {
     const map = new Map({
       container: element,
       style: buildStyle(),
-      center: [13.0440, 47.7995],
-      zoom: 15,
-      hash: 'map',
+      center: [0, 0],
+      zoom: 0,
+      minZoom: -2,
+      hash: itinerary ? false : 'map',
       attributionControl: { compact: false, customAttribution: attribution },
     })
     map.once('idle', () => element.setAttribute('aria-busy', 'false'))
-    return () => map.remove()
-  }, [])
+    const observer = new ResizeObserver(() => map.resize())
+    observer.observe(element)
+    onReady?.(map)
+    return () => { observer.disconnect(); map.remove() }
+  }, [onReady, itinerary])
 
-  return <main ref={container} className="map" aria-label="旅遊地圖" aria-busy="true" />
+  const Element = itinerary ? 'section' : 'main'
+  return <Element ref={container} className="map" aria-label="旅遊地圖" aria-busy="true" />
 }

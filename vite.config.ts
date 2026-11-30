@@ -41,6 +41,7 @@ export default defineConfig({
           ...precacheGlyphs,
           ...spriteFiles,
         ],
+        globIgnores: ['**/chinese-*.js'],
         navigateFallbackDenylist: [/^\/__\//, /^\/tiles\//],
         runtimeCaching: [{
           urlPattern: ({ sameOrigin, url }) => sameOrigin &&
