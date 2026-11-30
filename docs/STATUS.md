@@ -15,8 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**擁有者交付 PR 3 給 Codex**：先在 Windows 執行 `gh auth login`，再把短指令貼給 Codex（Sol 或 Astra 高；任務檔指定階段 A、B 用 Astra）。Codex 階段 A 部署 Worker 後會先實測 Nominatim 是否封鎖 Cloudflare，失敗會停下回報。
-- Codex 本機 GitHub 憑證於 2026-11-28 失效（HTTP 401）。帳號已恢復，下次交付 Codex 前請擁有者在 Windows 執行 `gh auth login` 重新登入。
+**Codex 執行 PR 3 階段 C–F**（A、B 已完成並經 Claude 審查；Worker 已部署）。Codex 完成後開 PR，並請擁有者核准 Rules＋Hosting 部署；之後開新對話「接續：PR 3 驗收」，Claude 依 SPEC §10.1 與任務檔逐項檢查、提供 iPhone 測試清單。
 - 正式環境留有虛構「測試行程」（擁有者＋「旅伴測試」，後者已以第三個 Google 帳號保存身分），可供 PR 3 實測使用。測試帳號狀態：主帳號＝擁有者；第二帳號＝非成員 Google 身分；第三帳號＝「旅伴測試」；PR 0 的第三帳號舊身分已由擁有者於主控台刪除。
 
 ## 進度總覽
@@ -271,3 +270,4 @@ const firebaseConfig = {
 | 2026-11-27～28 | PR 0 收尾：第 8 項強制驗證與結案議題 | 第 8 項通過：強制前指標無異常 → 匿名身分 REST 對照 404→403 → 強制後正式站三項讀寫成功 → 離線修改關 App 隔 >70 分鐘重開同步成功；決定 authDomain 採 `web.app`、新增行程限擁有者、PR 0 後 Rules 改回全部拒絕並由 AI 刪除測試資料；API key referrer 限制已設定並驗證。PR 0 的 11 項驗證全部完成 |
 | 2026-11-28 | PR 1 指令與驗收（含提速） | 擁有者要求提速、不改 SPEC；PR 1 任務檔改由 Claude 直接寫入 repo；PR 2 議題提前定案（`memberAuth` 升級改 `'google'`、新增 `memberLastSeen`）並備妥 PR 2 指令；PR 1 當天完成部署與驗收，樣式待 PR 3 再檢視 |
 | 2026-11-28～29 | PR 2 驗收（部署前審 Rules、iPhone 實測） | Rules 審查發現可不帶邀請碼加入 → SPEC v1.8 邀請一人一個、用過即失效（決策 N）→ Codex 修正 1、Claude 複審通過、部署；iPhone 五步實測全部通過（第 4 步首次失敗為貼錯舊邀請連結，非程式問題）；PR 2 驗收通過；GitHub 帳號遭標記（強制重設密碼後），11/30 恢復後合併 PR #4 |
+| 2026-11-30 | PR 3 前待確認議題、PR 3 指令、階段 A／B 審查 | SPEC v1.9–v2.5（決策 O–V）：Nominatim 經 Worker 統一節流、搜尋結果當地名＋繁中、地圖顯示範圍、打字建議重排、短網址與完整網址名稱切分、離線日期重複事後提示、刪除天數地點移到候選；底圖兩點先修；建 `pr3-places` 與任務檔；Codex 階段 A 部署後 Nominatim 未封鎖 Cloudflare，A、B 審查通過 |
