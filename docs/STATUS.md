@@ -254,6 +254,8 @@ const firebaseConfig = {
 
 - 2026-11-30：PR 3 階段 A 已完成本機實作。正式 `worker/` 沿用短網址解析，新增 Nominatim 搜尋與反查、全域 SQLite Durable Object 節流、30 天快取、UTC 每日上限與遠端設定。Worker 測試 20/20、App 測試 6/6 與正式建置通過。本機 workerd 以模擬上游驗證 RPC 與 SQLite，4 個請求共送出 2 次，其餘共用結果。待擁有者核准部署前檢查與 Worker 部署，再以正式站 Origin 查詢 `Salzburger Dom`；該項通過後才進入階段 B。
 
+- 2026-11-30：PR 3 階段 A 已通過。核對帳號內 4 個 Workers 與既有目標後，依擁有者核准在 `worker/` 以 Wrangler 4.168.0 部署 `d585f31` 至 `travel-map-shortlink`，版本 ID 為 `27d00fc4-7d79-4937-98a3-6f8dd1b1c74b`。部署後帶正式站 Origin 經 Worker 查詢一次 `Salzburger Dom`，HTTP 200、CORS 允許正式站，傳回 Domplatz 1A 的同名地標（47.7978459, 13.0466232）。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
