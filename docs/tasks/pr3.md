@@ -1,6 +1,6 @@
-# 任務：PR 3 天數與地點（docs/SPEC.md §10.1 PR 3，SPEC v2.3）
+# 任務：PR 3 天數與地點（docs/SPEC.md §10.1 PR 3，SPEC v2.4）
 
-開始前先讀 `AGENTS.md`、`docs/SPEC.md`（§3.1、§5、§6、§7.2、§7.3、§7.4、§7.8、§8.1、§11、§12 決策 J、K、O–T）、`docs/STATUS.md`、`docs/spike-report.md` 第 6、9、10 項，以及 PR 0 可沿用的程式：`spike/worker/`（短網址 Worker 與 8 項單元測試）、`spike/src/google-maps.ts`、`spike/src/nominatim-search.ts`、`spike/src/search-support.ts`、`spike/src/photon-test.tsx`。spike 程式只作參考，搬進正式程式時要整理並補測試。
+開始前先讀 `AGENTS.md`、`docs/SPEC.md`（§3.1、§5、§6、§7.2、§7.3、§7.4、§7.8、§8.1、§11、§12 決策 J、K、O–U）、`docs/STATUS.md`、`docs/spike-report.md` 第 6、9、10 項，以及 PR 0 可沿用的程式：`spike/worker/`（短網址 Worker 與 8 項單元測試）、`spike/src/google-maps.ts`、`spike/src/nominatim-search.ts`、`spike/src/search-support.ts`、`spike/src/photon-test.tsx`。spike 程式只作參考，搬進正式程式時要整理並補測試。
 
 本 PR **不做**：交通段與「從這裡出發 →」（PR 4）、離線底圖切換與完整的離線驗收（PR 5）、照片與「準備離線」（PR 6）、可拖曳的三段式 iPhone 底部面板、封存、匯出 / 匯入（PR 7）。
 
@@ -52,6 +52,7 @@
 2. 天數切換列：「全部」→ 已排日期（依日期排序，顯示「3/11（三）」＋標題）→ 未排日期（依 `order` 排序，虛線外框）→ 候選清單。行程沒有日期時，不顯示日期相關欄位。
 3. 排入日期、對調日期、移回未排日期，依 §7.8「操作」實作。排入的日期已有其他天數時，提供「對調」與「取消」。日期限定在行程期間內；行程沒有日期時可選任一天。
 4. **刪除天數時，該天的地點移到候選清單**，確認對話框寫明「N 個地點會移到候選清單」。
+5. **離線造成的日期重複（SPEC v2.4 決策 U，§7.8）**：排入、對調前依本機資料檢查是否已被占用；同步後同一日期有兩個天數時，天數切換列標示 ⚠️，點選後提示並提供「移回未排日期」「改日期」。不新增資料結構與 Rules 檢查。補單元測試（偵測重複的邏輯）。
 
 ## 階段 D：新增地點（§7.4）
 1. **單一輸入框**，自動判斷輸入內容：完整網址（決策 T）、短網址（決策 J、S）、名稱或地址文字。收合區提供「其他方式：輸入座標」。
