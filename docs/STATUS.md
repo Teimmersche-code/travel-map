@@ -3,10 +3,10 @@
 ## 目前階段
 **PR 2 完成**（2026-11-30 合併至 `main`，PR #4）。下一個：PR 3（天數與地點）。PR 0、PR 1 已於 2026-11-28 合併（PR #2、#3）。
 
-- 規格書版本：`docs/SPEC.md` v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
+- 規格書版本：`docs/SPEC.md` v1.9（2026-11-30：Nominatim 改經 Cloudflare Worker 代理，決策 O）；v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
-- 工作分支：目前無（PR 3 開始時由 Claude 從 `main` 建立）。PR 2 任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
+- 工作分支：`pr3-places`（2026-11-30 由 Claude 從 `main` 建立，PR 3 前議題討論中；規格變更先 push 於此，PR 3 合併時一併進 `main`）。PR 2 任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
 
 ## 交接規則（2026-11-26 起）
 - **唯一的進度依據是 repo 上的這份檔案**。PR 進行中以上方記載的工作分支為準。Claude 專案知識只同步 `main`，PR 期間可能是舊版，不作為進度依據。
@@ -117,7 +117,6 @@ const firebaseConfig = {
 - **PR 3：底圖樣式再檢視**（PR 1 驗收時擁有者決定先接受現狀）：純底圖加上不熟悉的德文地名，擁有者無法判斷好不好用；等 PR 3 能加入實際地點後再看。Claude 觀察的兩點一併決定：① 維也納 z15 看不到 Stephansdom（z17 才出現；薩爾斯堡 z15 有 Salzburger Dom）；② 小噴泉、小水池名稱在 z15 顯示（例：Pegasusbrunnen、Amphibienteich），畫面略雜。修改只需動 `src/map/style-config.ts`。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
-- **SPEC §7.4 Nominatim 跨裝置節流（PR 3 前討論）**：§7.4 要求「所有使用者合計每秒最多 1 次」（與 OSMF 政策一致，上限以整個應用程式計），但做法寫「前端節流」，只能管住單一裝置。PR 0 第 6 項為擁有者單一裝置測試，維持瀏覽器直連與本機節流。正式版是否改經共用節流入口（例如 Cloudflare Worker），取捨已記於 spike-report.md。
 - **PR 3：短網址地址定位的改善（第 9 項 iPhone 重測觀察，擁有者決定留到 PR 3）**：
   - 沒有地址的地點（城鎮、湖、山）：分享內容只有名稱，且語言跟隨 Google Maps 設定（例：「奧地利哈爾施塔特」），OSM 中文名稱少，查無結果。可評估：擁有者把 iPhone 的 Google Maps 語言改為英文（設定 → Google Maps → 語言），使分享內容為拉丁字母名稱；或程式端改善全文搜尋（去除國名、簡繁轉換等）。
   - 多字街名切分錯誤：美泉宮切成名稱「美泉宮 Schönbrunner」、地址「Schloßstraße 47」（本次仍定位成功）。正式版需改進切分規則。
@@ -135,6 +134,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-30：**Nominatim 改經 Cloudflare Worker 代理**（擁有者選 B；SPEC v1.9 決策 O）。Claude 重新查證 OSMF 政策：每秒 1 次以整個 App 計；另要求 App 能依 OSMF 要求隨時切換服務、且不需更新軟體；建議架設代理並快取。做法：沿用 `travel-map-shortlink` Worker 新增 `search`、`reverse` 路由；Durable Object 統一節流（間隔 1.1 秒、排隊逾 5 秒回忙碌）；共用快取 30 天；每日上限 1,000 次；Worker 環境變數控制啟用與上游端點；前端不可退回直連。Durable Object 已確認可用於 Workers 免費方案（超額只會失敗、不收費）。風險：Nominatim 可能封鎖 Cloudflare IP，PR 3 第一步實測。未採用：A 維持直連（無法保證合計、停用需重新部署）、C 直連加遠端開關（仍無法保證合計）。
 - 2026-11-30：**PR #4 合併，PR 2 完成**。GitHub 帳號事件：2026-11-28 GitHub 偵測可疑登入、強制重設密碼並標記帳號（flagged），Claude 與 Codex 的授權全數失效（git 403／401），收尾 commit 暫存於專案文件；擁有者重設密碼、啟用 2FA、檢查安全紀錄與主機掃描後，以申訴工單 #5071926 申請，11/30 恢復。預防：登入 GitHub 時避免 VPN 跨國節點、保存 2FA 恢復碼、主機定期完整掃描、token 採單一 repo 且有期限的 fine-grained token；之後 push 失敗時，Claude 一律先把變更存入專案文件，避免進度卡在單一對話。
 - 2026-11-29：**PR 2 驗收通過**。SPEC §10.1 PR 2 標準逐項：Rules Emulator 15 組 ✅（含決策 N 各項）；非成員無法讀取 ✅（Rules＋iPhone Safari 以非成員開行程網址）；旅伴以邀請加入 ✅（iPhone 主畫面 App 匿名加入，名單「邀請碼・今天」）；iPhone `web.app` 三種登入 ✅——redirect（擁有者）、popup（第二帳號，出現選帳號頁）、匿名以 redirect 連結 Google 後保留成員資格（第三帳號，名單改為「Google」），皆冷啟動後保持。PR 0 遺留議題 `select_account` 與剪貼簿錯誤訊息位置已於 PR 2 處理，自待確認議題移除。測試中觀察：Google 帳號一旦在本 App 登入或連結就會綁定一個身分，旅伴換用已綁定的帳號會出現「已綁定其他身分」（正確行為）。
 - 2026-11-29：**PR 2 iPhone 第 4 步改判通過，「修正 2」調查取消**：失敗原因是測試時貼了另一條較早的邀請連結（行程 ID 與「測試行程」不同），非程式問題；用行程設定「顯示連結」複製正確連結後，匿名旅伴加入成功。
