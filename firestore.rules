@@ -19,6 +19,60 @@ service cloud.firestore {
     function dateOrNull(value) {
       return value == null || (value is string && value.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'));
     }
+    function textWithin(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+    function calendarDate(value) {
+      let parts = value.split('-');
+      let day = int(parts[2]);
+      return timestamp.date(int(parts[0]), int(parts[1]), day).day() == day;
+    }
+    function validDayDate(value) {
+      return value == null || (dateOrNull(value) && calendarDate(value));
+    }
+    function validDay(d) {
+      return d.keys().hasOnly(['date', 'title', 'color', 'order'])
+        && validDayDate(d.date) && textWithin(d.title, 100)
+        && d.color is string && d.color.matches('#[0-9a-fA-F]{6}') && d.order is number;
+    }
+    function validLink(link) {
+      return link.keys().size() == 2 && link.label.matches('(?s).{0,100}')
+        && link.url.size() <= 2048 && link.url.matches('https?://[^\\s]+');
+    }
+    // Rules cannot iterate over list elements. Check all twenty permitted positions.
+    function validLinks(links) {
+      let count = links.size();
+      return links is list && count <= 20
+        && (count <= 0 || validLink(links[0])) && (count <= 1 || validLink(links[1]))
+        && (count <= 2 || validLink(links[2])) && (count <= 3 || validLink(links[3]))
+        && (count <= 4 || validLink(links[4])) && (count <= 5 || validLink(links[5]))
+        && (count <= 6 || validLink(links[6])) && (count <= 7 || validLink(links[7]))
+        && (count <= 8 || validLink(links[8])) && (count <= 9 || validLink(links[9]))
+        && (count <= 10 || validLink(links[10])) && (count <= 11 || validLink(links[11]))
+        && (count <= 12 || validLink(links[12])) && (count <= 13 || validLink(links[13]))
+        && (count <= 14 || validLink(links[14])) && (count <= 15 || validLink(links[15]))
+        && (count <= 16 || validLink(links[16])) && (count <= 17 || validLink(links[17]))
+        && (count <= 18 || validLink(links[18])) && (count <= 19 || validLink(links[19]));
+    }
+    function validStay(p) {
+      return p.category == 'lodging'
+        ? p.dayId == null && validDayDate(p.checkInDate) && validDayDate(p.checkOutDate)
+          && (p.checkOutDate == null || (p.checkInDate != null && p.checkOutDate >= p.checkInDate))
+        : p.checkInDate == null && p.checkOutDate == null;
+    }
+    function validPlace(p) {
+      return p.keys().hasOnly(['name', 'lat', 'lng', 'category', 'dayId', 'order', 'plannedTime', 'stayMinutes',
+          'note', 'hours', 'price', 'links', 'checkInDate', 'checkOutDate', 'updatedAt', 'updatedBy'])
+        && p.updatedBy == request.auth.uid && p.updatedAt == request.time
+        && label(p.name, 200) && p.lat is number && p.lat >= -90 && p.lat <= 90
+        && p.lng is number && p.lng >= -180 && p.lng <= 180
+        && p.category in ['sight', 'food', 'cafe', 'shop', 'lodging', 'station', 'other']
+        && (p.dayId == null || label(p.dayId, 1500)) && p.order is number
+        && (p.plannedTime == null || (p.plannedTime is string && p.plannedTime.matches('([01][0-9]|2[0-3]):[0-5][0-9]')))
+        && (p.stayMinutes == null || (p.stayMinutes is number && p.stayMinutes >= 0))
+        && textWithin(p.note, 5000) && textWithin(p.hours, 1000) && textWithin(p.price, 500)
+        && validStay(p) && validLinks(p.links);
+    }
     function validDetails(t) {
       return label(t.name, 100) && label(t.timezone, 100)
         && dateOrNull(t.startDate) && dateOrNull(t.endDate)
@@ -113,7 +167,10 @@ service cloud.firestore {
       }
       match /{kind}/{itemId} {
         allow read: if kind in ['days', 'places', 'legs'] && member(parentTrip());
-        allow write: if kind in ['days', 'places', 'legs'] && member(parentTrip()) && parentTrip().status == 'active';
+        allow delete: if kind in ['days', 'places', 'legs'] && member(parentTrip()) && parentTrip().status == 'active';
+        allow create, update: if member(parentTrip()) && parentTrip().status == 'active'
+          && (kind == 'legs' || (kind == 'days' && validDay(request.resource.data))
+            || (kind == 'places' && validPlace(request.resource.data)));
       }
       match /places/{placeId}/photos/{photoId} {
         allow read: if member(parentTrip());
