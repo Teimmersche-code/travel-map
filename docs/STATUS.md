@@ -3,7 +3,7 @@
 ## 目前階段
 **PR 2 完成**（2026-11-30 合併至 `main`，PR #4）。下一個：PR 3（天數與地點）。PR 0、PR 1 已於 2026-11-28 合併（PR #2、#3）。
 
-- 規格書版本：`docs/SPEC.md` v1.9（2026-11-30：Nominatim 改經 Cloudflare Worker 代理，決策 O）；v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
+- 規格書版本：`docs/SPEC.md` v2.0（2026-11-30：搜尋結果呈現，決策 P；地圖顯示範圍，決策 Q）；v1.9（2026-11-30：Nominatim 改經 Cloudflare Worker 代理，決策 O）；v1.8（2026-11-28：邀請一人一個、用過即失效，決策 N）；v1.7（2026-11-28：PR 0 結案——authDomain 採 `web.app`、登入以 redirect 為主（§6.3）；建立行程限擁有者 UID 允許名單；PR 2 驗收補登入與 Rules 測試；§6.1 記錄 referrer 允許清單與 App Check 狀態）
 - 出發日：2027-04-30
 - 時程目標：SPEC §10.2 為 2027-02 底完成 PR 1–7；**擁有者要求盡快推進**（2026-11-28，不改 SPEC，見「最近決策」）
 - 工作分支：`pr3-places`（2026-11-30 由 Claude 從 `main` 建立，PR 3 前議題討論中；規格變更先 push 於此，PR 3 合併時一併進 `main`）。PR 2 任務全文：[docs/tasks/pr2.md](tasks/pr2.md)。
@@ -122,18 +122,14 @@ const firebaseConfig = {
   - 多字街名切分錯誤：美泉宮切成名稱「美泉宮 Schönbrunner」、地址「Schloßstraße 47」（本次仍定位成功）。正式版需改進切分規則。
   - 地址定位與 Google 座標差 50–130 m（地址點多在大門），以位置確認的「微調位置」處理。
 - **PR 3：Photon 打字建議品質（第 10 項觀察）**：部分名稱常優先列出同名車站、廣場、街道（例：Stephans 的大教堂排第 5，Schönbr 未出現美泉宮）。可評估：依 OSM 類型調整排序或過濾、提高 `limit`、或提示使用者打完整名稱後按搜尋（Nominatim）。
-- **PR 3：Nominatim 結果呈現（第 6 項 iPhone 觀察）**：
-  - 結果語言跟隨 iPhone 語系，回傳中文名稱且簡繁混雜（「萨尔茨堡」「德国;德國」）。需決定顯示語言（例如當地語言，或當地語言＋中文）。
-  - 搜尋未限定範圍：Stephansdom 第 2、3 筆在法國梅斯與捷克。需決定是否偏向目前地圖範圍或行程區域（SPEC §7.4 只對 Photon 規定偏向地圖範圍）。
-  - 地址查詢會回傳同門牌的多個店家（例：Bayerstraße 10a 有 5 筆），清單需要去重或精簡。
-  - 精度分級依地址欄位判定：有名稱的地標（如 Schloss Mirabell）沒有門牌時會標成「街道」。SPEC §7.4 的「位置可能不精確」警告只用在「用地址建立」，不應套用到名稱搜尋。
-  - 小型景點（Hallstatt Skywalk）查無結果，符合 SPEC §13 的已知風險，改用地址、Google Maps 網址或座標備援。
 - PR 3：Google Maps 網址 place 段落的名稱可能包含完整地址（「名稱, 地址, 城市 郵遞區號 國家」），決定是否只取第一段當名稱（位置確認步驟可修改）。
 - **PR 6：照片 EXIF 必須在編碼後剝除**（第 7 項 iPhone 觀察）：iOS Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍帶 EXIF 區段，不能只靠 Canvas 重新編碼去除中繼資料。
 - **PR 6：照片的主要輸入其實是 JPEG**（第 7 項 iPhone 觀察）：從照片圖庫選取時，iOS 會自動把 HEIC 轉成 JPEG 交給網頁；只有從「檔案」選取才會收到 HEIC。兩條路徑都要支援與驗收，且 iOS 轉出的 JPEG 可能帶有定位等 EXIF，同樣必須剝除。
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-30：**地圖顯示範圍規則**（擁有者同意；SPEC v2.0 決策 Q）：擁有者詢問「目前地圖畫面」如何決定時，Claude 發現 SPEC 未規定開啟位置（PR 1 骨架固定在薩爾斯堡 z15）。定案：不使用手機定位；有地點時縮放到涵蓋目前天數的所有地點（含住宿），切換天數時重新縮放；沒有地點時顯示世界全圖；使用者拖動後以其畫面為準直到切換天數；新增或點選地點時飛到該點。
+- 2026-11-30：**搜尋結果呈現定案**（SPEC v2.0 決策 P）：擁有者要求同時顯示當地語言與繁體中文（只顯示當地語言無法與中文母語旅伴溝通，只顯示中文無法對照當地路牌）。做法：Nominatim 固定 `accept-language=de,en`＋`namedetails=1`，中文名依 `name:zh-Hant`→`zh-TW`→`zh` 取並簡轉繁；清單兩行顯示；建立時名稱預填「中文名 當地名」，存單一 `name` 欄位（擁有者選 A，不新增欄位）。Nominatim 偏向目前地圖畫面（`viewbox`＋`bounded=0`，不排除畫面外）；座標 20 m 內合併、同一 OSM 物件只列一次、最多 5 筆；精度標示與警告只用於地址定位，名稱搜尋只顯示類型。限制：小景點常無中文名稱，需自行補上。
 - 2026-11-30：**Nominatim 改經 Cloudflare Worker 代理**（擁有者選 B；SPEC v1.9 決策 O）。Claude 重新查證 OSMF 政策：每秒 1 次以整個 App 計；另要求 App 能依 OSMF 要求隨時切換服務、且不需更新軟體；建議架設代理並快取。做法：沿用 `travel-map-shortlink` Worker 新增 `search`、`reverse` 路由；Durable Object 統一節流（間隔 1.1 秒、排隊逾 5 秒回忙碌）；共用快取 30 天；每日上限 1,000 次；Worker 環境變數控制啟用與上游端點；前端不可退回直連。Durable Object 已確認可用於 Workers 免費方案（超額只會失敗、不收費）。風險：Nominatim 可能封鎖 Cloudflare IP，PR 3 第一步實測。未採用：A 維持直連（無法保證合計、停用需重新部署）、C 直連加遠端開關（仍無法保證合計）。
 - 2026-11-30：**PR #4 合併，PR 2 完成**。GitHub 帳號事件：2026-11-28 GitHub 偵測可疑登入、強制重設密碼並標記帳號（flagged），Claude 與 Codex 的授權全數失效（git 403／401），收尾 commit 暫存於專案文件；擁有者重設密碼、啟用 2FA、檢查安全紀錄與主機掃描後，以申訴工單 #5071926 申請，11/30 恢復。預防：登入 GitHub 時避免 VPN 跨國節點、保存 2FA 恢復碼、主機定期完整掃描、token 採單一 repo 且有期限的 fine-grained token；之後 push 失敗時，Claude 一律先把變更存入專案文件，避免進度卡在單一對話。
 - 2026-11-29：**PR 2 驗收通過**。SPEC §10.1 PR 2 標準逐項：Rules Emulator 15 組 ✅（含決策 N 各項）；非成員無法讀取 ✅（Rules＋iPhone Safari 以非成員開行程網址）；旅伴以邀請加入 ✅（iPhone 主畫面 App 匿名加入，名單「邀請碼・今天」）；iPhone `web.app` 三種登入 ✅——redirect（擁有者）、popup（第二帳號，出現選帳號頁）、匿名以 redirect 連結 Google 後保留成員資格（第三帳號，名單改為「Google」），皆冷啟動後保持。PR 0 遺留議題 `select_account` 與剪貼簿錯誤訊息位置已於 PR 2 處理，自待確認議題移除。測試中觀察：Google 帳號一旦在本 App 登入或連結就會綁定一個身分，旅伴換用已綁定的帳號會出現「已綁定其他身分」（正確行為）。
