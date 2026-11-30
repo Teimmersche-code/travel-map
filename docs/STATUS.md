@@ -15,7 +15,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 執行 PR 3 階段 C–F**（A、B 已完成並經 Claude 審查；Worker 已部署）。Codex 完成後開 PR，並請擁有者核准 Rules＋Hosting 部署；之後開新對話「接續：PR 3 驗收」，Claude 依 SPEC §10.1 與任務檔逐項檢查、提供 iPhone 測試清單。
+**PR 3 iPhone 實機驗收**（PR #6 已開，Claude 部署前程式審查通過；擁有者核准 Rules＋Hosting 部署後，依 PR #6 說明的 7 步在主畫面 App 實測）。開新對話「接續：PR 3 iPhone 驗收」，把各步結果與截圖交給 Claude 判定。
 - 正式環境留有虛構「測試行程」（擁有者＋「旅伴測試」，後者已以第三個 Google 帳號保存身分），可供 PR 3 實測使用。測試帳號狀態：主帳號＝擁有者；第二帳號＝非成員 Google 身分；第三帳號＝「旅伴測試」；PR 0 的第三帳號舊身分已由擁有者於主控台刪除。
 
 ## 進度總覽
@@ -121,6 +121,7 @@ const firebaseConfig = {
 - 照片大小上限統一為 900,000 bytes（Rules 與壓縮程式一致），第 7 項執行時確認；PR 6 前需在 SPEC 中把「900 KB」改為明確的位元組數。
 
 ## 最近決策
+- 2026-11-30：**PR 3（PR #6，最新 `2de5d4f`）部署前審查通過**，可核准 Rules＋Hosting 部署。檢查：`src/` 無直連 Nominatim（只經 Worker）；打字建議只用 Photon（≥3 字、停頓 300 ms、同時一個請求、排除 `highway`）；名稱搜尋不標精度、地址定位才標；短網址每次貼上最多 2 次 Nominatim；名稱預填「中文名 當地名」；地點寫入一律 `updateDoc` 欄位層級並附 `serverTimestamp()`；刪除天數以交易把地點移到候選清單（需網路）；日期衝突以批次寫入（離線可用）；地圖以 `fitBounds`（最大 z15）。Photon 排名：Stephans 第 5→第 1、Viktual 第 2→第 1、Hohensal 第 3→第 2；Mirab 與 Schönbr 仍未進前 5（Photon 自身結果已與 PR 0 不同，決策 R 已預期無法保證，以「按搜尋」引導）。小水體名稱以字詞辨識，少數無相關字詞者仍可能在 z17 前出現（Codex 已在 PR 說明，驗收時看實際影響）。附記：Worker 網址含 Cloudflare 帳號子網域，已隨正式站公開、非密鑰。
 - 2026-11-30：**PR 3 任務檔的三個補充細節，擁有者同意**：① 刪除天數時地點移到候選清單；② 候選清單地點以灰色無數字標記、只在「全部」與「候選清單」檢視顯示（①② 寫入 SPEC v2.5 決策 V）；③ iPhone 先用兩段式（收合／展開）下方面板，三段式拖曳面板依 SPEC 留到 PR 7（暫時做法，不改 SPEC）。
 - 2026-11-30：**離線造成的日期重複改為事後提示**（擁有者選 D；SPEC v2.4 決策 U）：Codex 在階段 C 前提出 §7.8「日期唯一」與 §8.1「離線可排期」衝突（Rules 無法檢查跨文件唯一，兩台離線裝置可各自排入同一日期）。定案：一般操作依本機資料檢查；同步後重複時允許存在，天數列標示 ⚠️ 並提供「移回未排日期」「改日期」。未採用：A 日期登記文件（改資料結構與 Rules，離線對調易出錯）、B 日期操作限連網（違反 §8.1）、C 暫停。
 - 2026-11-30：**PR 3 階段 A、B Claude 審查通過**。A（`d585f31`）：Worker 測試 20/20（Claude 重跑），節流先預約時段、醒來後依實際送出時間再確認間隔；`keep_vars = true` 保留主控台的停用開關。已部署並以正式站 Origin 查 `Salzburger Dom` 回 HTTP 200（Domplatz 1A）→ **Nominatim 未封鎖 Cloudflare，決策 O 的風險解除**。B（`a74c9b7`）：days、places 欄位驗證符合 §5，含日曆日期有效性、住宿 `dayId == null` 且退房不早於入住、`updatedAt == request.time`；Emulator 20 組通過；正式 Rules 尚未部署（與 Hosting 一起，待擁有者核准）。小建議（不阻擋）：Worker 的 `q` 無長度上限、`stayMinutes` 無上限。
