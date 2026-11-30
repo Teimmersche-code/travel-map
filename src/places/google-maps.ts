@@ -48,12 +48,34 @@ export function parseMapsPlace(input: string) {
   const encodedName = url.pathname.match(/\/place\/([^/]+)/)?.[1] ?? ''
   let name = ''
   try { name = decodeURIComponent(encodedName.replaceAll('+', ' ')) } catch { /* Coordinates remain usable. */ }
-  return { lat, lng, name, precision: place ? 'place' : 'center' }
+  const details = splitFullPlace(name)
+  return { lat, lng, ...details, precision: place ? 'place' : 'center' }
 }
 
 const queryCoordinates = /^([+-]?\d+(?:\.\d+)?),\s*([+-]?\d+(?:\.\d+)?)$/
-const streetSuffix = /(?:stra(?:ße|sse|ẞe)|gasse|allee|platz|weg|ring|kai|ufer|steig|damm|zeile)$/iu
+const streetSuffix = /(?:stra(?:ße|sse|ẞe)|gasse|allee|platz|weg|ring|kai|ufer|markt|promenade|steig|damm|zeile)$/iu
 const houseNumber = /^\d+\p{L}?(?:[-/]\d+\p{L}?)*$/u
+
+function cjkAddress(value: string) {
+  const first = value.split(/[,，]/, 1)[0]
+  if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(first[0] ?? '')) return
+  const index = first.search(/\p{Script=Latin}/u)
+  if (index > 0) return { name: first.slice(0, index).trim(), address: value.slice(index).trim() }
+}
+
+function splitFullPlace(value: string): { name: string, address?: string } {
+  const inline = cjkAddress(value)
+  if (inline) return inline
+  const comma = value.search(/[,，]/)
+  if (comma < 0) return { name: value.trim() }
+  const address = value.slice(comma + 1).trim()
+  return { name: value.slice(0, comma).trim(), ...(address && { address }) }
+}
+
+export function withoutCountry(value: string) {
+  const countries = '奧地利|德國|捷克|斯洛伐克|匈牙利|瑞士|義大利|法國|列支敦斯登|斯洛維尼亞|波蘭|荷蘭|比利時|英國|西班牙|葡萄牙'
+  return value.replace(new RegExp(`^(?:${countries})[\\s,，]*|[\\s,，]*(?:${countries})$`, 'g'), '').trim() || value
+}
 
 export function parseMapsQuery(url: URL) {
   const query = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ')
@@ -66,6 +88,8 @@ export function parseMapsQuery(url: URL) {
     return
   }
 
+  const inline = cjkAddress(query)
+  if (inline) return { kind: 'text' as const, query, ...inline }
   const parts = query.split(/[,，]/).map(part => part.trim())
   for (const [index, part] of parts.slice(0, 2).entries()) {
     const words = part.split(' ')
@@ -75,7 +99,9 @@ export function parseMapsQuery(url: URL) {
     if (index === 1 && parts[0]) {
       return { kind: 'text' as const, query, name: parts[0], address: parts.slice(1).join(', ') }
     }
-    const streetStart = words.length - (streetWord.match(streetSuffix)?.[0].length === streetWord.length ? 3 : 2)
+    const modifier = words.at(-3) ?? ''
+    const streetStart = words.length - (streetWord.match(streetSuffix)?.[0].length === streetWord.length ||
+      /^[\p{Lu}][\p{L}-]+er$/u.test(modifier) ? 3 : 2)
     if (streetStart > 0) {
       const address = [words.slice(streetStart).join(' '), ...parts.slice(1)].join(', ')
       return { kind: 'text' as const, query, name: words.slice(0, streetStart).join(' '), address }

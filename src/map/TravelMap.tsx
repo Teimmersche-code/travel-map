@@ -9,7 +9,7 @@ const attribution = [
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
 ].join(' · ')
 
-export default function TravelMap() {
+export default function TravelMap({ onReady }: { onReady?: (map: Map) => void }) {
   const container = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -23,8 +23,9 @@ export default function TravelMap() {
       attributionControl: { compact: false, customAttribution: attribution },
     })
     map.once('idle', () => element.setAttribute('aria-busy', 'false'))
+    onReady?.(map)
     return () => map.remove()
-  }, [])
+  }, [onReady])
 
   return <main ref={container} className="map" aria-label="旅遊地圖" aria-busy="true" />
 }
