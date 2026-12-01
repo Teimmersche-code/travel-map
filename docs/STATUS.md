@@ -314,6 +314,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 階段 G 完成。地圖加入交通工具色、虛線草稿、實線方案、暫繪查詢結果、路線名稱、時間與方式圖示、A／B／C 展開及各檢視篩選。Windows Chrome 搭配 Auth／Firestore Emulator 和固定 Transitous 回應完成操作驗證，含回程、格式錯誤方案、換天和刪除天數、刪除地點、重新定位提示與離線補查。DevTools Network 確認被動操作 0 次、建立近距離連線 1 次、乘車查詢含補頁 2 次。地圖、網路與色票截圖在 `docs/screenshots/pr4a/`。App 32/32、Rules Emulator 25/25、Worker 20/20、正式建置通過。Firebase CLI 已確認目標為 `travel-map-ba5ce`，等待擁有者核准部署 Rules、索引與 Hosting。
 
+- 2026-12-01：PR 4a 依擁有者核准將 `spec-legs` 的 `2fea3aa` 部署至 `travel-map-ba5ce` 的 Firestore Rules、索引及 Hosting。部署前正式建置與 25 組 Rules Emulator 測試通過。正式站首頁與 Service Worker 均回傳 HTTP 200，Service Worker 內容與本機建置一致。Firebase CLI 及主控台均確認預設資料庫的 `legs.draftPolyline` 與 `legOptions.segments` 已豁免單欄索引。主控台畫面可見兩列，匯出的截圖只完整保留 `legOptions.segments` 一列。正式站操作與 iPhone 實機待擁有者驗收。[主控台截圖](screenshots/pr4a/firestore-index-exemptions.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
