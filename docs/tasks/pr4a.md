@@ -1,6 +1,6 @@
-# 任務：PR 4a 交通段基礎（docs/SPEC.md §10.1 PR 4a，SPEC v2.6）
+# 任務：PR 4a 交通段基礎（docs/SPEC.md §10.1 PR 4a，SPEC v2.7）
 
-開始前先讀 `AGENTS.md`、`docs/SPEC.md`（§3.1、§5「連線」「方案」「路線儲存」「連線規則」「連線的 Security Rules」、§6、§7.2、§7.3、§7.5、§8.1、§8.2「Firestore 索引豁免」、§10.1「PR 4a 驗收標準」、§12 決策 W–AC）、`docs/STATUS.md`、`docs/spike-report.md` 第 5 項，以及 PR 0 可沿用的程式：`spike/src/transit-test.tsx`（Transitous 查詢、`decodePolyline`、`nextWeekday`、`routeDistance`）。spike 程式只作參考，搬進正式程式時要整理並補測試。
+開始前先讀 `AGENTS.md`、`docs/SPEC.md`（§3.1、§5「連線」「方案」「路線儲存」「連線規則」「連線的 Security Rules」、§6、§7.2、§7.3、§7.5、§8.1、§8.2「Firestore 索引豁免」、§10.1「PR 4a 驗收標準」、§12 決策 W–AD）、`docs/STATUS.md`、`docs/spike-report.md` 第 5 項，以及 PR 0 可沿用的程式：`spike/src/transit-test.tsx`（Transitous 查詢、`decodePolyline`、`nextWeekday`、`routeDistance`）。spike 程式只作參考，搬進正式程式時要整理並補測試。
 
 本 PR **不做**（PR 4b）：手動描線、修改步行路線、手動修正時間 / 距離、Google Maps 數值與路線連結、票價欄位、查末班車。這些欄位的 **Rules 驗證在本 PR 一次做完**（§5），但畫面不提供編輯。其他不做：離線底圖與完整離線驗收（PR 5）、照片與「準備離線」（PR 6）、可拖曳的三段式 iPhone 面板（PR 7）。
 
@@ -25,10 +25,10 @@
 2. `firestore.rules`：目前 `legs` 是 PR 2 的佔位（成員可任意寫入），改為：
    - `legs`、`legOptions` 只有成員可讀寫，封存行程禁止寫入（與 `days`、`places` 相同）。
    - `legs`：只允許 §5 列出的欄位；文件 ID ＝ `fromPlaceId + '_' + toPlaceId`，且兩端不同；`draftKind` 為三值之一；`draftKind == 'walk'` 時 `draftPolyline` 為 1–20,000 字元字串、`draftDurationMin`、`draftDistanceM` 為非負數，其他時這三個欄位為 null；`draftFetchedAt` 為 timestamp 或 null；`primaryOptionId` 為字串或 null（欄位可不存在）；`updatedBy == request.auth.uid`、`updatedAt == request.time`。
-   - `legOptions`：依 §5「連線的 Security Rules」逐項驗證。`segments` 為 1–16 段：Rules 沒有迴圈，以 `i >= size || validSegment(list[i])` 對索引 0–15 各寫一次（PR 3 驗證 20 筆連結的做法）。`createdAt` 建立時 `== request.time`、更新時不可改變（方案 A／B／C 依此排序）。
+   - `legOptions`：依 §5「連線的 Security Rules」逐項驗證。`segments` 只檢查為 1–16 筆的清單，**不逐段驗證內容**（SPEC v2.7 決策 AD：逐段驗證超過 Rules 每請求 1,000 個運算式的上限；分段內容改由 App 檢查，見階段 C 第 8 點）。`createdAt` 建立時 `== request.time`、更新時不可改變（方案 A／B／C 依此排序）。
    - 不檢查兩端地點或 `legId` 指向的連線是否存在（§5「連線規則」）。
 3. `firestore.indexes.json`：`fieldOverrides` 對 `legs.draftPolyline`、`legOptions.segments` 設索引豁免（§8.2）；`firebase.json` 的 `firestore` 加上 `"indexes": "firestore.indexes.json"`。
-4. Emulator 測試涵蓋 §5「Emulator 測試涵蓋」全部項目：成員可建立、修改、刪除；非成員與封存行程被拒；多餘欄位、錯誤型別、超過 16 段、各長度上限、文件 ID 與兩端不符、`draftKind` 與草稿欄位不一致、`createdAt` 被修改各至少一例被拒；4b 欄位（`manualMode`、`fare`、`googleMapsUrl`、`lastDeparture` 等）的合法值通過、不合法值被拒。PR 2、PR 3 的 20 組測試保持通過。
+4. Emulator 測試涵蓋 §5「Emulator 測試涵蓋」全部項目：成員可建立、修改、刪除；非成員與封存行程被拒；多餘欄位、錯誤型別、0 段與 17 段、方案層各長度上限、文件 ID 與兩端不符、`draftKind` 與草稿欄位不一致、`createdAt` 被修改各至少一例被拒；4b 欄位（`manualMode`、`fare`、`googleMapsUrl`、`lastDeparture` 等）的合法值通過、不合法值被拒；**16 段的合法方案（每段欄位填滿、折線接近 20,000 字元）可儲存**，且更新該方案的 `note` 也通過。PR 2、PR 3 的 20 組測試保持通過。
 
 ## 階段 C：路線資料處理（純函式，全部要有單元測試）
 放在 `src/legs/`（名稱可自訂），不依賴畫面：
@@ -45,6 +45,7 @@
    - 平日白天以表定時間（`scheduledStartTime`）計算；現在出發以 `startTime`（含即時資訊）顯示。
    - 測試用手寫或從公開地標實際回應裁減的固定資料（fixture），涵蓋：多組排序、中位數、只有 1 班、時段外的班次被排除、超過 3 組只取 3 組。
 7. **距離判斷**：兩點直線距離（haversine）> 5 km（常數 `WALK_DRAFT_MAX_KM = 5`）→ 不查步行；重新定位提示的 100 m 門檻也寫成常數。
+8. **分段格式檢查**（SPEC v2.7 §5「分段的格式檢查」，決策 AD）：寫成單一共用函式（例：`isValidSegments(segments)`），檢查段數 1–16，以及每段的欄位名稱、`mode` 值、各字串長度、折線 1–20,000 字元、數值非負或 null。單元測試涵蓋每一類不合法各至少一例、16 段合法通過。階段 E 的寫入前與讀取時都使用這個函式。
 
 ## 階段 D：Transitous 用戶端（§7.5「Transitous 使用規則」）
 1. 單一模組統一送出所有 Transitous 請求：**同時最多一個進行中的請求**；有請求進行中時，所有查詢類按鈕顯示「查詢中」並停用。逾時 15 秒。
@@ -68,7 +69,7 @@
 8. **刪除**：刪除方案、刪除連線都需確認；刪除連線時同一批次刪除其方案。**刪除地點**（PR 3 既有功能）改為同一批次刪除該地點、所有出發與到達的連線，以及這些連線的方案。
 9. **天數變更不動連線**：換天、移回候選清單、排入／對調／清除日期、刪除天數，都不讀寫 `legs`、`legOptions`。
 10. **重新定位提示**：地點重新定位後，步行草稿或任一方案的起點或終點與該地點相距 > 100 m 時，連線面板與地點詳情交通列顯示「路線可能不準，可重新查詢」（由畫面即時計算，不另存欄位）。
-11. **顯示過濾**：任一端地點不存在的連線、所屬連線不存在的方案都不顯示（§5，離線同步先後造成）。
+11. **顯示過濾**：任一端地點不存在的連線、所屬連線不存在的方案都不顯示（§5，離線同步先後造成）。**分段格式檢查**（階段 C 第 8 點）：存方案與重新查詢前檢查，不符時不寫入並顯示錯誤；讀取時任一段不符的方案不顯示、不參與主要方案與標籤計算，連線面板列出「N 個方案格式錯誤」並提供刪除（§5，決策 AD）。
 12. **離線**（§8.1）：可建立連線與回程（`'pending'`）、選主要方案、刪除方案與連線、改方案備註；查詢類按鈕停用。寫入一律欄位層級更新，不整份覆寫（新建文件除外）。
 13. **方案備註**：可編輯 `note`（≤ 5,000 字元）。票價、Google 數值等 4b 欄位不出現在畫面。
 
