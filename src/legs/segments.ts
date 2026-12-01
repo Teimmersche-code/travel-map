@@ -1,4 +1,5 @@
 import { segmentModes, type Segment } from '../model/index.ts'
+import { MAX_POLYLINE_LENGTH } from './polyline.ts'
 
 const modes = new Set<string>(segmentModes)
 
@@ -26,7 +27,7 @@ const checks = Object.entries({
   stops: optionalNumber,
   durationMin: optionalNumber,
   distanceM: optionalNumber,
-  polyline: value => value !== '' && textWithin(value, 20000),
+  polyline: value => value !== '' && textWithin(value, MAX_POLYLINE_LENGTH),
 } satisfies Record<keyof Segment, (value: unknown) => boolean>)
 
 export function isValidSegments(segments: unknown): segments is Segment[] {
