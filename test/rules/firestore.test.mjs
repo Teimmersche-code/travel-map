@@ -21,6 +21,22 @@ const makePlace = (uid = owner) => ({
   plannedTime: null, stayMinutes: null, note: '', hours: '', price: '', links: [],
   checkInDate: null, checkOutDate: null, updatedBy: uid, updatedAt: serverTimestamp(),
 })
+const makeLeg = (uid = owner) => ({
+  fromPlaceId: 'a', toPlaceId: 'b', draftKind: 'pending', draftPolyline: null,
+  draftDurationMin: null, draftDistanceM: null, draftFetchedAt: null,
+  updatedAt: serverTimestamp(), updatedBy: uid,
+})
+const makeSegment = () => ({
+  mode: 'walk', line: null, headsign: null, fromName: null, toName: null, platform: null,
+  stops: null, durationMin: null, distanceM: null, polyline: '????',
+})
+const makeOption = (uid = owner) => ({
+  legId: 'a_b', kind: 'walk', manualMode: null, segments: [makeSegment()], durationMin: null,
+  distanceM: null, timeSource: 'transitous', routeEdited: false, queryBasis: null,
+  queryDate: null, departuresInWindow: null, fetchedAt: null, lastDeparture: null,
+  lastDepartureDate: null, fare: '', googleMapsUrl: null, note: '', createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(), updatedBy: uid,
+})
 let env
 const login = (uid, provider = 'google.com') => env.authenticatedContext(uid, {
   firebase: { sign_in_provider: provider, identities: {} },
@@ -101,14 +117,14 @@ test('reads and collection queries require membership, including all nested coll
   for (const db of [env.unauthenticatedContext().firestore(), login(outsider)]) {
     await assertFails(getDoc(trip(db)))
     await assertFails(getDocs(collection(db, 'trips')))
-    for (const path of ['days', 'places', 'legs', 'invites', 'places/p/photos']) {
+    for (const path of ['days', 'places', 'legs', 'legOptions', 'invites', 'places/p/photos']) {
       await assertFails(getDoc(doc(trip(db), path, 'item')))
       await assertFails(getDocs(collection(trip(db), path)))
     }
   }
   const db = login(guest, 'anonymous')
   await assertSucceeds(getDocs(query(collection(db, 'trips'), where('memberUids', 'array-contains', guest))))
-  for (const path of ['days', 'places', 'legs', 'invites', 'places/p/photos']) {
+  for (const path of ['days', 'places', 'legs', 'legOptions', 'invites', 'places/p/photos']) {
     await assertSucceeds(getDocs(collection(trip(db), path)))
   }
 })
@@ -120,11 +136,16 @@ test('members can edit trip details and active subcollections, photos remain rea
     await assertFails(updateDoc(trip(login(owner)), { [field]: 'changed' }))
   }
   await assertFails(setDoc(doc(trip(db), 'places/p/photos/photo'), { order: 0 }))
-  for (const path of ['days/d', 'places/p', 'legs/l']) {
+  for (const [path, fields, patch] of [
+    ['days/d', makeDay(), { order: 1 }],
+    ['places/p', makePlace(guest), { order: 1, updatedAt: serverTimestamp() }],
+    ['legs/a_b', makeLeg(guest), { primaryOptionId: 'second', updatedAt: serverTimestamp() }],
+    ['legOptions/first', makeOption(guest), { note: '月港', updatedAt: serverTimestamp() }],
+  ]) {
     const ref = doc(trip(db), path)
-    const isPlace = path === 'places/p'
-    await assertSucceeds(setDoc(ref, isPlace ? makePlace(guest) : path === 'days/d' ? makeDay() : { order: 0 }))
-    await assertSucceeds(updateDoc(ref, isPlace ? { order: 1, updatedAt: serverTimestamp() } : { order: 1 }))
+    await assertSucceeds(setDoc(ref, fields))
+    await assertSucceeds(getDoc(ref))
+    await assertSucceeds(updateDoc(ref, patch))
     await assertSucceeds(deleteDoc(ref))
   }
   await issue(otherCode)
@@ -324,5 +345,106 @@ test('nonmembers and members of archived trips cannot write valid day or place d
     await assertFails(setDoc(doc(trip(db), path + '2'), fields))
     await assertFails(updateDoc(doc(trip(db), path), fields))
     await assertFails(deleteDoc(doc(trip(db), path)))
+  }
+})
+
+test('route writes require active membership, archived routes remain readable to members', async () => {
+  for (const [path, make] of [['legs/a_b', makeLeg], ['legOptions/first', makeOption]]) {
+    const ref = doc(trip(login(outsider)), path)
+    await assertFails(setDoc(ref, make(outsider)))
+    await assertSucceeds(setDoc(doc(trip(login(owner)), path), make()))
+    await assertFails(updateDoc(ref, { updatedBy: outsider, updatedAt: serverTimestamp() }))
+    await assertFails(deleteDoc(ref))
+  }
+  const db = login(owner)
+  await seed(db => updateDoc(trip(db), { status: 'archived' }))
+  for (const path of ['legs/a_b', 'legOptions/first']) {
+    const ref = doc(trip(db), path)
+    await assertSucceeds(getDoc(ref))
+    await assertFails(updateDoc(ref, { updatedAt: serverTimestamp() }))
+    await assertFails(deleteDoc(ref))
+  }
+  await assertFails(setDoc(doc(trip(db), 'legs/b_a'), { ...makeLeg(), fromPlaceId: 'b', toPlaceId: 'a' }))
+  await assertFails(setDoc(doc(trip(db), 'legOptions/second'), makeOption()))
+})
+
+test('legs enforce endpoint identity, draft fields and write attribution', async () => {
+  const db = login(owner)
+  const ref = doc(trip(db), 'legs/a_b')
+  const walk = { draftKind: 'walk', draftPolyline: '?'.repeat(20000), draftDurationMin: 0, draftDistanceM: 1.5 }
+  for (const change of [{}, { draftKind: 'straight', primaryOptionId: null },
+    { ...walk, draftFetchedAt: Timestamp.now(), primaryOptionId: 'first' }]) {
+    await assertSucceeds(setDoc(ref, { ...makeLeg(), ...change }))
+  }
+  await assertSucceeds(setDoc(ref, makeLeg(), { merge: true }))
+  assert.equal((await getDoc(ref)).data().primaryOptionId, 'first')
+  for (const [id, from, to] of [['b_a', 'a', 'b'], ['a_a', 'a', 'a'], ['1_b', 1, 'b'], ['_b', '', 'b']]) {
+    await assertFails(setDoc(doc(trip(db), 'legs/' + id), { ...makeLeg(), fromPlaceId: from, toPlaceId: to }))
+  }
+  for (const change of [
+    { dayId: null }, { draftKind: 'train' }, { draftKind: 'walk' }, { ...walk, draftPolyline: '' },
+    { ...walk, draftPolyline: '?'.repeat(20001) }, { ...walk, draftPolyline: ['?'] },
+    { ...walk, draftDistanceM: -1 }, { ...walk, draftDurationMin: '1' }, { draftDurationMin: 0 },
+    { draftDistanceM: 0 }, { draftKind: 'straight', draftPolyline: '?' }, { primaryOptionId: 2 },
+    { draftFetchedAt: '' }, { updatedAt: Timestamp.fromMillis(0) }, { updatedBy: guest },
+  ]) await assertFails(setDoc(ref, { ...makeLeg(), ...change }))
+  await assertFails(updateDoc(ref, { draftFetchedAt: deleteField(), updatedAt: serverTimestamp() }))
+})
+
+test('options enforce the schema, creation time, attribution and PR 4b field limits', async () => {
+  const ref = doc(trip(login(owner)), 'legOptions/first')
+  await assertFails(setDoc(ref, { ...makeOption(), createdAt: Timestamp.fromMillis(0) }))
+  await assertSucceeds(setDoc(ref, makeOption()))
+  const createdAt = (await getDoc(ref)).data().createdAt
+  for (const [kind, manualMode, timeSource] of [
+    ['manual', 'walk', 'manual'], ['manual', 'transit', 'google'], ['manual', 'taxi', 'manual'],
+    ['manual', 'other', 'manual'], ['transit', null, 'transitous'],
+  ]) await assertSucceeds(updateDoc(ref, { kind, manualMode, timeSource, updatedAt: serverTimestamp() }))
+  const url = 'https://fixture.example/'
+  await assertSucceeds(updateDoc(ref, {
+    durationMin: 12.5, distanceM: 0, queryBasis: 'weekdayDaytime', queryDate: '2028-02-29',
+    departuresInWindow: 1, fetchedAt: Timestamp.now(), fare: '月'.repeat(200), note: '月'.repeat(5000),
+    googleMapsUrl: url.padEnd(2048, 'a'), lastDeparture: '23:59', lastDepartureDate: '2028-03-01',
+    routeEdited: true, updatedAt: serverTimestamp(),
+  }))
+  await assertSucceeds(updateDoc(ref, { queryBasis: 'now', googleMapsUrl: 'http://fixture.example/', updatedAt: serverTimestamp() }))
+  for (const change of [
+    { dayId: null }, { legId: null }, { kind: 'car' }, { manualMode: 'taxi' }, { kind: 'manual', manualMode: 'car' },
+    { timeSource: 'unknown' }, { routeEdited: 0 }, { queryBasis: 'weekday' }, { queryDate: '2027-02-29' },
+    { durationMin: -1 }, { distanceM: '1' }, { departuresInWindow: -1 }, { fetchedAt: 'now' },
+    { lastDeparture: '24:00' }, { lastDeparture: 1234 }, { lastDepartureDate: '2027/03/01' },
+    { fare: '月'.repeat(201) }, { googleMapsUrl: 'ftp://fixture.example/' }, { googleMapsUrl: 'https://' },
+    { googleMapsUrl: url.padEnd(2049, 'a') }, { note: '月'.repeat(5001) }, { fare: deleteField() },
+    { createdAt: serverTimestamp() }, { createdAt: deleteField() }, { updatedAt: Timestamp.fromMillis(0) }, { updatedBy: guest },
+  ]) await assertFails(updateDoc(ref, { updatedAt: serverTimestamp(), ...change }))
+  assert.ok((await getDoc(ref)).data().createdAt.isEqual(createdAt))
+})
+
+test('every segment must meet field, type, and length limits even in a full option', async () => {
+  const ref = doc(trip(login(owner)), 'legOptions/full')
+  const segment = {
+    mode: 'train', line: '月'.repeat(50), headsign: '月'.repeat(200), fromName: '月'.repeat(200),
+    toName: '月'.repeat(200), platform: '月'.repeat(20), stops: 2, durationMin: 3.5, distanceM: 100,
+    polyline: '?'.repeat(20000),
+  }
+  const modes = ['walk', 'train', 'metro', 'tram', 'bus', 'other']
+  const segments = Array.from({ length: 16 }, (_, i) => ({ ...segment, mode: modes[i % modes.length] }))
+  await assertSucceeds(setDoc(ref, { ...makeOption(), kind: 'transit', segments, durationMin: 10,
+    distanceM: 100, queryDate: '2028-02-29', lastDepartureDate: '2028-03-02', lastDeparture: '23:59',
+    googleMapsUrl: 'https://fixture.example/', fetchedAt: Timestamp.now(), departuresInWindow: 2 }))
+  const update = value => updateDoc(ref, { segments: value, updatedAt: serverTimestamp() })
+  await assertSucceeds(update(segments))
+  for (const value of [[], Array(17).fill(makeSegment()), {}, [null], ['walk']]) await assertFails(update(value))
+  for (const change of [
+    { mode: 'car' }, { extra: true }, { line: '月'.repeat(51) }, { headsign: '月'.repeat(201) },
+    { fromName: '月'.repeat(201) }, { toName: '月'.repeat(201) }, { platform: '月'.repeat(21) },
+    { platform: 1 }, { stops: -1 }, { durationMin: '1' }, { distanceM: -1 }, { polyline: '' },
+    { polyline: ['?'] }, { polyline: '?'.repeat(20001) },
+  ]) await assertFails(update([{ ...makeSegment(), ...change }]))
+  const { stops, ...missing } = makeSegment()
+  await assertFails(update([{ ...missing, extra: true }]))
+  const short = Array.from({ length: 16 }, makeSegment)
+  for (let i = 0; i < short.length; i++) {
+    await assertFails(update(short.with(i, { ...short[i], mode: 'unknown' })))
   }
 })

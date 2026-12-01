@@ -73,6 +73,77 @@ service cloud.firestore {
         && textWithin(p.note, 5000) && textWithin(p.hours, 1000) && textWithin(p.price, 500)
         && validStay(p) && validLinks(p.links);
     }
+    function nonnegative(value) {
+      return value is number && value >= 0;
+    }
+    function validLeg(d, legId) {
+      let primary = d.get('primaryOptionId', null);
+      return d.keys().hasOnly(['fromPlaceId', 'toPlaceId', 'draftKind', 'draftPolyline',
+          'draftDurationMin', 'draftDistanceM', 'draftFetchedAt', 'primaryOptionId', 'updatedAt', 'updatedBy'])
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time
+        && d.fromPlaceId is string && d.toPlaceId is string
+        && d.fromPlaceId.size() > 0 && d.toPlaceId.size() > 0 && d.fromPlaceId != d.toPlaceId
+        && legId == d.fromPlaceId + '_' + d.toPlaceId
+        && (primary == null || primary is string)
+        && (d.draftFetchedAt == null || d.draftFetchedAt is timestamp)
+        && (d.draftKind == 'walk'
+          ? label(d.draftPolyline, 20000) && nonnegative(d.draftDurationMin) && nonnegative(d.draftDistanceM)
+          : d.draftKind in ['straight', 'pending'] && d.draftPolyline == null
+            && d.draftDurationMin == null && d.draftDistanceM == null);
+    }
+    function validSegment(s) {
+      // All ten keys are accessed below; missing fields fail validation.
+      return s.keys().size() == 10 && s.mode in ['walk', 'train', 'metro', 'tram', 'bus', 'other']
+        && (s.line == null || s.line.matches('(?s).{0,50}'))
+        && (s.headsign == null || s.headsign.matches('(?s).{0,200}'))
+        && (s.fromName == null || s.fromName.matches('(?s).{0,200}'))
+        && (s.toName == null || s.toName.matches('(?s).{0,200}'))
+        && (s.platform == null || s.platform.matches('(?s).{0,20}'))
+        && (s.stops == null || nonnegative(s.stops))
+        && (s.durationMin == null || nonnegative(s.durationMin))
+        && (s.distanceM == null || nonnegative(s.distanceM))
+        && label(s.polyline, 20000);
+    }
+    function validSegments(segments) {
+      let count = segments.size();
+      return segments is list && count >= 1 && count <= 16
+        && validSegment(segments[0])
+        && (count <= 1 || validSegment(segments[1]))
+        && (count <= 2 || validSegment(segments[2]))
+        && (count <= 3 || validSegment(segments[3]))
+        && (count <= 4 || validSegment(segments[4]))
+        && (count <= 5 || validSegment(segments[5]))
+        && (count <= 6 || validSegment(segments[6]))
+        && (count <= 7 || validSegment(segments[7]))
+        && (count <= 8 || validSegment(segments[8]))
+        && (count <= 9 || validSegment(segments[9]))
+        && (count <= 10 || validSegment(segments[10]))
+        && (count <= 11 || validSegment(segments[11]))
+        && (count <= 12 || validSegment(segments[12]))
+        && (count <= 13 || validSegment(segments[13]))
+        && (count <= 14 || validSegment(segments[14]))
+        && (count <= 15 || validSegment(segments[15]));
+    }
+    function validOption(o) {
+      return o.keys().hasOnly(['legId', 'kind', 'manualMode', 'segments', 'durationMin', 'distanceM',
+          'timeSource', 'routeEdited', 'queryBasis', 'queryDate', 'departuresInWindow', 'fetchedAt',
+          'lastDeparture', 'lastDepartureDate', 'fare', 'googleMapsUrl', 'note', 'createdAt', 'updatedAt', 'updatedBy'])
+        && o.updatedBy == request.auth.uid && o.updatedAt == request.time
+        && o.legId is string && o.legId.size() > 0 && o.kind in ['walk', 'transit', 'manual']
+        && o.manualMode in [null, 'walk', 'transit', 'taxi', 'other']
+        && (o.kind == 'manual' || o.manualMode == null)
+        && (o.durationMin == null || nonnegative(o.durationMin))
+        && (o.distanceM == null || nonnegative(o.distanceM))
+        && o.timeSource in ['transitous', 'google', 'manual'] && o.routeEdited is bool
+        && o.queryBasis in [null, 'weekdayDaytime', 'now'] && validDayDate(o.queryDate)
+        && (o.departuresInWindow == null || nonnegative(o.departuresInWindow))
+        && (o.fetchedAt == null || o.fetchedAt is timestamp)
+        && (o.lastDeparture == null || o.lastDeparture.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+        && validDayDate(o.lastDepartureDate) && textWithin(o.fare, 200) && textWithin(o.note, 5000)
+        && (o.googleMapsUrl == null || (o.googleMapsUrl is string && o.googleMapsUrl.size() <= 2048
+          && o.googleMapsUrl.matches('https?://[^\\s/?#]+[^\\s]*')))
+        && validSegments(o.segments);
+    }
     function validDetails(t) {
       return label(t.name, 100) && label(t.timezone, 100)
         && dateOrNull(t.startDate) && dateOrNull(t.endDate)
@@ -166,11 +237,17 @@ service cloud.firestore {
         allow delete: if (owner(parentTrip()) && parentTrip().status == 'active') || usedToJoin();
       }
       match /{kind}/{itemId} {
-        allow read: if kind in ['days', 'places', 'legs'] && member(parentTrip());
-        allow delete: if kind in ['days', 'places', 'legs'] && member(parentTrip()) && parentTrip().status == 'active';
+        allow read: if kind in ['days', 'places', 'legs', 'legOptions'] && member(parentTrip());
+        allow delete: if kind in ['days', 'places', 'legs', 'legOptions'] && member(parentTrip()) && parentTrip().status == 'active';
         allow create, update: if member(parentTrip()) && parentTrip().status == 'active'
-          && (kind == 'legs' || (kind == 'days' && validDay(request.resource.data))
+          && ((kind == 'legs' && validLeg(request.resource.data, itemId)) || (kind == 'days' && validDay(request.resource.data))
             || (kind == 'places' && validPlace(request.resource.data)));
+      }
+      match /legOptions/{optionId} {
+        allow create: if member(parentTrip()) && parentTrip().status == 'active'
+          && request.resource.data.createdAt == request.time && validOption(request.resource.data);
+        allow update: if member(parentTrip()) && parentTrip().status == 'active'
+          && request.resource.data.createdAt == resource.data.createdAt && validOption(request.resource.data);
       }
       match /places/{placeId}/photos/{photoId} {
         allow read: if member(parentTrip());
