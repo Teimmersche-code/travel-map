@@ -40,12 +40,19 @@ export type QueryWindow = {
   timezone: string
 }
 
-export type TransitOption = {
+export type TransitVariant = {
   segments: Segment[]
+  mainSegmentIndex: number
   durationMin: number
   distanceM: number
   transfers: number
   departures: number[]
+}
+
+export type TransitOption = {
+  key: string
+  representative: TransitVariant
+  variants: TransitVariant[]
   departuresInWindow: number
 }
 
@@ -120,7 +127,7 @@ export function departureTime(itinerary: Itinerary, basis: QueryBasis) {
 }
 
 export function formatWeekdayHeadway(count: number) {
-  return count === 1 ? '此時段僅 1 班' : `以平日白天班次估算 · 約每 ${Math.round(120 / count)} 分一班`
+  return count === 1 ? '10–12 時僅 1 班' : `以平日白天班次估算 · 約每 ${Math.round(120 / count)} 分一班`
 }
 
 export function formatNowDepartures(window: QueryWindow, departures: readonly number[]) {
@@ -137,8 +144,38 @@ function transitLegKey(leg: TransitousLeg) {
   return ['train', trainType, leg.from.name, leg.to.name]
 }
 
+function rideDuration(leg: TransitousLeg) {
+  const scheduled = Date.parse(leg.scheduledEndTime ?? '') - Date.parse(leg.scheduledStartTime ?? '')
+  return Number.isFinite(scheduled) ? scheduled / 1000 : leg.duration
+}
+
+type Journey = { departure: number; duration: number; legs: TransitousLeg[]; mainSegmentIndex: number }
+
+function summarizeVariant(journeys: Journey[]) {
+  const durations = journeys.map(row => row.duration).sort((a, b) => a - b)
+  const middle = Math.floor(durations.length / 2)
+  const median = durations.length % 2 ? durations[middle] : (durations[middle - 1] + durations[middle]) / 2
+  const ordered = [...journeys].sort((a, b) => Math.abs(a.duration - median) - Math.abs(b.duration - median) || a.departure - b.departure)
+  for (const journey of ordered) {
+    try {
+      const segments = journey.legs.map(toSegment)
+      if (!isValidSegments(segments)) continue
+      const variant: TransitVariant = {
+        segments, mainSegmentIndex: journey.mainSegmentIndex,
+        departures: journeys.map(row => row.departure).sort((a, b) => a - b),
+        durationMin: Math.round(median / 60),
+        distanceM: Math.round(segments.reduce((total, segment) => total + (segment.distanceM ?? 0), 0)),
+        transfers: segments.filter(segment => segment.mode !== 'walk').length - 1,
+      }
+      return { median, variant }
+    } catch {
+      // One unusable geometry need not hide other departures of this route.
+    }
+  }
+}
+
 export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWindow): TransitOption[] {
-  const groups = new Map<string, Map<string, { departure: number; duration: number; legs: TransitousLeg[] }>>()
+  const groups = new Map<string, { rides: Set<string>; variants: Map<string, Map<string, Journey>> }>()
   for (const itinerary of itineraries) {
     const { legs } = itinerary
     if (!Array.isArray(legs) || legs.length > 16 || legs.some(leg => leg.cancelled)) continue
@@ -150,47 +187,43 @@ export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWi
     const duration = window.basis === 'weekdayDaytime' && scheduledEnd
       ? (Date.parse(scheduledEnd) - departure) / 1000 : itinerary.duration
     if (!Number.isFinite(duration) || duration < 0) continue
-    const key = JSON.stringify(transit.map(transitLegKey))
-    const group = groups.get(key) ?? new Map()
+    const main = transit.reduce((longest, leg) => rideDuration(leg) > rideDuration(longest) ? leg : longest)
+    const groupKey = JSON.stringify(transitLegKey(main))
+    const group = groups.get(groupKey) ?? { rides: new Set<string>(), variants: new Map<string, Map<string, Journey>>() }
+    const rideKey = main.tripId ? JSON.stringify(['trip', main.tripId]) :
+      JSON.stringify(['scheduled', main.scheduledStartTime, main.from.name])
+    group.rides.add(rideKey)
+    const variantKey = JSON.stringify(transit.map(transitLegKey))
+    const variant = group.variants.get(variantKey) ?? new Map<string, Journey>()
     const trips = transit.map(leg => leg.tripId)
     const identity = trips.every(Boolean) ? JSON.stringify([departure, trips]) :
       itinerary.id ?? JSON.stringify([departure, duration,
         transit.map(leg => [routeName(leg) || leg.mode, leg.from.name, leg.to.name])])
-    if (!group.has(identity)) group.set(identity, { departure, duration, legs })
-    groups.set(key, group)
+    if (!variant.has(identity)) variant.set(identity, { departure, duration, legs, mainSegmentIndex: legs.indexOf(main) })
+    group.variants.set(variantKey, variant)
+    groups.set(groupKey, group)
   }
 
   const options = []
-  for (const group of groups.values()) {
-    const journeys = [...group.values()]
-    const durations = journeys.map(row => row.duration).sort((a, b) => a - b)
-    const middle = Math.floor(durations.length / 2)
-    const median = durations.length % 2 ? durations[middle] : (durations[middle - 1] + durations[middle]) / 2
-    const ordered = [...journeys].sort((a, b) => Math.abs(a.duration - median) - Math.abs(b.duration - median) || a.departure - b.departure)
-    let segments: Segment[] | undefined
-    for (const journey of ordered) {
-      try {
-        const candidate = journey.legs.map(toSegment)
-        if (isValidSegments(candidate)) { segments = candidate; break }
-      } catch {
-        // One unusable geometry need not hide other departures of this route.
-      }
-    }
-    if (!segments) continue
-    const departures = journeys.map(row => row.departure).sort((a, b) => a - b)
-    options.push({ median, segments, departures, departuresInWindow: departures.length,
-      durationMin: Math.round(median / 60),
-      distanceM: Math.round(segments.reduce((total, segment) => total + (segment.distanceM ?? 0), 0)),
-      transfers: segments.filter(segment => segment.mode !== 'walk').length - 1 })
+  for (const [key, group] of groups) {
+    const ranked = [...group.variants.values()].map(journeys => summarizeVariant([...journeys.values()]))
+      .filter(row => row !== undefined)
+      .sort((a, b) => a.median - b.median || b.variant.departures.length - a.variant.departures.length ||
+        a.variant.departures[0] - b.variant.departures[0])
+    const [first, ...rest] = ranked
+    if (!first) continue
+    options.push({ median: first.median, option: {
+      key, representative: first.variant, variants: rest.map(row => row.variant), departuresInWindow: group.rides.size,
+    } })
   }
-  return options.sort((a, b) => a.median - b.median)
+  return options.sort((a, b) => a.median - b.median).map(row => row.option)
 }
 
 export function rankTransitOptions(options: readonly TransitOption[], draft: Pick<Leg, 'draftKind' | 'draftDurationMin'>) {
   const walkMinutes = draft.draftKind === 'walk' && draft.draftDurationMin !== null ? Math.round(draft.draftDurationMin) : null
   return options.map(option => ({
     option,
-    slowerThanWalkMinutes: walkMinutes !== null && Math.round(option.durationMin) >= walkMinutes ? walkMinutes : null,
+    slowerThanWalkMinutes: walkMinutes !== null && Math.round(option.representative.durationMin) >= walkMinutes ? walkMinutes : null,
   })).sort((a, b) => Number(a.slowerThanWalkMinutes !== null) - Number(b.slowerThanWalkMinutes !== null) ||
-    a.option.durationMin - b.option.durationMin)
+    a.option.representative.durationMin - b.option.representative.durationMin)
 }

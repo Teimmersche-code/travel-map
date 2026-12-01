@@ -158,6 +158,7 @@ body {
 .route-panel h3 small { display: inline-block; color: #25473f; margin-inline-start: .5rem; }
 .route-options, .route-segments { list-style: none; margin: .6rem 0; padding: 0; }
 .route-options > li { padding: .7rem 0; border-top: 1px solid #c3cec7; }
+.route-variants { border-inline-start: 2px solid #c3cec7; padding-inline-start: .65rem; }
 .route-segments { border-inline-start: 2px solid #c3cec7; margin-inline-start: .25rem; padding-inline-start: .65rem; }
 .route-segments li { display: grid; gap: .15rem; margin: .45rem 0; overflow-wrap: anywhere; }
 .route-meta, .route-segments span, .route-sources { color: #455b52; font-size: .88rem; }

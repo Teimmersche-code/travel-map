@@ -1,13 +1,12 @@
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
 import type { Segment } from '../model'
 import type { LegEntry, OptionEntry } from '../legs/data'
-import type { TransitOption } from '../legs/journeys'
 import { draftLabel, optionLetter, optionMode, primaryOption, routeDuration, routeMetrics, routePoints } from '../legs/route-view.ts'
 import { distanceMeters, type Coordinates } from '../places/google-maps.ts'
 import { routeColors } from './style-config.ts'
 
 export type RouteMapEntry = {
-  leg: LegEntry; from: Coordinates; to: Coordinates; options: OptionEntry[]; expanded: boolean; previews: TransitOption[];
+  leg: LegEntry; from: Coordinates; to: Coordinates; options: OptionEntry[]; expanded: boolean; previews: { segments: Segment[] }[];
 }
 type Properties = {
   legId: string; kind: 'draft' | 'confirmed' | 'preview' | 'label'; color?: string;

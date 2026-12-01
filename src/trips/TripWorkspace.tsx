@@ -55,7 +55,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
     .map(leg => ({
       leg, from: routes.placeById.get(leg.fromPlaceId)!, to: routes.placeById.get(leg.toPlaceId)!,
       options: routes.optionsFor(leg.id), expanded: leg.id === routes.openId,
-      previews: routes.results?.legId === leg.id ? routes.results.visibleOptions.map(row => row.option) : [],
+      previews: routes.results?.legId === leg.id ? routes.results.visiblePreviews : [],
     }))
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
@@ -74,15 +74,16 @@ export function TripWorkspace({ trip, uid, MapView }: {
   }, [openLegId])
   const resultsFetchedAt = routes.results?.fetchedAt
   const resultsExpanded = routes.results?.showOther
+  const variantsExpanded = routes.results?.expandedVariants
   const frameResults = useEffectEvent(() => {
     if (!routes.openLeg || !routes.results) return
-    const points = routes.results.visibleOptions.flatMap(({ option }) =>
+    const points = routes.results.visiblePreviews.flatMap(option =>
       option.segments.flatMap(segment => routePoints(segment.polyline)))
     if (points.length) frameConnection(routes.openLeg, points)
   })
   useEffect(() => {
     if (resultsFetchedAt) frameResults()
-  }, [resultsFetchedAt, resultsExpanded])
+  }, [resultsFetchedAt, resultsExpanded, variantsExpanded])
   useEffect(() => {
     if (resultsFetchedAt) panel.current?.querySelector('.route-results h3')?.scrollIntoView({ block: 'nearest' })
   }, [resultsFetchedAt])

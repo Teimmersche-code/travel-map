@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Segment } from '../model'
 import type { PlaceEntry } from '../places/data'
 import { legId, type LegEntry, type OptionEntry } from './data'
-import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatWeekdayHeadway, type TransitOption } from './journeys'
+import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatWeekdayHeadway,
+  type TransitOption, type TransitVariant } from './journeys'
 import { draftLabel, modeIcons, modeLabels, optionLetter, optionMode, primaryOption, relocationHint,
   routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
@@ -32,19 +33,39 @@ function OptionNote({ option, editable, save }: { option: OptionEntry; editable:
   </div>
 }
 
-function TransitResults({ results, editable, close, toggle, save }: {
+function TransitResults({ results, editable, close, toggle, toggleVariants, save }: {
   results: NonNullable<Routes['results']>; editable: boolean; close: () => void;
-  toggle: () => void; save: (option: TransitOption) => void;
+  toggle: () => void; toggleVariants: (key: string) => void; save: (option: TransitOption, variant: TransitVariant) => void;
 }) {
-  function row({ option, slowerThanWalkMinutes }: typeof results.visibleOptions[number], index: number) {
-    return <li key={index}>
-      <strong>{routeMetrics(option.durationMin, option.distanceM)} · 轉乘 {option.transfers} 次</strong>
+  const resultId = useId()
+  function saveButton(option: TransitOption, variant: TransitVariant) {
+    return editable && <button className="primary" onClick={() => save(option, variant)}>
+      {results.replaceId ? '取代方案' : '儲存為方案'}</button>
+  }
+
+  function row({ option, showVariants, slowerThanWalkMinutes }: typeof results.visibleOptions[number], index: number) {
+    const { representative, variants } = option
+    const variantId = `${resultId}-variants-${index}`
+    return <li key={option.key}>
+      <strong>{routeMetrics(representative.durationMin, representative.distanceM)} · 轉乘 {representative.transfers} 次</strong>
       {slowerThanWalkMinutes !== null && <p className="route-warning">比步行（{slowerThanWalkMinutes} 分）慢</p>}
-      <p>{option.segments.map(segmentSummary).join(' → ')}</p>
+      <p>{representative.segments.map(segmentSummary).join(' → ')}</p>
       <p className="route-meta">{results.window.date} {results.window.basis === 'now' ?
-        formatNowDepartures(results.window, option.departures) : formatWeekdayHeadway(option.departuresInWindow)}</p>
-      {editable && <button className="primary" onClick={() => save(option)}>
-        {results.replaceId ? '取代方案' : '儲存為方案'}</button>}
+        formatNowDepartures(results.window, representative.departures) : formatWeekdayHeadway(option.departuresInWindow)}</p>
+      <div className="buttons">
+        {saveButton(option, representative)}
+        {variants.length > 0 && <button aria-expanded={showVariants} aria-controls={variantId} onClick={() => toggleVariants(option.key)}>
+          {showVariants ? '收合其他接駁方式' : `其他接駁方式 ${variants.length} 種`}
+        </button>}
+      </div>
+      {variants.length > 0 && <ol id={variantId} className="route-options route-variants" hidden={!showVariants}>
+        {showVariants && variants.map((variant, index) => <li key={index}>
+          <strong>{routeDuration(variant.durationMin)}</strong>
+          <p>{variant.segments.map(segmentSummary).join(' → ')}</p>
+          {results.window.basis === 'now' && <p className="route-meta">{formatNowDepartures(results.window, variant.departures)}</p>}
+          {saveButton(option, variant)}
+        </li>)}
+      </ol>}
     </li>
   }
   return <section className="route-results" aria-label="大眾運輸查詢結果">
@@ -56,7 +77,8 @@ function TransitResults({ results, editable, close, toggle, save }: {
           {results.showOther ? '收合' : '顯示'}其他 {results.otherCount} 種
         </button>
         <ol className="route-options" id="other-transit-options" hidden={!results.showOther}>
-          {results.visibleOptions.slice(DEFAULT_VISIBLE_TRANSIT_OPTIONS).map(row)}
+          {results.visibleOptions.slice(DEFAULT_VISIBLE_TRANSIT_OPTIONS).map((option, index) =>
+            row(option, DEFAULT_VISIBLE_TRANSIT_OPTIONS + index))}
         </ol>
       </>}
     </> : <div role="status">
@@ -131,7 +153,8 @@ export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
       }}>刪除格式錯誤的方案</button>}
     </div>}
     {results && <TransitResults results={results} editable={editable}
-      close={() => routes.open(leg.id)} toggle={routes.toggleOtherResults} save={option => routes.saveResult(leg, option)} />}
+      close={() => routes.open(leg.id)} toggle={routes.toggleOtherResults} toggleVariants={routes.toggleVariants}
+      save={(option, variant) => routes.saveResult(leg, option, variant)} />}
     {editable && <button className="route-delete" onClick={() => {
       if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
     }}>刪除連線</button>}

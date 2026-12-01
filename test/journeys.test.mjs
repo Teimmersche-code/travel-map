@@ -70,8 +70,9 @@ function journey(displayName, minute, duration, patch = {}) {
   const departure = new Date(Date.UTC(2027, 2, 29, 8, minute))
   const arrival = new Date(+departure + duration * 60_000)
   const startTime = departure.toISOString()
-  return { duration: duration * 60, startTime, endTime: arrival.toISOString(),
-    legs: [{ ...leg, displayName, ...patch }] }
+  const endTime = arrival.toISOString()
+  return { duration: duration * 60, startTime, endTime,
+    legs: [{ ...leg, displayName, duration: duration * 60, scheduledStartTime: startTime, scheduledEndTime: endTime, ...patch }] }
 }
 
 test('filters departures, ranks medians, chooses the earliest tied representative, and retains all groups', () => {
@@ -83,10 +84,11 @@ test('filters departures, ranks medians, chooses the earliest tied representativ
     journey('walk', 5, 1, { mode: 'WALK' }),
     { ...journey('long', 15, 2), legs: Array(17).fill(leg) },
   ], window)
-  assert.deepEqual(options.map(x => [x.segments[0].line, x.durationMin, x.departuresInWindow]),
+  assert.deepEqual(options.map(({ representative, departuresInWindow }) =>
+    [representative.segments[0].line, representative.durationMin, departuresInWindow]),
     [['23', 5, 1], ['22', 15, 2], ['24', 20, 1], ['25', 25, 1]])
-  assert.equal(options[1].segments[0].headsign, 'earlier')
-  assert.equal(formatWeekdayHeadway(1), '此時段僅 1 班')
+  assert.equal(options[1].representative.segments[0].headsign, 'earlier')
+  assert.equal(formatWeekdayHeadway(1), '10–12 時僅 1 班')
   assert.match(formatWeekdayHeadway(2), /約每 60 分一班/)
 })
 
@@ -105,17 +107,17 @@ test('groups trains by the leading letters and exact station names, preserving n
     journey('RE5 (79019)', 80, 45, train),
     journey('840', 15, 50), journey('840', 50, 50),
   ], window)
-  assert.deepEqual(options.map(x => [x.segments[0].line, x.departuresInWindow]), [
+  assert.deepEqual(options.map(({ representative, departuresInWindow }) => [representative.segments[0].line, departuresInWindow]), [
     ['3', 4], ['EC 115', 2], ['RJX 65', 1], ['EC 119', 1], ['EC 121', 1], ['RE5 (79015)', 2], ['840', 2],
   ])
-  assert.equal(options[3].segments[0].fromName, '星港 Hauptbahnhof')
-  assert.equal(options[4].segments[0].toName, '月港 Hauptbahnhof')
+  assert.equal(options[3].representative.segments[0].fromName, '星港 Hauptbahnhof')
+  assert.equal(options[4].representative.segments[0].toName, '月港 Hauptbahnhof')
 })
 
-test('sorts all options and annotates ties and slower trips only when a walk draft has a duration', () => {
-  const options = [13, 9, 15, 10, 6].map(durationMin => ({ durationMin }))
+test('sorts groups and compares the representative duration against a walking draft', () => {
+  const options = [13, 9, 15, 10, 6].map(durationMin => ({ representative: { durationMin }, variants: [{ durationMin: 30 }] }))
   const summarize = (draftKind, draftDurationMin) => rankTransitOptions(options, { draftKind, draftDurationMin })
-    .map(({ option, slowerThanWalkMinutes }) => [option.durationMin, slowerThanWalkMinutes])
+    .map(({ option, slowerThanWalkMinutes }) => [option.representative.durationMin, slowerThanWalkMinutes])
   assert.deepEqual(summarize('walk', 9.6), [[6, null], [9, null], [10, 10], [13, 10], [15, 10]])
   for (const [kind, time] of [['walk', null], ['straight', 9.6], ['pending', null]]) {
     assert.deepEqual(summarize(kind, time), [[6, null], [9, null], [10, null], [13, null], [15, null]])
@@ -128,9 +130,9 @@ test('uses scheduled times for planning and realtime departures for the current 
   const delayed = journey('22', 123, 8, {
     scheduledStartTime: '2027-03-29T09:40:00Z', scheduledEndTime: '2027-03-29T09:54:00Z',
   })
-  assert.equal(groupJourneys([delayed], planned)[0].durationMin, 14)
+  assert.equal(groupJourneys([delayed], planned)[0].representative.durationMin, 14)
   assert.deepEqual(groupJourneys([delayed], now), [])
-  assert.equal(formatNowDepartures(now, groupJourneys([journey('22', 25, 10)], now)[0].departures),
+  assert.equal(formatNowDepartures(now, groupJourneys([journey('22', 25, 10)], now)[0].representative.departures),
     '依 03/29 10:00 查詢 · 接下來 10:25 出發')
 })
 
@@ -139,4 +141,75 @@ test('counts distinct trips with identical times while deduplicating a repeated 
   const first = journey('22', 30, 20, { tripId: 'a' })
   const second = journey('22', 30, 20, { tripId: 'b' })
   assert.equal(groupJourneys([first, first, second], window)[0].departuresInWindow, 2)
+})
+
+const planning = queryWindow('weekdayDaytime', 'Europe/Vienna', new Date('2027-03-28T10:00Z'))
+const rail = { mode: 'LONG_DISTANCE', from: { name: '星港 Hbf' }, to: { name: '月港 Hbf' } }
+
+function joinJourney(...parts) {
+  return { startTime: parts[0].startTime, endTime: parts.at(-1).endTime,
+    duration: (Date.parse(parts.at(-1).endTime) - Date.parse(parts[0].startTime)) / 1000,
+    legs: parts.flatMap(part => part.legs) }
+}
+
+function arrivalVariants(train, minute) {
+  return [joinJourney(train, journey('5', minute, 5, { tripId: `bus-${minute}` })),
+    joinJourney(train, journey(null, minute, 15, { mode: 'WALK', routeShortName: null }))]
+}
+
+test('groups EC 115 with bus 5 or walking into two variants of one main trip', () => {
+  const train = journey('EC 115', 10, 40, { ...rail, tripId: 'ec-115' })
+  const [byBus, byFoot] = arrivalVariants(train, 50)
+  const options = groupJourneys([byFoot, byBus, byBus, journey('EC 117', 120, 40, { ...rail, tripId: 'excluded' })], planning)
+  assert.equal(options.length, 1)
+  const [{ representative, variants, departuresInWindow }] = options
+  assert.equal(departuresInWindow, 1)
+  assert.deepEqual(representative.segments.map(segment => segment.line), ['EC 115', '5'])
+  assert.equal(representative.departures.length, 1)
+  assert.deepEqual(variants.map(variant => variant.durationMin), [55])
+  assert.deepEqual(variants[0].segments.map(segment => segment.mode), ['train', 'walk'])
+})
+
+test('counts two RE main trips across two variants using scheduled boarding times when trip IDs are missing', () => {
+  const options = groupJourneys([
+    ...arrivalVariants(journey('RE 15', 10, 40, rail), 50),
+    ...arrivalVariants(journey('RE 19', 70, 40, rail), 110),
+  ], planning)
+  assert.equal(options.length, 1)
+  const [{ representative, variants, departuresInWindow }] = options
+  assert.equal(departuresInWindow, 2)
+  assert.equal(representative.departures.length, 2)
+  assert.deepEqual(variants.map(variant => variant.departures.length), [2])
+})
+
+test('uses the main train boarding station even when another train is reached via U5', () => {
+  const options = groupJourneys([
+    journey('WB 965', 10, 40, rail),
+    joinJourney(journey('U5', 24, 6, { mode: 'SUBWAY' }), journey('WB 965', 30, 35, { ...rail, from: { name: '星港 Ost' } })),
+  ], planning)
+  assert.deepEqual(options.map(({ representative, departuresInWindow }) =>
+    [representative.segments[representative.mainSegmentIndex].fromName, departuresInWindow]), [['星港 Hbf', 1], ['星港 Ost', 1]])
+})
+
+test('groups 840 by scheduled ride duration and selects the earlier leg when tied', () => {
+  const options = groupJourneys([
+    joinJourney(journey('840', 15, 6, { duration: 1 }), journey('1', 21, 6)),
+    joinJourney(journey('840', 50, 6, { duration: 2 }),
+      journey('2', 56, 6, { scheduledStartTime: undefined, scheduledEndTime: undefined })),
+  ], planning)
+  assert.equal(options.length, 1)
+  assert.equal(options[0].departuresInWindow, 2)
+  assert.deepEqual([options[0].representative, ...options[0].variants].map(variant =>
+    variant.segments[variant.mainSegmentIndex].line), ['840', '840'])
+})
+
+test('breaks equal variant medians by departure count and then earliest departure', () => {
+  const train = (minute, id) => journey('EC 115', minute, 40, { ...rail, tripId: id })
+  const connect = (minute, bus) => joinJourney(train(minute, `ec-${minute}`), journey(bus, minute + 40, 5))
+  const now = queryWindow('now', planning.timezone, planning.start)
+  const [option] = groupJourneys([connect(5, '4'), connect(15, '5'), connect(50, '5'), connect(10, '6'), connect(45, '6')], now)
+  assert.equal(option.representative.segments[1].line, '6')
+  assert.deepEqual(option.variants.map(variant => variant.segments[1].line), ['5', '4'])
+  assert.equal(formatNowDepartures(now, option.representative.departures), '依 03/29 10:00 查詢 · 接下來 10:10、10:45 出發')
+  assert.equal(formatNowDepartures(now, option.variants[0].departures), '依 03/29 10:00 查詢 · 接下來 10:15、10:50 出發')
 })

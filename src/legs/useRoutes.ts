@@ -7,12 +7,16 @@ import {
   watchLegs, watchOptions, type LegEntry, type OptionEntry, type Options,
 } from './data'
 import {
-  DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow, type TransitOption,
+  DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow,
+  type TransitOption, type TransitVariant,
 } from './journeys'
 import { primaryOption } from './route-view'
 import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
 
-type Results = { legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string; showOther?: boolean }
+type Results = {
+  legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string;
+  showOther?: boolean; expandedVariants?: ReadonlySet<string>;
+}
 const emptyOptions: Options = { valid: [], invalid: [] }
 
 export function useRoutes(tripId: string, uid: string, timezone: string, places: readonly PlaceEntry[] | undefined) {
@@ -39,10 +43,13 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   let currentResults
   if (results && openLeg && results.legId === openLeg.id) {
     const ranked = rankTransitOptions(results.options, openLeg)
+    const visibleOptions = (results.showOther ? ranked : ranked.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS))
+      .map(row => ({ ...row, showVariants: results.expandedVariants?.has(row.option.key) ?? false }))
     currentResults = {
       window: results.window, legId: results.legId, fetchedAt: results.fetchedAt, replaceId: results.replaceId,
-      showOther: results.showOther ?? false,
-      visibleOptions: results.showOther ? ranked : ranked.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS),
+      showOther: results.showOther ?? false, expandedVariants: results.expandedVariants, visibleOptions,
+      visiblePreviews: visibleOptions.flatMap(({ option, showVariants }) =>
+        showVariants ? [option.representative, ...option.variants] : [option.representative]),
       otherCount: Math.max(0, ranked.length - DEFAULT_VISIBLE_TRANSIT_OPTIONS),
     }
   }
@@ -137,15 +144,29 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   function optionsFor(id: string) { return validOptions.filter(option => option.legId === id) }
 
-  function saveResult(leg: LegEntry, result: TransitOption) {
+  function saveResult(leg: LegEntry, option: TransitOption, variant: TransitVariant) {
     if (results?.legId !== leg.id) return
-    const { segments, durationMin, distanceM, departuresInWindow } = result
-    const fields = { segments, durationMin, distanceM, departuresInWindow, fetchedAt: results.fetchedAt, queryDate: results.window.date }
+    const { segments, durationMin, distanceM } = variant
+    const fields = { segments, durationMin, distanceM, departuresInWindow: option.departuresInWindow,
+      fetchedAt: results.fetchedAt, queryDate: results.window.date }
     const replaceId = results.replaceId
     write(() => replaceId ? replaceOption(tripId, uid, replaceId, fields) :
       addOption(tripId, uid, leg.id, { ...fields, kind: 'transit', queryBasis: results.window.basis }, !optionsFor(leg.id).length))
-    const remaining = results.options.filter(option => option !== result)
+    const remaining = results.options.flatMap(group => {
+      if (group !== option) return [group]
+      const [representative, ...variants] = [group.representative, ...group.variants].filter(item => item !== variant)
+      return representative ? [{ ...group, representative, variants }] : []
+    })
     setResults(replaceId || !remaining.length ? undefined : { ...results, options: remaining })
+  }
+
+  function toggleVariants(key: string) {
+    setResults(current => {
+      if (!current) return current
+      const expandedVariants = new Set(current.expandedVariants)
+      if (!expandedVariants.delete(key)) expandedVariants.add(key)
+      return { ...current, expandedVariants }
+    })
   }
 
   function confirmWalk(leg: LegEntry) {
@@ -182,7 +203,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     placeById, optionsFor, invalidFor: (id: string) => allOptions.invalid.filter(option => option.legId === id),
     begin: (place: PlaceEntry) => { open(undefined); setStart(place) },
     choose: (to: PlaceEntry) => { if (start) create(start, to) },
-    queryDraft, query, confirmWalk, returnTrip, saveResult, removeOptions,
+    queryDraft, query, confirmWalk, returnTrip, saveResult, toggleVariants, removeOptions,
     choosePrimary: (leg: LegEntry, option: OptionEntry) => write(() => setPrimary(tripId, uid, leg.id, option.id)),
     saveNote: (option: OptionEntry, note: string) => write(() => updateOptionNote(tripId, uid, option.id, note)),
     removeLeg: (leg: LegEntry) => {
