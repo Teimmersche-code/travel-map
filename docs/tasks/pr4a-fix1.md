@@ -1,8 +1,8 @@
-# 任務：PR 4a 修正 1（SPEC v3.1，決策 AE–AJ）
+# 任務：PR 4a 修正 1（SPEC v3.2，決策 AE–AK）
 
-PR 4a 正式站驗收（2026-12-01）中，擁有者同意修改規格六處。本任務依 SPEC v3.1 修正，仍在 `spec-legs` 分支、PR #8 上進行。
+PR 4a 正式站驗收（2026-12-01）中，擁有者同意修改規格六處。本任務依 SPEC v3.2 修正，仍在 `spec-legs` 分支、PR #8 上進行。
 
-開始前先讀 `AGENTS.md`，`git pull` 後讀 `docs/SPEC.md` v3.1：§5「路線儲存」、§7.5「建立連線」第 3 點與「查詢結果」、§10.1「PR 4a 驗收標準」第 2、3、7、10 項、§12 決策 AE–AJ。STATUS 只寫「實作紀錄」一節。
+開始前先讀 `AGENTS.md`，`git pull` 後讀 `docs/SPEC.md` v3.2：§5「路線儲存」、§7.5「建立連線」第 3 點與「查詢結果」、§10.1「PR 4a 驗收標準」第 2、3、7、10 項、§12 決策 AE–AK。STATUS 只寫「實作紀錄」一節。
 
 不在本任務範圍：版面整體整理（PR 7 前統一處理，見 STATUS 待確認議題）、行程時區預設值、已有方案時能否確認步行（皆待擁有者決定，不要先做）。
 
@@ -14,13 +14,13 @@ PR 4a 正式站驗收（2026-12-01）中，擁有者同意修改規格六處。�
 - **先實測再實作**：對正式端點 `/api/v6/plan`（平日 10:00 當地時間）查以下兩組，記錄每個火車分段的 `mode`、`displayName`、`routeShortName`、`from.name`、`to.name`，寫進 PR 說明：
   1. 慕尼黑中央車站 → 薩爾斯堡米拉貝爾宮（確認 EC、RJX、Meridian／BRB 等區域車的名稱格式）。
   2. 薩爾斯堡中央車站 → 任一 S-Bahn 可達地點（例：Freilassing 車站）。
-  - 共 ≤ 6 次請求。**若區域車的名稱開頭沒有可辨識的車種字母**（例如只有數字、或車種與車次無法分開），停下來回報，不要自行決定規則。
+  - 共 ≤ 6 次請求。（2026-12-01 已完成，結果見 PR #8；S-Bahn 名稱只有「3」，擁有者確認依下列規則處理，SPEC v3.2 決策 AK，**不需重測，直接實作**。）
 - `src/legs/journeys.ts` 的 `groupJourneys` 分組鍵：
-  - `segmentMode(leg.mode) === 'train'` 的分段：鍵為「`train`＋車種＋`from.name`＋`to.name`」。車種＝`displayName`（無則 `routeShortName`）開頭連續的字母，轉大寫（例：`EC 115` → `EC`、`RJX 65` → `RJX`、`S3` → `S`）。取不到字母時退回原本的名稱。
+  - `segmentMode(leg.mode) === 'train'` 的分段：鍵為「`train`＋車種＋`from.name`＋`to.name`」。車種＝`displayName`（無則 `routeShortName`）開頭連續的字母，轉大寫（例：`EC 115` → `EC`、`RJX 65` → `RJX`、`S3` → `S`）。取不到字母時退回原本的名稱（例：`3` → `3`），畫面照原樣顯示，不補「S」。`from.name`、`to.name` 照原樣比對，不做正規化（`Hbf` 與 `Hauptbahnhof` 視為不同字串）。
   - 其他方式（公車、地鐵、電車、其他）維持比對路線名稱。
   - 步行分段仍不列入鍵（與現行相同）。
 - 同一組內，班距、中位數、代表班次的算法不變；畫面與存檔的分段資料取自代表班次，所以仍顯示「EC 115」等實際名稱。
-- 測試：EC 115 與 EC 117（同上下車站、不同車次）合為一組且 `departuresInWindow = 2`；EC 與 RJX 分為兩組；上下車站不同的同車種分為兩組；公車 840 兩班合為一組（既有行為）。
+- 測試：S-Bahn `3` 四班（同上下車站）合為一組且 `departuresInWindow = 4`；EC 115 與 EC 117（同上下車站、不同車次）合為一組且 `departuresInWindow = 2`；EC 與 RJX 分為兩組；上下車站不同的同車種分為兩組；公車 840 兩班合為一組（既有行為）。
 
 ## 3. 列出全部搭法，前 3 種展開（決策 AG）
 - `groupJourneys` 不再 `slice(0, 3)`，回傳全部組別（排序見第 4 點）。
@@ -47,5 +47,5 @@ PR 4a 正式站驗收（2026-12-01）中，擁有者同意修改規格六處。�
 - Windows Chrome＋Emulator 操作確認第 3、4、5、6 點畫面；第 1 點放大到街道等級截圖（新查詢的步行路線貼著底圖道路）。截圖放 `docs/screenshots/pr4a/fix1-*.png`。
 - commit、push 到 `spec-legs`，在 STATUS「實作紀錄」新增一則。
 - 本次只需部署 **Hosting**（Rules、索引不變）。部署前確認 Firebase 目標為 `travel-map-ba5ce`，**等擁有者核准後才部署**。
-- 更新 PR #8 說明的「驗收自評」第 2、3、7、10 項，註明 SPEC v3.1 與決策 AE–AJ。不要合併。
+- 更新 PR #8 說明的「驗收自評」第 2、3、7、10 項，註明 SPEC v3.2 與決策 AE–AK。不要合併。
 - 模型：Sol（高）。
