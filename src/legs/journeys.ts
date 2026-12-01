@@ -19,6 +19,7 @@ export type TransitousLeg = {
   legGeometry?: { points: string; precision: number }
   scheduledStartTime?: string
   scheduledEndTime?: string
+  tripId?: string
   cancelled?: boolean
 }
 
@@ -27,6 +28,7 @@ export type Itinerary = {
   startTime: string
   endTime: string
   legs: TransitousLeg[]
+  id?: string
 }
 
 export type QueryWindow = {
@@ -124,7 +126,7 @@ export function formatNowDepartures(window: QueryWindow, departures: readonly nu
 }
 
 export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWindow): TransitOption[] {
-  const groups = new Map<string, { departure: number; duration: number; legs: TransitousLeg[] }[]>()
+  const groups = new Map<string, Map<string, { departure: number; duration: number; legs: TransitousLeg[] }>>()
   for (const itinerary of itineraries) {
     const { legs } = itinerary
     if (!Array.isArray(legs) || legs.length > 16 || legs.some(leg => leg.cancelled)) continue
@@ -137,13 +139,17 @@ export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWi
       ? (Date.parse(scheduledEnd) - departure) / 1000 : itinerary.duration
     if (!Number.isFinite(duration) || duration < 0) continue
     const key = JSON.stringify(transit.map(leg => leg.displayName || leg.routeShortName || leg.mode))
-    const group = groups.get(key) ?? []
-    if (!group.some(row => row.departure === departure && row.duration === duration)) group.push({ departure, duration, legs })
+    const group = groups.get(key) ?? new Map()
+    const trips = transit.map(leg => leg.tripId)
+    const identity = trips.every(Boolean) ? JSON.stringify([departure, trips]) :
+      itinerary.id ?? JSON.stringify([departure, duration, transit.map(leg => [leg.from.name, leg.to.name])])
+    if (!group.has(identity)) group.set(identity, { departure, duration, legs })
     groups.set(key, group)
   }
 
   const options = []
-  for (const journeys of groups.values()) {
+  for (const group of groups.values()) {
+    const journeys = [...group.values()]
     const durations = journeys.map(row => row.duration).sort((a, b) => a - b)
     const middle = Math.floor(durations.length / 2)
     const median = durations.length % 2 ? durations[middle] : (durations[middle - 1] + durations[middle]) / 2
@@ -158,7 +164,7 @@ export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWi
       }
     }
     if (!segments) continue
-    const departures = [...new Set(journeys.map(row => row.departure))].sort((a, b) => a - b)
+    const departures = journeys.map(row => row.departure).sort((a, b) => a - b)
     options.push({ median, segments, departures, departuresInWindow: departures.length,
       durationMin: Math.round(median / 60),
       distanceM: Math.round(segments.reduce((total, segment) => total + (segment.distanceM ?? 0), 0)),

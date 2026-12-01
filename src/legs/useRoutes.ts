@@ -18,6 +18,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   const [options, setOptions] = useState<Options>()
   const [pendingLegs, setPendingLegs] = useState(0)
   const [pendingOptions, setPendingOptions] = useState(0)
+  const [pendingDeletes, setPendingDeletes] = useState(0)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState<string>()
@@ -54,6 +55,15 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     setMessage('')
     try { void action().catch(() => setMessage(failure)) }
     catch (error) { setMessage(error instanceof Error ? error.message : failure) }
+  }
+
+  function writeDeletion(count: number, action: () => Promise<void>, failure: string) {
+    write(async () => {
+      // Deleted documents disappear from query snapshots before the server acknowledges the write.
+      setPendingDeletes(value => value + count)
+      try { await action() }
+      finally { setPendingDeletes(value => value - count) }
+    }, failure)
   }
 
   function create(from: PlaceEntry, to: PlaceEntry, returnBasis?: QueryBasis) {
@@ -149,11 +159,12 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     const removesPrimary = (leg.primaryOptionId != null && ids.includes(leg.primaryOptionId)) ||
       (primary && ids.includes(primary.id))
     const remaining = current.find(option => !ids.includes(option.id))
-    write(() => deleteOption(tripId, uid, leg, ids, removesPrimary ? remaining?.id ?? null : undefined))
+    writeDeletion(ids.length, () => deleteOption(tripId, uid, leg, ids, removesPrimary ? remaining?.id ?? null : undefined),
+      '無法刪除方案，請稍後重試。')
   }
 
   return {
-    busy, ready, message, error, pending: pendingLegs + pendingOptions, start, openId, openLeg, open, connections,
+    busy, ready, message, error, pending: pendingLegs + pendingOptions + pendingDeletes, start, openId, openLeg, open, connections,
     results: results?.legId === openLeg?.id ? results : undefined,
     placeById, optionsFor, invalidFor: (id: string) => allOptions.invalid.filter(option => option.legId === id),
     begin: (place: PlaceEntry) => { open(undefined); setStart(place) },
@@ -163,7 +174,8 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     saveNote: (option: OptionEntry, note: string) => write(() => updateOptionNote(tripId, uid, option.id, note)),
     removeLeg: (leg: LegEntry) => {
       open(undefined)
-      write(() => deleteLeg(tripId, leg.id, [...allOptions.valid, ...allOptions.invalid]), '無法刪除連線，請稍後重試。')
+      const removing = [...allOptions.valid, ...allOptions.invalid].filter(option => option.legId === leg.id)
+      writeDeletion(1 + removing.length, () => deleteLeg(tripId, leg.id, removing), '無法刪除連線，請稍後重試。')
     },
   }
 }

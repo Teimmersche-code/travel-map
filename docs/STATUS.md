@@ -312,6 +312,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 階段 F 完成。地點詳情新增交通區塊，依所需時間列出出發和到達、對方色點、主要方案或草稿、方向與回程操作。點交通列可框住整條線並開啟連線面板，跨目前篩選時切換至全部。重新定位門檻、主要方案備援與框選路徑測試通過。App 29/29，TypeScript 檢查通過。
 
+- 2026-12-01：PR 4a 階段 G 完成。地圖加入交通工具色、虛線草稿、實線方案、暫繪查詢結果、路線名稱、時間與方式圖示、A／B／C 展開及各檢視篩選。Windows Chrome 搭配 Auth／Firestore Emulator 和固定 Transitous 回應完成操作驗證，含回程、格式錯誤方案、換天和刪除天數、刪除地點、重新定位提示與離線補查。DevTools Network 確認被動操作 0 次、建立近距離連線 1 次、乘車查詢含補頁 2 次。地圖、網路與色票截圖在 `docs/screenshots/pr4a/`。App 32/32、Rules Emulator 25/25、Worker 20/20、正式建置通過。Firebase CLI 已確認目標為 `travel-map-ba5ce`，等待擁有者核准部署 Rules、索引與 Hosting。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

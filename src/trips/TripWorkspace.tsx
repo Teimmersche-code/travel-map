@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
 import { useOnline } from './online'
@@ -12,11 +12,13 @@ import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
 import { deletePlaceWithRoutes, type LegEntry } from '../legs/data'
 import { PlaceTransport } from '../legs/PlaceTransport'
-import { connectionPoints } from '../legs/route-view'
+import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
+import { visibleRoutes } from '../map/route-features'
 
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
+const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
 
 export function TripWorkspace({ trip, uid, MapView }: {
   trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
@@ -33,6 +35,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [placeId, setPlaceId] = useState<string>()
   const [focus, setFocus] = useState<MapFocus>()
   const [expanded, setExpanded] = useState(true)
+  const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const online = useOnline()
   const editable = trip.status === 'active'
@@ -47,13 +50,38 @@ export function TripWorkspace({ trip, uid, MapView }: {
     { kind: 'day', id: selected.id } : { kind: kind === 'day' ? 'all' : kind }), [places, days, kind, selected])
   const place = mode === 'edit' || mode === 'relocate' ? places?.find(item => item.id === placeId) :
     groups.flatMap(group => group.rows).find(row => row.place.id === placeId)?.place
+  const visibleIds = useMemo(() => new Set(groups.flatMap(group => group.rows.map(row => row.place.id))), [groups])
+  const mapRoutes = mode ? [] : visibleRoutes(routes.connections, visibleIds, kind === 'day' || showAllRoutes, place?.id)
+    .map(leg => ({
+      leg, from: routes.placeById.get(leg.fromPlaceId)!, to: routes.placeById.get(leg.toPlaceId)!,
+      options: routes.optionsFor(leg.id), expanded: leg.id === routes.openId,
+      previews: routes.results?.legId === leg.id ? routes.results.options : [],
+    }))
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
   const openLegId = routes.openLeg?.id
+  const revealConnection = useEffectEvent(() => {
+    const leg = routes.openLeg
+    if (!leg) return
+    if (!visibleIds.has(leg.fromPlaceId) || !visibleIds.has(leg.toPlaceId)) setFilter({ kind: 'all' })
+    if (placeId !== leg.fromPlaceId && placeId !== leg.toPlaceId) setPlaceId(leg.fromPlaceId)
+    frameConnection(leg)
+    panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' })
+  })
   useEffect(() => {
-    if (openLegId) panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' })
+    if (openLegId) revealConnection()
   }, [openLegId])
+  const resultsFetchedAt = routes.results?.fetchedAt
+  const revealResults = useEffectEvent(() => {
+    if (!routes.openLeg || !routes.results) return
+    const points = routes.results.options.flatMap(option => option.segments.flatMap(segment => routePoints(segment.polyline)))
+    if (points.length) frameConnection(routes.openLeg, points)
+    panel.current?.querySelector('.route-results h3')?.scrollIntoView({ block: 'nearest' })
+  })
+  useEffect(() => {
+    if (resultsFetchedAt) revealResults()
+  }, [resultsFetchedAt])
   const selectMarker = useCallback((item: PlaceEntry) => {
     if (startId) { chooseDestination(item); return }
     openRoute(undefined)
@@ -70,15 +98,16 @@ export function TripWorkspace({ trip, uid, MapView }: {
     setFocus({ place: item })
     requestAnimationFrame(() => panel.current?.querySelector('.place-detail')?.scrollIntoView({ block: 'nearest' }))
   }
-  function openConnection(leg: LegEntry) {
+  function frameConnection(leg: LegEntry, extra: ReturnType<typeof routePoints> = []) {
     const from = routes.placeById.get(leg.fromPlaceId)
     const to = routes.placeById.get(leg.toPlaceId)
     if (!from || !to) return
-    const visible = new Set(groups.flatMap(group => group.rows.map(row => row.place.id)))
-    if (!visible.has(from.id) || !visible.has(to.id)) setFilter({ kind: 'all' })
+    setFocus({ route: connectionPoints(leg, routes.optionsFor(leg.id), from, to).concat(extra) })
+  }
+  function openConnection(leg: LegEntry) {
+    if (routes.openId === leg.id) frameConnection(leg)
     routes.open(leg.id)
     setExpanded(true)
-    setFocus({ route: connectionPoints(leg, routes.optionsFor(leg.id), from, to) })
     requestAnimationFrame(() => panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' }))
   }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
@@ -135,6 +164,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
       {routes.message && <p role="status">{routes.message}</p>}
       {days && !mode && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
       <div id="trip-panel-content">
+      {days && places && !mode && kind !== 'day' && <label className="all-routes-toggle">
+        <input type="checkbox" checked={showAllRoutes} onChange={event => setShowAllRoutes(event.target.checked)} />顯示所有路線
+      </label>}
       {days && places && (mode ? <>
         <h2>{mode === 'edit' ? '編輯地點' : mode === 'relocate' ? '重新定位' : '新增地點'}</h2>
         {mode === 'edit' && place ? <PlaceForm key={place.id} days={days}
@@ -188,6 +220,10 @@ export function TripWorkspace({ trip, uid, MapView }: {
       {map && days && places && <Suspense fallback={null}>
         <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
           focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate'} select={selectMarker} />
+        <TripRoutes map={map} routes={mapRoutes} disabled={!!mode || !!startId} select={id => {
+          const leg = routes.connections.find(item => item.id === id)
+          if (leg && routes.openId !== id) openConnection(leg)
+        }} />
       </Suspense>}
       <span className="trip-network" role="status">{pending + pendingDays + routes.pending ?
         `有 ${pending + pendingDays + routes.pending} 筆未同步變更` : online ? '線上' : '離線'}</span>

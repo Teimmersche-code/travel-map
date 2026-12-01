@@ -1,4 +1,11 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
+import type { Segment } from '../model'
+
+export const routeColors: Record<Segment['mode'] | 'manual', string> = {
+  train: '#172750', metro: '#7131c7', tram: '#008433', bus: '#cc2408',
+  other: '#00839b', walk: '#666b72', manual: '#302925',
+}
+export const ROUTE_NAME_MIN_ZOOM = 14
 
 type StyleValue = string | number | boolean | string[] | ExpressionSpecification
 

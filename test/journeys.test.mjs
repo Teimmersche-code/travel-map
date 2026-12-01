@@ -89,3 +89,10 @@ test('uses scheduled times for planning and realtime departures for the current 
   assert.equal(formatNowDepartures(now, groupJourneys([journey('22', 25, 10)], now)[0].departures),
     '依 03/29 10:00 查詢 · 接下來 10:25 出發')
 })
+
+test('counts distinct trips with identical times while deduplicating a repeated trip', () => {
+  const window = queryWindow('weekdayDaytime', 'Europe/Vienna', new Date('2027-03-28T10:00Z'))
+  const first = journey('22', 30, 20, { tripId: 'a' })
+  const second = journey('22', 30, 20, { tripId: 'b' })
+  assert.equal(groupJourneys([first, first, second], window)[0].departuresInWindow, 2)
+})
