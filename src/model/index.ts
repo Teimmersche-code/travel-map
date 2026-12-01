@@ -64,8 +64,9 @@ export interface Photo {
   createdAt: Timestamp
   createdBy: string
 }
+export const segmentModes = ['walk', 'tram', 'bus', 'metro', 'train', 'other'] as const
 export interface Segment {
-  mode: 'walk' | 'tram' | 'bus' | 'metro' | 'train' | 'other'
+  mode: typeof segmentModes[number]
   line: string | null
   headsign: string | null
   fromName: string | null

@@ -91,39 +91,6 @@ service cloud.firestore {
           : d.draftKind in ['straight', 'pending'] && d.draftPolyline == null
             && d.draftDurationMin == null && d.draftDistanceM == null);
     }
-    function validSegment(s) {
-      // All ten keys are accessed below; missing fields fail validation.
-      return s.keys().size() == 10 && s.mode in ['walk', 'train', 'metro', 'tram', 'bus', 'other']
-        && (s.line == null || s.line.matches('(?s).{0,50}'))
-        && (s.headsign == null || s.headsign.matches('(?s).{0,200}'))
-        && (s.fromName == null || s.fromName.matches('(?s).{0,200}'))
-        && (s.toName == null || s.toName.matches('(?s).{0,200}'))
-        && (s.platform == null || s.platform.matches('(?s).{0,20}'))
-        && (s.stops == null || nonnegative(s.stops))
-        && (s.durationMin == null || nonnegative(s.durationMin))
-        && (s.distanceM == null || nonnegative(s.distanceM))
-        && label(s.polyline, 20000);
-    }
-    function validSegments(segments) {
-      let count = segments.size();
-      return segments is list && count >= 1 && count <= 16
-        && validSegment(segments[0])
-        && (count <= 1 || validSegment(segments[1]))
-        && (count <= 2 || validSegment(segments[2]))
-        && (count <= 3 || validSegment(segments[3]))
-        && (count <= 4 || validSegment(segments[4]))
-        && (count <= 5 || validSegment(segments[5]))
-        && (count <= 6 || validSegment(segments[6]))
-        && (count <= 7 || validSegment(segments[7]))
-        && (count <= 8 || validSegment(segments[8]))
-        && (count <= 9 || validSegment(segments[9]))
-        && (count <= 10 || validSegment(segments[10]))
-        && (count <= 11 || validSegment(segments[11]))
-        && (count <= 12 || validSegment(segments[12]))
-        && (count <= 13 || validSegment(segments[13]))
-        && (count <= 14 || validSegment(segments[14]))
-        && (count <= 15 || validSegment(segments[15]));
-    }
     function validOption(o) {
       return o.keys().hasOnly(['legId', 'kind', 'manualMode', 'segments', 'durationMin', 'distanceM',
           'timeSource', 'routeEdited', 'queryBasis', 'queryDate', 'departuresInWindow', 'fetchedAt',
@@ -142,7 +109,7 @@ service cloud.firestore {
         && validDayDate(o.lastDepartureDate) && textWithin(o.fare, 200) && textWithin(o.note, 5000)
         && (o.googleMapsUrl == null || (o.googleMapsUrl is string && o.googleMapsUrl.size() <= 2048
           && o.googleMapsUrl.matches('https?://[^\\s/?#]+[^\\s]*')))
-        && validSegments(o.segments);
+        && o.segments is list && o.segments.size() >= 1 && o.segments.size() <= 16;
     }
     function validDetails(t) {
       return label(t.name, 100) && label(t.timezone, 100)

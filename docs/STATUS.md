@@ -302,6 +302,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 階段 A 通過。Windows Node `fetch` 對 Transitous 正式 `/api/v6/plan` 依序查詢 4 次，皆 HTTP 200。只查步行（`transitModes=`、`directModes=WALK`、`maxDirectTime=7200`）時，米拉貝爾宮至城堡、至海爾布倫宮各在 `direct` 回傳 1 條 WALK，分別為 1,846 m／1,548 秒與 5,553 m／4,619 秒，`itineraries` 皆為空。只查大眾運輸（`directModes=`、`transitModes=TRANSIT`、`time=2026-12-02T09:00:00Z`、`searchWindow=7200`、`timetableView=true`）時，薩爾斯堡中央車站至海爾布倫宮第一頁 14 筆，其中當地 10:00–12:00 內 13 筆，下一筆 12:02；慕尼黑中央車站至薩爾斯堡中央車站第一頁 7 筆，時段內 6 筆，下一筆 12:06。兩組皆涵蓋完整時段，有下一頁游標，無須補頁。步行分段有 `distance`；全部乘車分段都沒有該欄位，都附有非空的 precision 6 折線，可解碼計算距離。實見 WALK → walk、BUS → bus、SUBWAY → metro、REGIONAL_RAIL／LONG_DISTANCE／HIGHSPEED_RAIL → train。其他方式在這四次查詢中未出現。
 
+- 2026-12-01：PR 4a 階段 B 完成，並完成階段 C 第 8 點。依 SPEC v2.7 決策 AD 更新連線與方案資料模型、成員及封存寫入規則，並設定 `legs.draftPolyline`、`legOptions.segments` 兩項索引豁免。Rules 驗證方案欄位及 1–16 筆的分段清單。Firestore Emulator 25/25 組通過（含原有 20 組）：0 段與 17 段在建立及更新時皆被拒；16 段欄位填滿、每段折線 20,000 字元的方案可儲存，單獨修改備註後讀回的分段內容一致。App 共用函式 `isValidSegments` 已涵蓋每段的欄位、方式、字串長度及數值檢查；App 測試 19/19（含 4 組分段格式測試）、Worker 測試 20/20、正式建置皆通過。方案讀寫流程將在階段 E 接入此函式。尚未部署，待擁有者切換模型後續做階段 C 其餘項目。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

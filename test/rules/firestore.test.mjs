@@ -420,7 +420,7 @@ test('options enforce the schema, creation time, attribution and PR 4b field lim
   assert.ok((await getDoc(ref)).data().createdAt.isEqual(createdAt))
 })
 
-test('every segment must meet field, type, and length limits even in a full option', async () => {
+test('members can save sixteen fully populated segments and edit the option note', async () => {
   const ref = doc(trip(login(owner)), 'legOptions/full')
   const segment = {
     mode: 'train', line: '月'.repeat(50), headsign: '月'.repeat(200), fromName: '月'.repeat(200),
@@ -432,19 +432,19 @@ test('every segment must meet field, type, and length limits even in a full opti
   await assertSucceeds(setDoc(ref, { ...makeOption(), kind: 'transit', segments, durationMin: 10,
     distanceM: 100, queryDate: '2028-02-29', lastDepartureDate: '2028-03-02', lastDeparture: '23:59',
     googleMapsUrl: 'https://fixture.example/', fetchedAt: Timestamp.now(), departuresInWindow: 2 }))
-  const update = value => updateDoc(ref, { segments: value, updatedAt: serverTimestamp() })
-  await assertSucceeds(update(segments))
-  for (const value of [[], Array(17).fill(makeSegment()), {}, [null], ['walk']]) await assertFails(update(value))
-  for (const change of [
-    { mode: 'car' }, { extra: true }, { line: '月'.repeat(51) }, { headsign: '月'.repeat(201) },
-    { fromName: '月'.repeat(201) }, { toName: '月'.repeat(201) }, { platform: '月'.repeat(21) },
-    { platform: 1 }, { stops: -1 }, { durationMin: '1' }, { distanceM: -1 }, { polyline: '' },
-    { polyline: ['?'] }, { polyline: '?'.repeat(20001) },
-  ]) await assertFails(update([{ ...makeSegment(), ...change }]))
-  const { stops, ...missing } = makeSegment()
-  await assertFails(update([{ ...missing, extra: true }]))
-  const short = Array.from({ length: 16 }, makeSegment)
-  for (let i = 0; i < short.length; i++) {
-    await assertFails(update(short.with(i, { ...short[i], mode: 'unknown' })))
+  const note = '旅伴補上備註'
+  await assertSucceeds(updateDoc(ref, { note, updatedAt: serverTimestamp() }))
+  const saved = (await getDoc(ref)).data()
+  assert.equal(saved.note, note)
+  assert.deepEqual(saved.segments, segments)
+})
+
+test('option rules require a list of one to sixteen items and leave item validation to the app', async () => {
+  const ref = doc(trip(login(owner)), 'legOptions/size')
+  for (const segments of [[], Array(17).fill(makeSegment()), null, 'walk', { mode: 'walk' }]) {
+    await assertFails(setDoc(ref, { ...makeOption(), segments }))
   }
+  await assertSucceeds(setDoc(ref, { ...makeOption(), segments: [{ mode: 'unknown' }] }))
+  await assertFails(updateDoc(ref, { segments: [], updatedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ref, { segments: Array(17).fill(makeSegment()), updatedAt: serverTimestamp() }))
 })
