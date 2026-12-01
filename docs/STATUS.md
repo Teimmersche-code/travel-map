@@ -354,6 +354,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 修正 2 依 SPEC v3.3 決策 AL 完成。大眾運輸依主要乘車段分組，組內可展開其他接駁方式，地圖同步暫繪，儲存任一搭法沿用整組去重班次。正式 Transitous 端點查詢慕尼黑中央車站至薩爾斯堡米拉貝爾宮，1 次請求回傳 5 組，各組 1 種搭法，RE 組 2 班、其餘各 1 班。Windows Chrome 搭配 Emulator 驗證兩層展開與收合、地圖暫繪、單班文字、現在出發時間，以及儲存與取代其他接駁搭法。App 40/40、Rules Emulator 25/25、Worker 20/20、型別檢查與正式建置通過。已核對 Firebase 專案及 Hosting 站點皆為 `travel-map-ba5ce`，待擁有者核准部署 Hosting。[接駁暫繪截圖](screenshots/pr4a/fix2-connections.png) · [PR #8](https://github.com/Teimmersche-code/travel-map/pull/8)
 
+- 2026-12-01：PR 4a 修正 2 依擁有者核准，將 `spec-legs` 的 `d9de992` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。發布版本與審查通過的 `1e17557` 只有 STATUS 文件差異。部署前正式建置與 40 組 App 測試通過。部署後逐位元組核對正式站 35 個網址，含六個 App 入口、26 筆預快取資產、Service Worker、Workbox 與按需載入的簡繁轉換資產，皆與本機建置一致。正式站登入後的功能續由擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #8](https://github.com/Teimmersche-code/travel-map/pull/8)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
