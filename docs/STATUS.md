@@ -113,7 +113,7 @@ const firebaseConfig = {
 
 ## 待確認議題
 （依處理時機標示）
-- **PR 4 前：SPEC v2.6 附帶事項**（交通段 5 項細節已於 2026-12-01 定案，見「最近決策」）：交通段 Rules 欄位驗證（目前 `legs` 完全未檢查）；路線欄位設定索引豁免；Transitous 要求網站提供聯絡方式（放 GitHub repo 連結，不放 email）；12/13 歐洲時刻表換季，PR 4 期間查到的班次僅供參考。
+- **PR 4 前：SPEC v2.6 附帶事項**（交通段 5 項細節已於 2026-12-01 定案，見「最近決策」）：AGENTS.md 與 Claude 專案指示寫「Transitous 只在使用者按下查詢時呼叫」，與「建立連線後自動查一次步行草稿」字面不一致——改版時說明建立連線屬使用者主動操作（每次建立只查一次、不批次、不背景重查），並同步修訂 AGENTS.md 該行（專案指示由擁有者決定是否修改）；交通段 Rules 欄位驗證（目前 `legs` 完全未檢查）；路線欄位設定索引豁免；Transitous 要求網站提供聯絡方式（放 GitHub repo 連結，不放 email）；12/13 歐洲時刻表換季，PR 4 期間查到的班次僅供參考。
 - **SPEC §9 需支援多來源打包**：薩爾斯堡緊鄰德國，慕尼黑在巴伐利亞，正式流程必須合併多個 Geofabrik 區域。Planetiler 0.10.2 只接受單一輸入檔，spike 以 Osmosis 合併（4 分 10 秒）。需決定正式流程採用的合併工具（Osmosis 處於輕度維護），並修訂 §9.1 的 `-Source` 參數。
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 - **PR 6：照片 EXIF 必須在編碼後剝除**（第 7 項 iPhone 觀察）：iOS Safari 的 `canvas.toBlob('image/jpeg')` 輸出仍帶 EXIF 區段，不能只靠 Canvas 重新編碼去除中繼資料。
