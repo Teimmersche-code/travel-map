@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Segment } from '../model'
 import type { PlaceEntry } from '../places/data'
 import { legId, type LegEntry, type OptionEntry } from './data'
-import { formatNowDepartures, formatWeekdayHeadway } from './journeys'
+import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatWeekdayHeadway, type TransitOption } from './journeys'
 import { draftLabel, modeIcons, modeLabels, optionLetter, optionMode, primaryOption, relocationHint,
   routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
@@ -30,6 +30,41 @@ function OptionNote({ option, editable, save }: { option: OptionEntry; editable:
     {option.note && <p className="place-note">{option.note}</p>}
     {editable && <button onClick={() => setEdit(option.note)}>編輯備註</button>}
   </div>
+}
+
+function TransitResults({ results, editable, close, toggle, save }: {
+  results: NonNullable<Routes['results']>; editable: boolean; close: () => void;
+  toggle: () => void; save: (option: TransitOption) => void;
+}) {
+  function row({ option, slowerThanWalkMinutes }: typeof results.visibleOptions[number], index: number) {
+    return <li key={index}>
+      <strong>{routeMetrics(option.durationMin, option.distanceM)} · 轉乘 {option.transfers} 次</strong>
+      {slowerThanWalkMinutes !== null && <p className="route-warning">比步行（{slowerThanWalkMinutes} 分）慢</p>}
+      <p>{option.segments.map(segmentSummary).join(' → ')}</p>
+      <p className="route-meta">{results.window.date} {results.window.basis === 'now' ?
+        formatNowDepartures(results.window, option.departures) : formatWeekdayHeadway(option.departuresInWindow)}</p>
+      {editable && <button className="primary" onClick={() => save(option)}>
+        {results.replaceId ? '取代方案' : '儲存為方案'}</button>}
+    </li>
+  }
+  return <section className="route-results" aria-label="大眾運輸查詢結果">
+    <header><h3>大眾運輸查詢結果</h3><button onClick={close}>關閉結果</button></header>
+    {results.visibleOptions.length ? <>
+      <ol className="route-options">{results.visibleOptions.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS).map(row)}</ol>
+      {results.otherCount > 0 && <>
+        <button aria-expanded={results.showOther} aria-controls="other-transit-options" onClick={toggle}>
+          {results.showOther ? '收合' : '顯示'}其他 {results.otherCount} 種
+        </button>
+        <ol className="route-options" id="other-transit-options" hidden={!results.showOther}>
+          {results.visibleOptions.slice(DEFAULT_VISIBLE_TRANSIT_OPTIONS).map(row)}
+        </ol>
+      </>}
+    </> : <div role="status">
+      <p>查無大眾運輸路線</p>
+      <p>起點或終點附近步行 15 分內可能沒有車站。可把最近的車站、纜車站或登山口新增為地點，分段建立連線。</p>
+    </div>}
+    <RouteSources />
+  </section>
 }
 
 export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
@@ -95,19 +130,8 @@ export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
         if (window.confirm(`確定刪除這 ${invalid.length} 個格式錯誤的方案？`)) routes.removeOptions(leg, invalid.map(item => item.id))
       }}>刪除格式錯誤的方案</button>}
     </div>}
-    {results && <section className="route-results" aria-label="大眾運輸查詢結果">
-      <header><h3>大眾運輸查詢結果</h3><button onClick={() => routes.open(leg.id)}>關閉結果</button></header>
-      {!results.options.length ? <p role="status">查無大眾運輸路線</p> :
-        <ol className="route-options">{results.options.map((option, index) => <li key={index}>
-          <strong>{routeMetrics(option.durationMin, option.distanceM)} · 轉乘 {option.transfers} 次</strong>
-          <p>{option.segments.map(segmentSummary).join(' → ')}</p>
-          <p className="route-meta">{results.window.date} {results.window.basis === 'now' ?
-            formatNowDepartures(results.window, option.departures) : formatWeekdayHeadway(option.departuresInWindow)}</p>
-          {editable && <button className="primary" onClick={() => routes.saveResult(leg, option)}>
-            {results.replaceId ? '取代方案' : '儲存為方案'}</button>}
-        </li>)}</ol>}
-      <RouteSources />
-    </section>}
+    {results && <TransitResults results={results} editable={editable}
+      close={() => routes.open(leg.id)} toggle={routes.toggleOtherResults} save={option => routes.saveResult(leg, option)} />}
     {editable && <button className="route-delete" onClick={() => {
       if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
     }}>刪除連線</button>}

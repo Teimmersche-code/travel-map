@@ -1,9 +1,10 @@
-import type { LegOption, Segment } from '../model/index.ts'
+import type { Leg, LegOption, Segment } from '../model/index.ts'
 import { decodePolyline, routeDistance, storePolyline } from './polyline.ts'
 import { isValidSegments } from './segments.ts'
 
 export type QueryBasis = NonNullable<LegOption['queryBasis']>
 export const SEARCH_WINDOW_SECONDS = 7200
+export const DEFAULT_VISIBLE_TRANSIT_OPTIONS = 3
 type Stop = { name?: string; track?: string | null; scheduledTrack?: string | null }
 
 export type TransitousLeg = {
@@ -67,6 +68,10 @@ function stationName(name: string | undefined, walking: boolean) {
   return walking || name === 'START' || name === 'END' ? null : truncate(name, 200)
 }
 
+function routeName(leg: TransitousLeg) {
+  return leg.displayName || leg.routeShortName
+}
+
 export function toSegment(leg: TransitousLeg): Segment {
   if (!leg.legGeometry || ![6, 7].includes(leg.legGeometry.precision)) throw new Error('Missing route geometry')
   const coordinates = decodePolyline(leg.legGeometry.points, leg.legGeometry.precision)
@@ -75,7 +80,7 @@ export function toSegment(leg: TransitousLeg): Segment {
   const walking = mode === 'walk'
   return {
     mode,
-    line: truncate(leg.displayName || leg.routeShortName, 50),
+    line: truncate(routeName(leg), 50),
     headsign: truncate(leg.headsign, 200),
     fromName: stationName(leg.from.name, walking),
     toName: stationName(leg.to.name, walking),
@@ -125,6 +130,13 @@ export function formatNowDepartures(window: QueryWindow, departures: readonly nu
   return `依 ${parts.month}/${parts.day} ${parts.hour}:${parts.minute} 查詢 · 接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
 }
 
+function transitLegKey(leg: TransitousLeg) {
+  const name = routeName(leg) || leg.mode
+  if (segmentMode(leg.mode) !== 'train') return name
+  const trainType = name.match(/^\p{L}+/u)?.[0].toUpperCase() ?? name
+  return ['train', trainType, leg.from.name, leg.to.name]
+}
+
 export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWindow): TransitOption[] {
   const groups = new Map<string, Map<string, { departure: number; duration: number; legs: TransitousLeg[] }>>()
   for (const itinerary of itineraries) {
@@ -138,11 +150,12 @@ export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWi
     const duration = window.basis === 'weekdayDaytime' && scheduledEnd
       ? (Date.parse(scheduledEnd) - departure) / 1000 : itinerary.duration
     if (!Number.isFinite(duration) || duration < 0) continue
-    const key = JSON.stringify(transit.map(leg => leg.displayName || leg.routeShortName || leg.mode))
+    const key = JSON.stringify(transit.map(transitLegKey))
     const group = groups.get(key) ?? new Map()
     const trips = transit.map(leg => leg.tripId)
     const identity = trips.every(Boolean) ? JSON.stringify([departure, trips]) :
-      itinerary.id ?? JSON.stringify([departure, duration, transit.map(leg => [leg.from.name, leg.to.name])])
+      itinerary.id ?? JSON.stringify([departure, duration,
+        transit.map(leg => [routeName(leg) || leg.mode, leg.from.name, leg.to.name])])
     if (!group.has(identity)) group.set(identity, { departure, duration, legs })
     groups.set(key, group)
   }
@@ -170,5 +183,14 @@ export function groupJourneys(itineraries: readonly Itinerary[], window: QueryWi
       distanceM: Math.round(segments.reduce((total, segment) => total + (segment.distanceM ?? 0), 0)),
       transfers: segments.filter(segment => segment.mode !== 'walk').length - 1 })
   }
-  return options.sort((a, b) => a.median - b.median).slice(0, 3)
+  return options.sort((a, b) => a.median - b.median)
+}
+
+export function rankTransitOptions(options: readonly TransitOption[], draft: Pick<Leg, 'draftKind' | 'draftDurationMin'>) {
+  const walkMinutes = draft.draftKind === 'walk' && draft.draftDurationMin !== null ? Math.round(draft.draftDurationMin) : null
+  return options.map(option => ({
+    option,
+    slowerThanWalkMinutes: walkMinutes !== null && Math.round(option.durationMin) >= walkMinutes ? walkMinutes : null,
+  })).sort((a, b) => Number(a.slowerThanWalkMinutes !== null) - Number(b.slowerThanWalkMinutes !== null) ||
+    a.option.durationMin - b.option.durationMin)
 }

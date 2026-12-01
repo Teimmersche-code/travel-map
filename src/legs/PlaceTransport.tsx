@@ -1,7 +1,7 @@
 import type { DayEntry } from '../days/schedule'
 import type { PlaceEntry } from '../places/data'
 import { candidate } from '../places/itinerary'
-import { legId, type LegEntry } from './data'
+import type { LegEntry } from './data'
 import { draftLabel, modeIcons, optionMode, primaryOption, relocationHint, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
 
@@ -28,7 +28,6 @@ export function PlaceTransport({ place, days, routes, editable, open }: {
     {!!rows.length && <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
       const color = other.category === 'lodging' ? '#414c4a' : days.find(day => other.dayId === day.id)?.color
       const hollow = other.category !== 'lodging' && candidate(other, days)
-      const reverseExists = routes.connections.some(item => item.id === legId(to.id, from.id))
       const summary = primary ? `${modeIcons[optionMode(primary)]} ${routeMetrics(primary.durationMin, primary.distanceM)} · ${options.length} 個方案`
         : (leg.draftKind === 'walk' ? '🚶 ' : '') + draftLabel(leg, from, to)
       return <li key={leg.id} className="transport-row">
@@ -39,8 +38,6 @@ export function PlaceTransport({ place, days, routes, editable, open }: {
           <span>{summary}</span>
           {routeNeedsRefresh(leg, options, from, to) && <span className="route-warning">{relocationHint}</span>}
         </button>
-        {editable && !reverseExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>
-          {routes.busy ? '查詢中' : '建立回程'}</button>}
       </li>
     })}</ul>}
   </section>

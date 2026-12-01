@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { decodePolyline, encodePolyline, needsWalkingRoute, routeDistance, storePolyline } from '../src/legs/polyline.ts'
-import { formatNowDepartures, formatWeekdayHeadway, groupJourneys, queryWindow, segmentMode, toSegment } from '../src/legs/journeys.ts'
+import { formatNowDepartures, formatWeekdayHeadway, groupJourneys, queryWindow, rankTransitOptions, segmentMode, toSegment } from '../src/legs/journeys.ts'
 
 const points = [{ lat: 10, lng: 20 }, { lat: 10.000001, lng: 20.001 }, { lat: 10.001, lng: 20.001 }]
 const leg = {
@@ -23,6 +23,17 @@ test('polyline handles both precisions, rejects damaged input, and preserves end
   assert.ok(routeDistance(points) > 200 && routeDistance(points) < 230)
   assert.ok(needsWalkingRoute({ lat: 0, lng: 0 }, { lat: 0, lng: 0.044 }))
   assert.ok(!needsWalkingRoute({ lat: 0, lng: 0 }, { lat: 0, lng: 0.046 }))
+})
+
+test('preserves every point of a short walking polyline at precision six', () => {
+  const corners = [
+    { lat: 10.0000000, lng: 20.0000000 }, { lat: 10.0000104, lng: 20.0001001 },
+    { lat: 10.0000224, lng: 20.0001201 }, { lat: 10.0000200, lng: 20.0002000 },
+  ]
+  assert.deepEqual(decodePolyline(storePolyline(corners)), [
+    { lat: 10, lng: 20 }, { lat: 10.00001, lng: 20.0001 },
+    { lat: 10.000022, lng: 20.00012 }, { lat: 10.00002, lng: 20.0002 },
+  ])
 })
 
 test('converts mode, route metadata, geometry, and mode-specific distance', () => {
@@ -63,7 +74,7 @@ function journey(displayName, minute, duration, patch = {}) {
     legs: [{ ...leg, displayName, ...patch }] }
 }
 
-test('filters departures, ranks medians, chooses the earliest tied representative, and caps the result at three', () => {
+test('filters departures, ranks medians, chooses the earliest tied representative, and retains all groups', () => {
   const window = queryWindow('weekdayDaytime', 'Europe/Vienna', new Date('2027-03-28T10:00Z'))
   const options = groupJourneys([
     journey('22', 30, 20, { headsign: 'later' }), journey('22', 10, 10, { headsign: 'earlier' }),
@@ -72,10 +83,43 @@ test('filters departures, ranks medians, chooses the earliest tied representativ
     journey('walk', 5, 1, { mode: 'WALK' }),
     { ...journey('long', 15, 2), legs: Array(17).fill(leg) },
   ], window)
-  assert.deepEqual(options.map(x => [x.segments[0].line, x.durationMin, x.departuresInWindow]), [['23', 5, 1], ['22', 15, 2], ['24', 20, 1]])
+  assert.deepEqual(options.map(x => [x.segments[0].line, x.durationMin, x.departuresInWindow]),
+    [['23', 5, 1], ['22', 15, 2], ['24', 20, 1], ['25', 25, 1]])
   assert.equal(options[1].segments[0].headsign, 'earlier')
   assert.equal(formatWeekdayHeadway(1), '此時段僅 1 班')
   assert.match(formatWeekdayHeadway(2), /約每 60 分一班/)
+})
+
+test('groups trains by the leading letters and exact station names, preserving numeric and representative labels', () => {
+  const window = queryWindow('weekdayDaytime', 'Europe/Vienna', new Date('2027-03-28T10:00Z'))
+  const from = { name: '星港 Hbf' }
+  const to = { name: '月港 Hbf' }
+  const train = { mode: 'REGIONAL_RAIL', from, to }
+  const options = groupJourneys([
+    journey('EC 115', 10, 40, train), journey('ec 117', 70, 40, train),
+    journey('RJX 65', 15, 42, { ...train, mode: 'HIGHSPEED_RAIL' }),
+    journey('EC 119', 25, 43, { ...train, from: { name: '星港 Hauptbahnhof' } }),
+    journey('EC 121', 30, 44, { ...train, to: { name: '月港 Hauptbahnhof' } }),
+    ...[0, 30, 60, 90].map(minute => journey('3', minute, 15, { ...train, mode: 'SUBURBAN', routeShortName: '3' })),
+    journey('', 20, 45, { ...train, routeShortName: 'RE5 (79015)' }),
+    journey('RE5 (79019)', 80, 45, train),
+    journey('840', 15, 50), journey('840', 50, 50),
+  ], window)
+  assert.deepEqual(options.map(x => [x.segments[0].line, x.departuresInWindow]), [
+    ['3', 4], ['EC 115', 2], ['RJX 65', 1], ['EC 119', 1], ['EC 121', 1], ['RE5 (79015)', 2], ['840', 2],
+  ])
+  assert.equal(options[3].segments[0].fromName, '星港 Hauptbahnhof')
+  assert.equal(options[4].segments[0].toName, '月港 Hauptbahnhof')
+})
+
+test('sorts all options and annotates ties and slower trips only when a walk draft has a duration', () => {
+  const options = [13, 9, 15, 10, 6].map(durationMin => ({ durationMin }))
+  const summarize = (draftKind, draftDurationMin) => rankTransitOptions(options, { draftKind, draftDurationMin })
+    .map(({ option, slowerThanWalkMinutes }) => [option.durationMin, slowerThanWalkMinutes])
+  assert.deepEqual(summarize('walk', 9.6), [[6, null], [9, null], [10, 10], [13, 10], [15, 10]])
+  for (const [kind, time] of [['walk', null], ['straight', 9.6], ['pending', null]]) {
+    assert.deepEqual(summarize(kind, time), [[6, null], [9, null], [10, null], [13, null], [15, null]])
+  }
 })
 
 test('uses scheduled times for planning and realtime departures for the current search', () => {

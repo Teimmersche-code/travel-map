@@ -347,6 +347,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 依擁有者核准將 `spec-legs` 的 `2fea3aa` 部署至 `travel-map-ba5ce` 的 Firestore Rules、索引及 Hosting。部署前正式建置與 25 組 Rules Emulator 測試通過。正式站首頁與 Service Worker 均回傳 HTTP 200，Service Worker 內容與本機建置一致。Firebase CLI 及主控台均確認預設資料庫的 `legs.draftPolyline` 與 `legOptions.segments` 已豁免單欄索引。主控台畫面可見兩列，匯出的截圖只完整保留 `legOptions.segments` 一列。正式站操作與 iPhone 實機待擁有者驗收。[主控台截圖](screenshots/pr4a/firestore-index-exemptions.png)
 
+- 2026-12-01：PR 4a 修正 1 依 SPEC v3.2 決策 AE–AK 完成。步行折線先完整以 precision 6 編碼，單段超過 20,000 字元才從 1 m 起簡化。火車按車種及原始上下車站名分組，純數字原名保留，代表班次照原名顯示。列出全部搭法，前 3 種展開並暫繪，達到步行時間者加註並排後。查無路線增加分段提示，建立回程移至連線面板。Windows Chrome 搭配 Emulator 驗證五種搭法切換 3／5 條預覽、兩種查詢模式、儲存／取代、查無提示與建立回程。以一筆公開地標步行回應確認 235 點完整儲存並擷取街道級畫面。App 35/35、Rules Emulator 25/25、Worker 20/20、型別檢查與正式建置通過。Firebase CLI 已確認 Hosting 目標為 `travel-map-ba5ce`，待擁有者核准部署。[街道級截圖](screenshots/pr4a/fix1-walking-street.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

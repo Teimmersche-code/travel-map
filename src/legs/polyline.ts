@@ -96,10 +96,8 @@ function simplify(coordinates: readonly Coordinates[], tolerance: number) {
 }
 
 export function storePolyline(coordinates: readonly Coordinates[]): string {
-  let tolerance = 5
-  let points = encodePolyline(simplify(coordinates, tolerance))
-  while (points.length > MAX_POLYLINE_LENGTH) {
-    tolerance *= 2
+  let points = encodePolyline(coordinates)
+  for (let tolerance = 1; points.length > MAX_POLYLINE_LENGTH; tolerance *= 2) {
     points = encodePolyline(simplify(coordinates, tolerance))
   }
   return points

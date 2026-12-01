@@ -6,11 +6,13 @@ import {
   addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionNote,
   watchLegs, watchOptions, type LegEntry, type OptionEntry, type Options,
 } from './data'
-import { queryWindow, type QueryBasis, type QueryWindow, type TransitOption } from './journeys'
+import {
+  DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow, type TransitOption,
+} from './journeys'
 import { primaryOption } from './route-view'
 import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
 
-type Results = { legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string }
+type Results = { legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string; showOther?: boolean }
 const emptyOptions: Options = { valid: [], invalid: [] }
 
 export function useRoutes(tripId: string, uid: string, timezone: string, places: readonly PlaceEntry[] | undefined) {
@@ -34,6 +36,16 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   const allOptions = options ?? emptyOptions
   const validOptions = allOptions.valid.filter(option => ids.has(option.legId))
   const openLeg = connections.find(leg => leg.id === openId)
+  let currentResults
+  if (results && openLeg && results.legId === openLeg.id) {
+    const ranked = rankTransitOptions(results.options, openLeg)
+    currentResults = {
+      window: results.window, legId: results.legId, fetchedAt: results.fetchedAt, replaceId: results.replaceId,
+      showOther: results.showOther ?? false,
+      visibleOptions: results.showOther ? ranked : ranked.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS),
+      otherCount: Math.max(0, ranked.length - DEFAULT_VISIBLE_TRANSIT_OPTIONS),
+    }
+  }
 
   useEffect(() => {
     const stopLegs = watchLegs(tripId, (items, pending) => { setLegs(items); setPendingLegs(pending) },
@@ -165,7 +177,8 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   return {
     busy, ready, message, error, pending: pendingLegs + pendingOptions + pendingDeletes, start, openId, openLeg, open, connections,
-    results: results?.legId === openLeg?.id ? results : undefined,
+    results: currentResults,
+    toggleOtherResults: () => setResults(current => current && { ...current, showOther: !current.showOther }),
     placeById, optionsFor, invalidFor: (id: string) => allOptions.invalid.filter(option => option.legId === id),
     begin: (place: PlaceEntry) => { open(undefined); setStart(place) },
     choose: (to: PlaceEntry) => { if (start) create(start, to) },
