@@ -1,6 +1,6 @@
 import type { Leg, LegOption, Segment } from '../model'
-import { distanceMeters, type Coordinates } from '../places/google-maps'
-import { decodePolyline, RELOCATION_THRESHOLD_M } from './polyline'
+import { distanceMeters, type Coordinates } from '../places/google-maps.ts'
+import { decodePolyline, RELOCATION_THRESHOLD_M } from './polyline.ts'
 
 export const modeLabels: Record<Segment['mode'], string> = {
   walk: '步行', train: '火車', metro: '地鐵', tram: '電車', bus: '公車', other: '其他',
@@ -53,4 +53,10 @@ export function routeNeedsRefresh(leg: Leg, options: readonly LegOption[], from:
     return (start && distanceMeters(start, from) > RELOCATION_THRESHOLD_M) ||
       (end && distanceMeters(end, to) > RELOCATION_THRESHOLD_M)
   })
+}
+
+export function connectionPoints(leg: Leg, options: readonly LegOption[], from: Coordinates, to: Coordinates) {
+  const points = options.length ? options.flatMap(option => option.segments.flatMap(segment => routePoints(segment.polyline)))
+    : routePoints(leg.draftPolyline)
+  return [from, ...points, to]
 }

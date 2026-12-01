@@ -5,7 +5,7 @@ import type { PlaceGroup } from '../places/itinerary'
 import type { Coordinates } from '../places/google-maps'
 import { fitTopPadding, measureSafeAreaBottom } from './fit-padding'
 
-export type MapFocus = { place: Coordinates }
+export type MapFocus = { place: Coordinates } | { route: Coordinates[] }
 
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
 const lat = (value: number) => Math.max(-85.051129, Math.min(85.051129, value))
@@ -18,7 +18,7 @@ function visiblePlaces(groups: PlaceGroup[]) {
   return [...visible.values()]
 }
 
-function frameMap(map: Map, places: PlaceEntry[]) {
+function frameMap(map: Map, places: Coordinates[]) {
   const container = map.getContainer()
   const { clientWidth, clientHeight } = container
   const animate = motion()
@@ -73,8 +73,9 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
     }
     if (focus && lastFocus.current !== focus) {
       lastFocus.current = focus
-      const { place } = focus
       map.resize()
+      if ('route' in focus) { frameMap(map, focus.route); return }
+      const { place } = focus
       const zoom = items.length === 1 ? 15 : Math.max(map.getZoom(), 15)
       const options = { center: [place.lng, lat(place.lat)] as [number, number], zoom }
       if (motion()) map.flyTo({ ...options, speed: 1.3 })

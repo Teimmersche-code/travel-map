@@ -10,7 +10,9 @@ import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
 import { offlineHint, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
-import { deletePlaceWithRoutes } from '../legs/data'
+import { deletePlaceWithRoutes, type LegEntry } from '../legs/data'
+import { PlaceTransport } from '../legs/PlaceTransport'
+import { connectionPoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
 
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
@@ -48,6 +50,10 @@ export function TripWorkspace({ trip, uid, MapView }: {
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
+  const openLegId = routes.openLeg?.id
+  useEffect(() => {
+    if (openLegId) panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' })
+  }, [openLegId])
   const selectMarker = useCallback((item: PlaceEntry) => {
     if (startId) { chooseDestination(item); return }
     openRoute(undefined)
@@ -63,6 +69,17 @@ export function TripWorkspace({ trip, uid, MapView }: {
     setPlaceId(item.id)
     setFocus({ place: item })
     requestAnimationFrame(() => panel.current?.querySelector('.place-detail')?.scrollIntoView({ block: 'nearest' }))
+  }
+  function openConnection(leg: LegEntry) {
+    const from = routes.placeById.get(leg.fromPlaceId)
+    const to = routes.placeById.get(leg.toPlaceId)
+    if (!from || !to) return
+    const visible = new Set(groups.flatMap(group => group.rows.map(row => row.place.id)))
+    if (!visible.has(from.id) || !visible.has(to.id)) setFilter({ kind: 'all' })
+    routes.open(leg.id)
+    setExpanded(true)
+    setFocus({ route: connectionPoints(leg, routes.optionsFor(leg.id), from, to) })
+    requestAnimationFrame(() => panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' }))
   }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
   function chooseDay(next: DayFilter) {
@@ -157,8 +174,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
           remove={() => networkAction(() => {
             if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
           })}>
-          {editable && <div className="buttons"><button disabled={!routes.ready || routes.busy} onClick={() => routes.begin(place)}>
-            {routes.busy ? '查詢中' : '從這裡出發 →'}</button></div>}
+          <PlaceTransport place={place} days={days} routes={routes} editable={editable} open={openConnection} />
         </PlaceDetails>}
         <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
           reorder={(rows, from, to) => {

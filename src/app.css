@@ -166,6 +166,15 @@ body {
 .route-sources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-block-start: .65rem; }
 .route-results { margin-block: .75rem; border-block: 1px solid #c3cec7; padding-block: .6rem; }
 .trip-panel .route-delete { color: #8b291b; margin-top: .65rem; }
+.place-transport { border-top: 1px solid #c3cec7; margin-top: .75rem; padding-top: .55rem; }
+.place-transport h3 { margin: 0; font-size: 1rem; }
+.transport-row { display: flex; align-items: center; gap: .45rem; padding: .4rem 0; }
+.trip-panel .transport-open { flex: 1 1 auto; min-width: 0; text-align: start; }
+.transport-open strong, .transport-open > span { display: block; overflow-wrap: anywhere; }
+.transport-open strong > span { margin-inline-end: .4rem; }
+.transport-open > span { margin-top: .2rem; font-size: .88rem; }
+.transport-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-inline-end: .35rem; background: #6e777a; }
+.transport-dot.hollow { background: transparent; border: 2px solid #6e777a; }
 .place-note { white-space: pre-wrap; }
 .trip-marker {
   isolation: isolate; display: grid; place-items: center; width: 44px; height: 44px;
