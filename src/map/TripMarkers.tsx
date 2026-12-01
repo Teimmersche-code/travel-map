@@ -1,5 +1,5 @@
 import { LngLatBounds, Marker, type Map } from 'maplibre-gl'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import type { PlaceEntry } from '../places/data'
 import type { PlaceGroup } from '../places/itinerary'
 import type { Coordinates } from '../places/google-maps'
@@ -59,6 +59,7 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
   const camera = useRef<{ filter: string, populated: boolean }>(null)
   const lastFocus = useRef<MapFocus>(undefined)
   const markerButtons = useRef(new globalThis.Map<string, HTMLButtonElement>())
+  const selectPlace = useEffectEvent(select)
   const items = useMemo(() => visiblePlaces(groups), [groups])
 
   useEffect(() => {
@@ -97,16 +98,16 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
       }
       element.setAttribute('aria-label', place.name)
       markerButtons.current.set(place.id, element)
-      element.addEventListener('click', event => { event.stopPropagation(); select(place) })
+      element.addEventListener('click', event => { event.stopPropagation(); selectPlace(place) })
       return new Marker({ element, draggable: false }).setLngLat([place.lng, lat(place.lat)]).addTo(map)
     })
     return () => {
       markers.forEach(marker => marker.remove())
       markerButtons.current.clear()
     }
-  }, [items, map, picking, select])
+  }, [items, map, picking])
   useEffect(() => {
     for (const [id, button] of markerButtons.current) button.setAttribute('aria-pressed', String(id === selected))
-  }, [items, map, picking, select, selected])
+  }, [items, map, picking, selected])
   return null
 }

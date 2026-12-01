@@ -154,6 +154,18 @@ body {
 .place-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; }
 .place-detail dt { color: #455b52; }
 .place-detail dd { margin: 0; }
+.route-panel h3 { margin: .35rem 0; font-size: 1rem; }
+.route-panel h3 small { display: inline-block; color: #25473f; margin-inline-start: .5rem; }
+.route-options, .route-segments { list-style: none; margin: .6rem 0; padding: 0; }
+.route-options > li { padding: .7rem 0; border-top: 1px solid #c3cec7; }
+.route-segments { border-inline-start: 2px solid #c3cec7; margin-inline-start: .25rem; padding-inline-start: .65rem; }
+.route-segments li { display: grid; gap: .15rem; margin: .45rem 0; overflow-wrap: anywhere; }
+.route-meta, .route-segments span, .route-sources { color: #455b52; font-size: .88rem; }
+.route-warning { color: #8b291b; margin: .5rem 0; }
+.route-note { margin: .6rem 0; }
+.route-sources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-block-start: .65rem; }
+.route-results { margin-block: .75rem; border-block: 1px solid #c3cec7; padding-block: .6rem; }
+.trip-panel .route-delete { color: #8b291b; margin-top: .65rem; }
 .place-note { white-space: pre-wrap; }
 .trip-marker {
   isolation: isolate; display: grid; place-items: center; width: 44px; height: 44px;

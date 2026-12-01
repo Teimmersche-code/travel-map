@@ -3,12 +3,15 @@ import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
 import { useOnline } from './online'
 import type { TripEntry } from './data'
-import { addPlace, deletePlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, type PlaceFields } from '../places/data'
+import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, type PlaceFields } from '../places/data'
 import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
 import { offlineHint, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
+import { ConnectionPanel } from '../legs/ConnectionPanel'
+import { deletePlaceWithRoutes } from '../legs/data'
+import { useRoutes } from '../legs/useRoutes'
 
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
@@ -31,6 +34,10 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const panel = useRef<HTMLElement>(null)
   const online = useOnline()
   const editable = trip.status === 'active'
+  const routes = useRoutes(trip.id, uid, trip.timezone, places)
+  const startId = routes.start?.id
+  const chooseDestination = routes.choose
+  const openRoute = routes.open
   const selected = filter.kind === 'day' ? days?.find(day => day.id === filter.id) : undefined
   const activeFilter = selected || filter.kind !== 'day' ? filter : { kind: 'all' } as const
   const kind = activeFilter.kind
@@ -42,19 +49,24 @@ export function TripWorkspace({ trip, uid, MapView }: {
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
   const selectMarker = useCallback((item: PlaceEntry) => {
+    if (startId) { chooseDestination(item); return }
+    openRoute(undefined)
     setExpanded(true)
     setPlaceId(item.id)
     requestAnimationFrame(() => panel.current?.querySelector(`[data-place-id="${CSS.escape(item.id)}"]`)
       ?.scrollIntoView({ block: 'nearest' }))
     setFocus({ place: item })
-  }, [])
+  }, [startId, chooseDestination, openRoute])
   function selectRow(item: PlaceEntry) {
+    if (startId) { chooseDestination(item); return }
+    openRoute(undefined)
     setPlaceId(item.id)
     setFocus({ place: item })
     requestAnimationFrame(() => panel.current?.querySelector('.place-detail')?.scrollIntoView({ block: 'nearest' }))
   }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
   function chooseDay(next: DayFilter) {
+    if (!startId) openRoute(undefined)
     setFilter(next)
     setPlaceId(undefined)
     setExpanded(true)
@@ -101,7 +113,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
       </header>
       {error && <p role="alert">{error}</p>}
       {placeError && <p role="alert">{placeError}</p>}
+      {routes.error && <p role="alert">{routes.error}</p>}
       {message && <p role="status">{message}</p>}
+      {routes.message && <p role="status">{routes.message}</p>}
       {days && !mode && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
       <div id="trip-panel-content">
       {days && places && (mode ? <>
@@ -124,12 +138,29 @@ export function TripWorkspace({ trip, uid, MapView }: {
         <DayControls key={selected?.id ?? 'all'} trip={trip} uid={uid} days={days} selected={selected} online={online} choose={chooseDay} />
         {editable && <button className={online ? 'primary add-place' : 'needs-network add-place'}
           onClick={() => networkAction(() => setMode('add'))}>新增地點</button>}
-        {place && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
+        {startId && <section className="place-detail route-picker" aria-label="選擇目的地">
+          <header><h2>選擇目的地</h2><button onClick={() => openRoute(undefined)}>取消</button></header>
+          <p>從 {routes.start?.name} 出發</p>
+          <label>所有地點<select value="" disabled={routes.busy} onChange={event => {
+            const destination = routes.placeById.get(event.target.value)
+            if (destination) chooseDestination(destination)
+          }}>
+            <option value="" disabled>選擇目的地</option>
+            {places.filter(item => item.id !== startId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+        </section>}
+        {routes.openLeg && !startId && <ConnectionPanel key={routes.openLeg.id} routes={routes} leg={routes.openLeg}
+          from={routes.placeById.get(routes.openLeg.fromPlaceId)!} to={routes.placeById.get(routes.openLeg.toPlaceId)!}
+          editable={editable} online={online} />}
+        {place && !startId && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
           remove={() => networkAction(() => {
-            if (window.confirm(`確定刪除「${place.name}」？`)) write(deletePlace(trip.id, place.id), '無法刪除地點，請稍後重試。')
-          })} />}
-        <PlaceList groups={groups} editable={editable} selected={placeId} select={selectRow}
+            if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
+          })}>
+          {editable && <div className="buttons"><button disabled={!routes.ready || routes.busy} onClick={() => routes.begin(place)}>
+            {routes.busy ? '查詢中' : '從這裡出發 →'}</button></div>}
+        </PlaceDetails>}
+        <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
           reorder={(rows, from, to) => {
             const changes = reorderGroup(rows, from, to)
             if (changes.length) write(reorderPlaces(trip.id, uid, changes), '無法調整地點順序，請稍後重試。')
@@ -142,7 +173,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
         <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
           focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate'} select={selectMarker} />
       </Suspense>}
-      <span className="trip-network" role="status">{pending + pendingDays ? `有 ${pending + pendingDays} 筆未同步變更` : online ? '線上' : '離線'}</span>
+      <span className="trip-network" role="status">{pending + pendingDays + routes.pending ?
+        `有 ${pending + pendingDays + routes.pending} 筆未同步變更` : online ? '線上' : '離線'}</span>
     </div>
   </main>
 }

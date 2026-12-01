@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Place } from '../model'
 import { tripRef } from '../trips/data'
@@ -21,10 +21,6 @@ export function watchPlaces(tripId: string, receive: (places: PlaceEntry[], pend
 export function updatePlace(tripId: string, id: string, uid: string, fields: Partial<PlaceFields>) {
   if (!Object.keys(fields).length) return Promise.resolve()
   return updateDoc(doc(placesRef(tripId), id), { ...fields, ...editedBy(uid) })
-}
-
-export function deletePlace(tripId: string, id: string) {
-  return deleteDoc(doc(placesRef(tripId), id))
 }
 
 export function reorderPlaces(tripId: string, uid: string, changes: { id: string, order: number }[]) {
