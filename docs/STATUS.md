@@ -362,6 +362,8 @@ const firebaseConfig = {
 
 - 2026-12-01：PR 4a 修正 2 依擁有者核准，將 `spec-legs` 的 `d9de992` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。發布版本與審查通過的 `1e17557` 只有 STATUS 文件差異。部署前正式建置與 40 組 App 測試通過。部署後逐位元組核對正式站 35 個網址，含六個 App 入口、26 筆預快取資產、Service Worker、Workbox 與按需載入的簡繁轉換資產，皆與本機建置一致。正式站登入後的功能續由擁有者驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #8](https://github.com/Teimmersche-code/travel-map/pull/8)
 
+- 2026-12-02：PR 4b 階段 A 已實測，§7.5 的末班車驗收未通過。以 2026-12-03（四）當地時間及公開地標實測 Transitous 正式 `/api/v6/plan`，共 20 次依序請求（6 次因通用 User-Agent 被拒，加入專案識別後 14 次 HTTP 200）。沿用決策 AL 的主要乘車段分組。比較 20:00 順查 4 小時及補一頁、次日 04:00 `arriveBy=true` 回查 8 小時、16:00 順查 12 小時及限制交通模式與零轉乘。慕尼黑中央車站 → 薩爾斯堡中央車站的 RE 5（79049）一頁即查到 23:51 上車、次日 01:47 抵達，與 [DB 公開時刻表](https://www.bahnhof.de/downloads/schedule/Regeltafel_4234.pdf#page=83) 一致。米拉貝爾宮 → 城堡山腳的 3 路在 12/03 民用日期內查到 23:51，與 [3 路站牌](https://salzburg-verkehr.at/wp-content/uploads/2025/10/Aushang-91-3-M-j26-10r.pdf#page=12) 一致，站牌另列同一營運晚間次日 00:31，實測未找回相同上下車站的該班。該市區連線的 5 路白天可查到 Mirabellplatz → Rathaus，晚間長時段查詢最晚只回 19:58；[5 路站牌](https://salzburg-verkehr.at/wp-content/uploads/2025/10/Aushang-91-5-M-j26-10r.pdf#page=12) 同方向另列 20:17，縮到涵蓋該車出發的時段仍未回傳。[`/plan` 規格](https://github.com/motis-project/motis/blob/master/openapi.yaml) 以較晚出發及較早抵達選擇行程，時段涵蓋與補頁都無法證明指定分組的班次完整。末班車（階段 E）暫停，待決定能否以站點時刻表驗證指定路線，以及如何處理跨午夜的營運日。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
