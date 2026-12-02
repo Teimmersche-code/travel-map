@@ -1,5 +1,4 @@
 import type { Bytes, Timestamp } from 'firebase/firestore'
-import type { LineString } from 'geojson'
 
 export type MemberAuth = 'google' | 'code'
 export interface Region {
@@ -65,33 +64,50 @@ export interface Photo {
   createdAt: Timestamp
   createdBy: string
 }
+export const segmentModes = ['walk', 'tram', 'bus', 'metro', 'train', 'other'] as const
 export interface Segment {
-  mode: 'walk' | 'tram' | 'bus' | 'metro' | 'train' | 'other'
+  mode: typeof segmentModes[number]
   line: string | null
   headsign: string | null
   fromName: string | null
   toName: string | null
-  durationMin: number
-  distanceM: number | null
-  geometry: LineString
-}
-export interface Leg {
-  dayId: string
-  fromPlaceId: string
-  toPlaceId: string
-  mode: 'walk' | 'transit' | 'taxi' | 'other'
+  platform: string | null
+  stops: number | null
   durationMin: number | null
   distanceM: number | null
-  distanceKind: 'route' | 'straight' | null
+  polyline: string
+}
+export interface Leg {
+  fromPlaceId: string
+  toPlaceId: string
+  draftKind: 'walk' | 'straight' | 'pending'
+  draftPolyline: string | null
+  draftDurationMin: number | null
+  draftDistanceM: number | null
+  draftFetchedAt: Timestamp | null
+  primaryOptionId?: string | null
+  updatedAt: Timestamp
+  updatedBy: string
+}
+export interface LegOption {
+  legId: string
+  kind: 'walk' | 'transit' | 'manual'
+  manualMode: 'walk' | 'transit' | 'taxi' | 'other' | null
   segments: Segment[]
-  geometry: LineString | null
-  routeSource: 'transitous' | 'manual'
-  routeFetchedAt: Timestamp | null
-  routeQueryTime: string | null
-  queryDayType: 'weekday' | 'saturday' | 'sunday' | null
+  durationMin: number | null
+  distanceM: number | null
   timeSource: 'transitous' | 'google' | 'manual'
+  routeEdited: boolean
+  queryBasis: 'weekdayDaytime' | 'now' | null
+  queryDate: string | null
+  departuresInWindow: number | null
+  fetchedAt: Timestamp | null
+  lastDeparture: string | null
+  lastDepartureDate: string | null
+  fare: string
   googleMapsUrl: string | null
   note: string
+  createdAt: Timestamp
   updatedAt: Timestamp
   updatedBy: string
 }

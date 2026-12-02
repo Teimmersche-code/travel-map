@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
 import { googleLink } from './search'
@@ -73,9 +73,10 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
   </div>
 }
 
-export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, close }: {
+export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
   edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => void, close: () => void,
+  children?: ReactNode,
 }) {
   const [moving, setMoving] = useState(false)
   const [dayId, setDayId] = useState('')
@@ -111,5 +112,6 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
       <button className={!online ? 'needs-network' : ''} onClick={relocate}>重新定位</button>
       <button className={!online ? 'needs-network' : ''} onClick={remove}>刪除地點</button>
     </div>)}
+    {children}
   </section>
 }

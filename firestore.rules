@@ -73,6 +73,44 @@ service cloud.firestore {
         && textWithin(p.note, 5000) && textWithin(p.hours, 1000) && textWithin(p.price, 500)
         && validStay(p) && validLinks(p.links);
     }
+    function nonnegative(value) {
+      return value is number && value >= 0;
+    }
+    function validLeg(d, legId) {
+      let primary = d.get('primaryOptionId', null);
+      return d.keys().hasOnly(['fromPlaceId', 'toPlaceId', 'draftKind', 'draftPolyline',
+          'draftDurationMin', 'draftDistanceM', 'draftFetchedAt', 'primaryOptionId', 'updatedAt', 'updatedBy'])
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time
+        && d.fromPlaceId is string && d.toPlaceId is string
+        && d.fromPlaceId.size() > 0 && d.toPlaceId.size() > 0 && d.fromPlaceId != d.toPlaceId
+        && legId == d.fromPlaceId + '_' + d.toPlaceId
+        && (primary == null || primary is string)
+        && (d.draftFetchedAt == null || d.draftFetchedAt is timestamp)
+        && (d.draftKind == 'walk'
+          ? label(d.draftPolyline, 20000) && nonnegative(d.draftDurationMin) && nonnegative(d.draftDistanceM)
+          : d.draftKind in ['straight', 'pending'] && d.draftPolyline == null
+            && d.draftDurationMin == null && d.draftDistanceM == null);
+    }
+    function validOption(o) {
+      return o.keys().hasOnly(['legId', 'kind', 'manualMode', 'segments', 'durationMin', 'distanceM',
+          'timeSource', 'routeEdited', 'queryBasis', 'queryDate', 'departuresInWindow', 'fetchedAt',
+          'lastDeparture', 'lastDepartureDate', 'fare', 'googleMapsUrl', 'note', 'createdAt', 'updatedAt', 'updatedBy'])
+        && o.updatedBy == request.auth.uid && o.updatedAt == request.time
+        && o.legId is string && o.legId.size() > 0 && o.kind in ['walk', 'transit', 'manual']
+        && o.manualMode in [null, 'walk', 'transit', 'taxi', 'other']
+        && (o.kind == 'manual' || o.manualMode == null)
+        && (o.durationMin == null || nonnegative(o.durationMin))
+        && (o.distanceM == null || nonnegative(o.distanceM))
+        && o.timeSource in ['transitous', 'google', 'manual'] && o.routeEdited is bool
+        && o.queryBasis in [null, 'weekdayDaytime', 'now'] && validDayDate(o.queryDate)
+        && (o.departuresInWindow == null || nonnegative(o.departuresInWindow))
+        && (o.fetchedAt == null || o.fetchedAt is timestamp)
+        && (o.lastDeparture == null || o.lastDeparture.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+        && validDayDate(o.lastDepartureDate) && textWithin(o.fare, 200) && textWithin(o.note, 5000)
+        && (o.googleMapsUrl == null || (o.googleMapsUrl is string && o.googleMapsUrl.size() <= 2048
+          && o.googleMapsUrl.matches('https?://[^\\s/?#]+[^\\s]*')))
+        && o.segments is list && o.segments.size() >= 1 && o.segments.size() <= 16;
+    }
     function validDetails(t) {
       return label(t.name, 100) && label(t.timezone, 100)
         && dateOrNull(t.startDate) && dateOrNull(t.endDate)
@@ -166,11 +204,17 @@ service cloud.firestore {
         allow delete: if (owner(parentTrip()) && parentTrip().status == 'active') || usedToJoin();
       }
       match /{kind}/{itemId} {
-        allow read: if kind in ['days', 'places', 'legs'] && member(parentTrip());
-        allow delete: if kind in ['days', 'places', 'legs'] && member(parentTrip()) && parentTrip().status == 'active';
+        allow read: if kind in ['days', 'places', 'legs', 'legOptions'] && member(parentTrip());
+        allow delete: if kind in ['days', 'places', 'legs', 'legOptions'] && member(parentTrip()) && parentTrip().status == 'active';
         allow create, update: if member(parentTrip()) && parentTrip().status == 'active'
-          && (kind == 'legs' || (kind == 'days' && validDay(request.resource.data))
+          && ((kind == 'legs' && validLeg(request.resource.data, itemId)) || (kind == 'days' && validDay(request.resource.data))
             || (kind == 'places' && validPlace(request.resource.data)));
+      }
+      match /legOptions/{optionId} {
+        allow create: if member(parentTrip()) && parentTrip().status == 'active'
+          && request.resource.data.createdAt == request.time && validOption(request.resource.data);
+        allow update: if member(parentTrip()) && parentTrip().status == 'active'
+          && request.resource.data.createdAt == resource.data.createdAt && validOption(request.resource.data);
       }
       match /places/{placeId}/photos/{photoId} {
         allow read: if member(parentTrip());

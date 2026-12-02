@@ -1,11 +1,11 @@
 import { LngLatBounds, Marker, type Map } from 'maplibre-gl'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import type { PlaceEntry } from '../places/data'
 import type { PlaceGroup } from '../places/itinerary'
 import type { Coordinates } from '../places/google-maps'
 import { fitTopPadding, measureSafeAreaBottom } from './fit-padding'
 
-export type MapFocus = { place: Coordinates }
+export type MapFocus = { place: Coordinates } | { route: Coordinates[] }
 
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
 const lat = (value: number) => Math.max(-85.051129, Math.min(85.051129, value))
@@ -18,7 +18,7 @@ function visiblePlaces(groups: PlaceGroup[]) {
   return [...visible.values()]
 }
 
-function frameMap(map: Map, places: PlaceEntry[]) {
+function frameMap(map: Map, places: Coordinates[]) {
   const container = map.getContainer()
   const { clientWidth, clientHeight } = container
   const animate = motion()
@@ -59,6 +59,7 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
   const camera = useRef<{ filter: string, populated: boolean }>(null)
   const lastFocus = useRef<MapFocus>(undefined)
   const markerButtons = useRef(new globalThis.Map<string, HTMLButtonElement>())
+  const selectPlace = useEffectEvent(select)
   const items = useMemo(() => visiblePlaces(groups), [groups])
 
   useEffect(() => {
@@ -72,8 +73,9 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
     }
     if (focus && lastFocus.current !== focus) {
       lastFocus.current = focus
-      const { place } = focus
       map.resize()
+      if ('route' in focus) { frameMap(map, focus.route); return }
+      const { place } = focus
       const zoom = items.length === 1 ? 15 : Math.max(map.getZoom(), 15)
       const options = { center: [place.lng, lat(place.lat)] as [number, number], zoom }
       if (motion()) map.flyTo({ ...options, speed: 1.3 })
@@ -97,16 +99,16 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
       }
       element.setAttribute('aria-label', place.name)
       markerButtons.current.set(place.id, element)
-      element.addEventListener('click', event => { event.stopPropagation(); select(place) })
+      element.addEventListener('click', event => { event.stopPropagation(); selectPlace(place) })
       return new Marker({ element, draggable: false }).setLngLat([place.lng, lat(place.lat)]).addTo(map)
     })
     return () => {
       markers.forEach(marker => marker.remove())
       markerButtons.current.clear()
     }
-  }, [items, map, picking, select])
+  }, [items, map, picking])
   useEffect(() => {
     for (const [id, button] of markerButtons.current) button.setAttribute('aria-pressed', String(id === selected))
-  }, [items, map, picking, select, selected])
+  }, [items, map, picking, selected])
   return null
 }

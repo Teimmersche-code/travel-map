@@ -32,7 +32,7 @@
 ## 外部服務規則（詳見 SPEC 對應章節）
 - Nominatim：不可用於打字建議；全 App 每秒最多 1 次；結果快取；顯示 attribution（§7.4）。
 - Photon：輸入停頓 300 ms、至少 3 字元才送出；同時只有一個請求（§7.4）。
-- Transitous：只在使用者按下查詢時呼叫；使用正式端點；顯示 sources 連結（§7.5）。
+- Transitous：只在使用者操作時呼叫（建立連線時自動查一次步行草稿，以及按下查詢類按鈕時）；不批次、不背景重查、不預先查詢；使用正式端點；顯示 sources 連結與聯絡方式（§7.5）。
 - Google：不呼叫任何 Google Maps Platform API。
 - OpenFreeMap：不預先下載或大量快取線上圖磚（§4）。
 - Firebase：只用 Spark 方案可用的功能，不使用 Cloud Functions、Cloud Storage（§6.1、§8.2）。

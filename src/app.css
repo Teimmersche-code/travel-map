@@ -154,6 +154,30 @@ body {
 .place-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; }
 .place-detail dt { color: #455b52; }
 .place-detail dd { margin: 0; }
+.route-panel h3 { margin: .35rem 0; font-size: 1rem; }
+.route-panel h3 small { display: inline-block; color: #25473f; margin-inline-start: .5rem; }
+.route-options, .route-segments { list-style: none; margin: .6rem 0; padding: 0; }
+.route-options > li { padding: .7rem 0; border-top: 1px solid #c3cec7; }
+.route-variants { border-inline-start: 2px solid #c3cec7; padding-inline-start: .65rem; }
+.route-segments { border-inline-start: 2px solid #c3cec7; margin-inline-start: .25rem; padding-inline-start: .65rem; }
+.route-segments li { display: grid; gap: .15rem; margin: .45rem 0; overflow-wrap: anywhere; }
+.route-meta, .route-segments span, .route-sources { color: #455b52; font-size: .88rem; }
+.route-warning { color: #8b291b; margin: .5rem 0; }
+.route-note { margin: .6rem 0; }
+.route-sources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-block-start: .65rem; }
+.route-results { margin-block: .75rem; border-block: 1px solid #c3cec7; padding-block: .6rem; }
+.trip-panel .route-delete { color: #8b291b; margin-top: .65rem; }
+.place-transport { border-top: 1px solid #c3cec7; margin-top: .75rem; padding-top: .55rem; }
+.place-transport h3 { margin: 0; font-size: 1rem; }
+.transport-row { display: flex; align-items: center; gap: .45rem; padding: .4rem 0; }
+.trip-panel .transport-open { flex: 1 1 auto; min-width: 0; text-align: start; }
+.transport-open strong, .transport-open > span { display: block; overflow-wrap: anywhere; }
+.transport-open strong > span { margin-inline-end: .4rem; }
+.transport-open > span { margin-top: .2rem; font-size: .88rem; }
+.transport-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-inline-end: .35rem; background: #6e777a; }
+.transport-dot.hollow { background: transparent; border: 2px solid #6e777a; }
+.trip-panel .all-routes-toggle { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; }
+.trip-panel .all-routes-toggle input { accent-color: #25473f; width: 1.1rem; height: 1.1rem; }
 .place-note { white-space: pre-wrap; }
 .trip-marker {
   isolation: isolate; display: grid; place-items: center; width: 44px; height: 44px;

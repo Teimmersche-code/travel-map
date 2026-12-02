@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Timestamp } from 'firebase/firestore'
+import type { PlaceEntry } from '../places/data'
+import type { Segment } from '../model'
+import {
+  addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionNote,
+  watchLegs, watchOptions, type LegEntry, type OptionEntry, type Options,
+} from './data'
+import {
+  DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow,
+  type TransitOption, type TransitVariant,
+} from './journeys'
+import { primaryOption } from './route-view'
+import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
+
+type Results = {
+  legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string;
+  showOther?: boolean; expandedVariants?: ReadonlySet<string>;
+}
+const emptyOptions: Options = { valid: [], invalid: [] }
+
+export function useRoutes(tripId: string, uid: string, timezone: string, places: readonly PlaceEntry[] | undefined) {
+  const [legs, setLegs] = useState<LegEntry[]>()
+  const [options, setOptions] = useState<Options>()
+  const [pendingLegs, setPendingLegs] = useState(0)
+  const [pendingOptions, setPendingOptions] = useState(0)
+  const [pendingDeletes, setPendingDeletes] = useState(0)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [openId, setOpenId] = useState<string>()
+  const [start, setStart] = useState<PlaceEntry>()
+  const [results, setResults] = useState<Results>()
+  const openRef = useRef<string | undefined>(undefined)
+  const creating = useRef(new Set<string>())
+  const busy = useSyncExternalStore(subscribeRouteQuery, routeQueryBusy)
+  const ready = !!legs && !!options && !error
+  const placeById = new Map(places?.map(place => [place.id, place]))
+  const connections = (legs ?? []).filter(leg => placeById.has(leg.fromPlaceId) && placeById.has(leg.toPlaceId))
+  const ids = new Set(connections.map(leg => leg.id))
+  const allOptions = options ?? emptyOptions
+  const validOptions = allOptions.valid.filter(option => ids.has(option.legId))
+  const openLeg = connections.find(leg => leg.id === openId)
+  let currentResults
+  if (results && openLeg && results.legId === openLeg.id) {
+    const ranked = rankTransitOptions(results.options, openLeg)
+    const visibleOptions = (results.showOther ? ranked : ranked.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS))
+      .map(row => ({ ...row, showVariants: results.expandedVariants?.has(row.option.key) ?? false }))
+    currentResults = {
+      window: results.window, legId: results.legId, fetchedAt: results.fetchedAt, replaceId: results.replaceId,
+      showOther: results.showOther ?? false, expandedVariants: results.expandedVariants, visibleOptions,
+      visiblePreviews: visibleOptions.flatMap(({ option, showVariants }) =>
+        showVariants ? [option.representative, ...option.variants] : [option.representative]),
+      otherCount: Math.max(0, ranked.length - DEFAULT_VISIBLE_TRANSIT_OPTIONS),
+    }
+  }
+
+  useEffect(() => {
+    const stopLegs = watchLegs(tripId, (items, pending) => { setLegs(items); setPendingLegs(pending) },
+      () => setError('無法讀取連線，請確認網路與行程權限。'))
+    const stopOptions = watchOptions(tripId, (items, pending) => { setOptions(items); setPendingOptions(pending) },
+      () => setError('無法讀取路線方案，請確認網路與行程權限。'))
+    return () => { stopLegs(); stopOptions() }
+  }, [tripId])
+
+  function open(id: string | undefined) {
+    openRef.current = id
+    setOpenId(id)
+    setStart(undefined)
+    setResults(undefined)
+    setMessage('')
+  }
+
+  function write(action: () => Promise<void>, failure = '無法儲存路線，請確認行程權限後重試。') {
+    setMessage('')
+    try { void action().catch(() => setMessage(failure)) }
+    catch (error) { setMessage(error instanceof Error ? error.message : failure) }
+  }
+
+  function writeDeletion(count: number, action: () => Promise<void>, failure: string) {
+    write(async () => {
+      // Deleted documents disappear from query snapshots before the server acknowledges the write.
+      setPendingDeletes(value => value + count)
+      try { await action() }
+      finally { setPendingDeletes(value => value - count) }
+    }, failure)
+  }
+
+  function create(from: PlaceEntry, to: PlaceEntry, returnBasis?: QueryBasis) {
+    if (from.id === to.id || !ready) return
+    const id = legId(from.id, to.id)
+    if (ids.has(id)) { open(id); return }
+    if (routeQueryBusy() || creating.current.has(id)) return
+    open(id)
+    creating.current.add(id)
+    const save = saveLeg(tripId, uid, from.id, to.id, emptyDraft('pending'))
+    void save.catch(() => {
+      if (openRef.current === id) setMessage('無法建立連線，請確認行程權限後重試。')
+    }).finally(() => creating.current.delete(id))
+    if (!navigator.onLine) return
+    void runRouteQuery(async ({ walking, transit }) => {
+      const draft = await walking(from, to)
+      const update = updateDraft(tripId, uid, id, draft)
+      void update.catch(() => {
+        if (openRef.current === id) setMessage('無法儲存步行草稿，請稍後重試。')
+      })
+      if (!returnBasis || !navigator.onLine) return
+      const window = queryWindow(returnBasis, timezone, new Date())
+      const options = await transit(from, to, window)
+      if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.now() })
+    }).catch(() => {
+      if (openRef.current === id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    })
+  }
+
+  function checkNetwork() {
+    if (!navigator.onLine) { setMessage(offlineRouteHint); return false }
+    return !routeQueryBusy()
+  }
+
+  function query(leg: LegEntry, basis: QueryBasis, replaceId?: string) {
+    const from = placeById.get(leg.fromPlaceId)
+    const to = placeById.get(leg.toPlaceId)
+    if (!from || !to || !checkNetwork()) return
+    setMessage('')
+    setResults(undefined)
+    const window = queryWindow(basis, timezone, new Date())
+    void runRouteQuery(({ transit }) => transit(from, to, window)).then(options => {
+      if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.now(), replaceId })
+    }).catch(() => {
+      if (openRef.current === leg.id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    })
+  }
+
+  function queryDraft(leg: LegEntry) {
+    const from = placeById.get(leg.fromPlaceId)
+    const to = placeById.get(leg.toPlaceId)
+    if (!from || !to || !checkNetwork()) return
+    setMessage('')
+    void runRouteQuery(({ walking }) => walking(from, to)).then(draft => {
+      if (draft.draftKind === 'pending' && openRef.current === leg.id) setMessage('無法查詢步行路線，請稍後重試。')
+      void updateDraft(tripId, uid, leg.id, draft).catch(() => setMessage('無法儲存步行草稿，請稍後重試。'))
+    })
+  }
+
+  function optionsFor(id: string) { return validOptions.filter(option => option.legId === id) }
+
+  function saveResult(leg: LegEntry, option: TransitOption, variant: TransitVariant) {
+    if (results?.legId !== leg.id) return
+    const { segments, durationMin, distanceM } = variant
+    const fields = { segments, durationMin, distanceM, departuresInWindow: option.departuresInWindow,
+      fetchedAt: results.fetchedAt, queryDate: results.window.date }
+    const replaceId = results.replaceId
+    write(() => replaceId ? replaceOption(tripId, uid, replaceId, fields) :
+      addOption(tripId, uid, leg.id, { ...fields, kind: 'transit', queryBasis: results.window.basis }, !optionsFor(leg.id).length))
+    const remaining = results.options.flatMap(group => {
+      if (group !== option) return [group]
+      const [representative, ...variants] = [group.representative, ...group.variants].filter(item => item !== variant)
+      return representative ? [{ ...group, representative, variants }] : []
+    })
+    setResults(replaceId || !remaining.length ? undefined : { ...results, options: remaining })
+  }
+
+  function toggleVariants(key: string) {
+    setResults(current => {
+      if (!current) return current
+      const expandedVariants = new Set(current.expandedVariants)
+      if (!expandedVariants.delete(key)) expandedVariants.add(key)
+      return { ...current, expandedVariants }
+    })
+  }
+
+  function confirmWalk(leg: LegEntry) {
+    if (leg.draftKind !== 'walk' || !leg.draftPolyline) return
+    const segment: Segment = {
+      mode: 'walk', line: null, headsign: null, fromName: null, toName: null, platform: null,
+      stops: null, durationMin: leg.draftDurationMin, distanceM: leg.draftDistanceM, polyline: leg.draftPolyline,
+    }
+    write(() => addOption(tripId, uid, leg.id, { segments: [segment], durationMin: segment.durationMin, distanceM: segment.distanceM,
+      kind: 'walk', queryBasis: null, queryDate: null, departuresInWindow: null, fetchedAt: leg.draftFetchedAt }, !optionsFor(leg.id).length))
+  }
+
+  function returnTrip(leg: LegEntry) {
+    const from = placeById.get(leg.toPlaceId)
+    const to = placeById.get(leg.fromPlaceId)
+    const primary = primaryOption(leg, optionsFor(leg.id))
+    if (from && to) create(from, to, primary?.kind === 'transit' ? primary.queryBasis ?? undefined : undefined)
+  }
+
+  function removeOptions(leg: LegEntry, ids: string[]) {
+    const current = optionsFor(leg.id)
+    const primary = primaryOption(leg, current)
+    const removesPrimary = (leg.primaryOptionId != null && ids.includes(leg.primaryOptionId)) ||
+      (primary && ids.includes(primary.id))
+    const remaining = current.find(option => !ids.includes(option.id))
+    writeDeletion(ids.length, () => deleteOption(tripId, uid, leg, ids, removesPrimary ? remaining?.id ?? null : undefined),
+      '無法刪除方案，請稍後重試。')
+  }
+
+  return {
+    busy, ready, message, error, pending: pendingLegs + pendingOptions + pendingDeletes, start, openId, openLeg, open, connections,
+    results: currentResults,
+    toggleOtherResults: () => setResults(current => current && { ...current, showOther: !current.showOther }),
+    placeById, optionsFor, invalidFor: (id: string) => allOptions.invalid.filter(option => option.legId === id),
+    begin: (place: PlaceEntry) => { open(undefined); setStart(place) },
+    choose: (to: PlaceEntry) => { if (start) create(start, to) },
+    queryDraft, query, confirmWalk, returnTrip, saveResult, toggleVariants, removeOptions,
+    choosePrimary: (leg: LegEntry, option: OptionEntry) => write(() => setPrimary(tripId, uid, leg.id, option.id)),
+    saveNote: (option: OptionEntry, note: string) => write(() => updateOptionNote(tripId, uid, option.id, note)),
+    removeLeg: (leg: LegEntry) => {
+      open(undefined)
+      const removing = [...allOptions.valid, ...allOptions.invalid].filter(option => option.legId === leg.id)
+      writeDeletion(1 + removing.length, () => deleteLeg(tripId, leg.id, removing), '無法刪除連線，請稍後重試。')
+    },
+  }
+}
+
+export type Routes = ReturnType<typeof useRoutes>
