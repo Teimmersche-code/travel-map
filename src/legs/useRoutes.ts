@@ -3,8 +3,8 @@ import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
 import type { Segment } from '../model'
 import {
-  addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionNote,
-  watchLegs, watchOptions, type LegEntry, type OptionEntry, type Options,
+  addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails,
+  watchLegs, watchOptions, type LegEntry, type OptionDetails, type OptionEntry, type Options,
 } from './data'
 import {
   DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow,
@@ -210,7 +210,9 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     choose: (to: PlaceEntry) => { if (start) create(start, to) },
     queryDraft, query, confirmWalk, returnTrip, saveResult, toggleVariants, removeOptions,
     choosePrimary: (leg: LegEntry, option: OptionEntry) => write(() => setPrimary(tripId, uid, leg.id, option.id)),
-    saveNote: (option: OptionEntry, note: string) => write(() => updateOptionNote(tripId, uid, option.id, note)),
+    saveDetails: (option: OptionEntry, fields: OptionDetails) => {
+      if (Object.keys(fields).length) write(() => updateOptionDetails(tripId, uid, option.id, fields))
+    },
     removeLeg: (leg: LegEntry) => {
       open(undefined)
       const removing = [...allOptions.valid, ...allOptions.invalid].filter(option => option.legId === leg.id)

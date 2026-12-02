@@ -6,7 +6,8 @@ import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, f
   formatWeekdayQuery, noTransitResults,
   type TransitOption, type TransitVariant } from './journeys'
 import { placeTimezone } from './place-timezone'
-import { draftLabel, modeIcons, modeLabels, optionLetter, optionMode, primaryOption, relocationHint,
+import { OptionDetailsEditor } from './OptionDetailsEditor'
+import { draftLabel, modeIcons, modeLabels, optionLetter, optionMetrics, optionMode, primaryOption, relocationHint,
   routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
 
@@ -145,7 +146,8 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
         const basis = option.queryBasis
         return <li key={option.id}>
           <h3>{optionLetter(index)} <span aria-hidden="true">{modeIcons[mode]}</span> {modeLabels[mode]}
-            {' '}{routeMetrics(option.durationMin, option.distanceM)}{selected && <small>主要方案</small>}</h3>
+            {' '}{optionMetrics(option)}{selected && <small>主要方案</small>}</h3>
+          {option.kind !== 'manual' && option.timeSource === 'manual' && <p className="route-meta">手動修正</p>}
           {timezone && basis === 'weekdayDaytime' && option.queryDate &&
             <p className="route-meta">{formatWeekdayQuery(option.queryDate, timezone)}</p>}
           {timezone && basis === 'now' && option.fetchedAt &&
@@ -160,7 +162,8 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
               segment.stops !== null && segment.stops + ' 站'].filter(Boolean).join(' · ')}</span>
             </li>)}
           </ol>
-          <OptionNote option={option} editable={editable} save={note => routes.saveNote(option, note)} />
+          <OptionNote option={option} editable={editable} save={note => routes.saveDetails(option, { note })} />
+          <OptionDetailsEditor option={option} editable={editable} save={fields => routes.saveDetails(option, fields)} />
           {editable && <div className="buttons">
             {!selected && <button onClick={() => routes.choosePrimary(leg, option)}>設為主要方案</button>}
             {basis && queryButton('重新查詢', () => routes.query(leg, basis, option.id))}

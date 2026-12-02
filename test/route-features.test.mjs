@@ -33,3 +33,12 @@ test('maps drafts, primary options, expanded labels, and previews at route posit
   assert.equal(expanded[1].properties.label, 'A 5 分')
   assert.equal(expanded[3].properties.label, 'B 5 分 · 750 m')
 })
+
+test('adds the time source after the map label metrics', () => {
+  const features = routeFeatures([{
+    leg, from, to, options: [{ ...first, timeSource: 'manual' }, { ...second, timeSource: 'google', distanceM: 8200, durationMin: 35 }],
+    expanded: true, previews: [],
+  }]).features
+  assert.deepEqual(features.filter(item => item.properties.kind === 'label').map(item => item.properties.label),
+    ['A 5 分 · 手動', 'B 35 分 · 8.2 km · Google'])
+})

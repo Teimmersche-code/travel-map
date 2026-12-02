@@ -16,6 +16,12 @@ export const routeDuration = (minutes: number | null) => minutes === null ? '' :
 export const routeMetrics = (minutes: number | null, meters: number | null) =>
   [routeDuration(minutes), meters === null ? '' : formatDistance(meters)].filter(Boolean).join(' · ')
 
+export function optionMetrics(option: Pick<LegOption, 'durationMin' | 'distanceM' | 'timeSource'>, withDistance = true) {
+  const text = routeMetrics(option.durationMin, withDistance ? option.distanceM : null)
+  const source = option.timeSource === 'google' ? 'Google' : option.timeSource === 'manual' ? '手動' : ''
+  return [text, source].filter(Boolean).join(' · ')
+}
+
 export function optionLetter(index: number): string {
   const letter = String.fromCharCode(65 + index % 26)
   return index < 26 ? letter : optionLetter(Math.floor(index / 26) - 1) + letter
