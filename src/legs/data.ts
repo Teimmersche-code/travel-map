@@ -13,7 +13,8 @@ export type InvalidOption = Pick<OptionEntry, 'id' | 'legId'>
 export type Options = { valid: OptionEntry[]; invalid: InvalidOption[] }
 type RouteFields = Pick<LegOption, 'segments' | 'durationMin' | 'distanceM' | 'queryDate' | 'departuresInWindow'>
 type NewOption = RouteFields & Pick<LegOption, 'kind' | 'queryBasis' | 'fetchedAt'> & Partial<Pick<LegOption, 'manualMode' | 'timeSource'>>
-type OptionUpdate = RouteFields & Pick<LegOption, 'fetchedAt'>
+type OptionUpdate = Omit<RouteFields, 'durationMin' | 'distanceM'> & Pick<LegOption, 'fetchedAt' | 'queryBasis'> &
+  Partial<Pick<LegOption, 'durationMin' | 'distanceM' | 'timeSource'>>
 export type OptionDetails = Partial<Pick<LegOption, 'note' | 'fare' | 'googleMapsUrl' | 'durationMin' | 'distanceM' | 'timeSource'>>
 const legsRef = (id: string) => collection(tripRef(id), 'legs')
 const optionsRef = (id: string) => collection(tripRef(id), 'legOptions')
@@ -71,7 +72,7 @@ export function addOption(id: string, uid: string, connectionId: string, input: 
 
 export function replaceOption(id: string, uid: string, optionId: string, input: OptionUpdate) {
   assertSegments(input.segments)
-  return updateDoc(doc(optionsRef(id), optionId), { ...input, timeSource: 'transitous', ...editedBy(uid) })
+  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
 }
 
 export function updateOptionDetails(id: string, uid: string, optionId: string, input: OptionDetails) {

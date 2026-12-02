@@ -11,6 +11,7 @@ import {
   type TransitOption, type TransitVariant,
 } from './journeys'
 import { primaryOption } from './route-view'
+import { replacementMetrics, type ReplacementChoice } from './route-replacement'
 import { placeTimezone } from './place-timezone'
 import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
 
@@ -148,14 +149,15 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   function optionsFor(id: string) { return validOptions.filter(option => option.legId === id) }
 
-  function saveResult(leg: LegEntry, option: TransitOption, variant: TransitVariant) {
+  function saveResult(leg: LegEntry, option: TransitOption, variant: TransitVariant, choice: ReplacementChoice = 'query') {
     if (results?.legId !== leg.id) return
     const { segments, durationMin, distanceM } = variant
-    const fields = { segments, durationMin, distanceM, departuresInWindow: option.departuresInWindow,
-      fetchedAt: results.fetchedAt, queryDate: results.window.date }
+    const fields = { segments, departuresInWindow: option.departuresInWindow,
+      fetchedAt: results.fetchedAt, queryDate: results.window.date, queryBasis: results.window.basis }
     const replaceId = results.replaceId
-    write(() => replaceId ? replaceOption(tripId, uid, replaceId, fields) :
-      addOption(tripId, uid, leg.id, { ...fields, kind: 'transit', queryBasis: results.window.basis }, !optionsFor(leg.id).length))
+    if (replaceId && !optionsFor(leg.id).some(item => item.id === replaceId)) return
+    write(() => replaceId ? replaceOption(tripId, uid, replaceId, { ...fields, ...replacementMetrics(variant, choice) }) :
+      addOption(tripId, uid, leg.id, { ...fields, durationMin, distanceM, kind: 'transit' }, !optionsFor(leg.id).length))
     const remaining = results.options.flatMap(group => {
       if (group !== option) return [group]
       const [representative, ...variants] = [group.representative, ...group.variants].filter(item => item !== variant)

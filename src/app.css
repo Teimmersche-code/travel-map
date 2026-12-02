@@ -169,6 +169,11 @@ body {
 .route-note { margin: .6rem 0; }
 .route-sources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-block-start: .65rem; }
 .route-results { margin-block: .75rem; border-block: 1px solid #c3cec7; padding-block: .6rem; }
+.route-replace-dialog {
+  color: inherit; background: #fff; border: 1px solid #c3cec7; border-radius: .75rem;
+  max-width: min(30rem, calc(100% - 2rem)); padding: 1rem;
+}
+.route-replace-dialog::backdrop { background: #182b2480; }
 .trip-panel .route-delete { color: #8b291b; margin-top: .65rem; }
 .place-transport { border-top: 1px solid #c3cec7; margin-top: .75rem; padding-top: .55rem; }
 .place-transport h3 { margin: 0; font-size: 1rem; }

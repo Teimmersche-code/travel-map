@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Segment } from '../model'
 import type { PlaceEntry } from '../places/data'
 import { legId, type LegEntry, type OptionEntry } from './data'
@@ -7,6 +7,7 @@ import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, f
   type TransitOption, type TransitVariant } from './journeys'
 import { placeTimezone } from './place-timezone'
 import { OptionDetailsEditor } from './OptionDetailsEditor'
+import { replacementPrompt, type ReplacementChoice } from './route-replacement'
 import { draftLabel, modeIcons, modeLabels, optionLetter, optionMetrics, optionMode, primaryOption, relocationHint,
   routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
@@ -36,13 +37,40 @@ function OptionNote({ option, editable, save }: { option: OptionEntry; editable:
   </div>
 }
 
-function TransitResults({ results, editable, close, toggle, toggleVariants, save }: {
-  results: NonNullable<Routes['results']>; editable: boolean; close: () => void;
-  toggle: () => void; toggleVariants: (key: string) => void; save: (option: TransitOption, variant: TransitVariant) => void;
+function ReplaceMetricsDialog({ labels, choose, cancel }: {
+  labels: Record<ReplacementChoice, string>; choose: (choice: ReplacementChoice) => void; cancel: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => { element?.close() }
+  }, [])
+  return <dialog ref={dialog} className="route-replace-dialog" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); cancel() }}>
+    <h3 id={titleId}>取代方案的時間與距離</h3>
+    <div className="buttons">
+      <button onClick={cancel}>取消</button>
+      <button onClick={() => choose('keep')}>{labels.keep}</button>
+      <button className="primary" onClick={() => choose('query')}>{labels.query}</button>
+    </div>
+  </dialog>
+}
+
+function TransitResults({ results, replacing, editable, close, toggle, toggleVariants, save }: {
+  results: NonNullable<Routes['results']>; replacing?: OptionEntry; editable: boolean; close: () => void;
+  toggle: () => void; toggleVariants: (key: string) => void;
+  save: (option: TransitOption, variant: TransitVariant, choice?: ReplacementChoice) => void;
 }) {
   const resultId = useId()
+  const [candidate, setCandidate] = useState<{ option: TransitOption; variant: TransitVariant }>()
+  const labels = candidate && replacing && replacementPrompt(replacing, candidate.variant)
   function saveButton(option: TransitOption, variant: TransitVariant) {
-    return editable && <button className="primary" onClick={() => save(option, variant)}>
+    return editable && <button className="primary" disabled={!!results.replaceId && !replacing} onClick={() => {
+      if (replacing && replacementPrompt(replacing, variant)) setCandidate({ option, variant })
+      else save(option, variant)
+    }}>
       {results.replaceId ? '取代方案' : '儲存為方案'}</button>
   }
 
@@ -90,6 +118,8 @@ function TransitResults({ results, editable, close, toggle, toggleVariants, save
     </> : <div role="status">
       {noTransitResults(results.window).map(message => <p key={message}>{message}</p>)}
     </div>}
+    {editable && candidate && labels && <ReplaceMetricsDialog labels={labels} cancel={() => setCandidate(undefined)}
+      choose={choice => { setCandidate(undefined); save(candidate.option, candidate.variant, choice) }} />}
     <RouteSources />
   </section>
 }
@@ -185,9 +215,10 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
         if (window.confirm(`確定刪除這 ${invalid.length} 個格式錯誤的方案？`)) routes.removeOptions(leg, invalid.map(item => item.id))
       }}>刪除格式錯誤的方案</button>}
     </div>}
-    {results && <TransitResults results={results} editable={editable}
+    {results && <TransitResults key={results.fetchedAt.toMillis()} results={results} editable={editable}
+      replacing={options.find(option => option.id === results.replaceId)}
       close={() => routes.open(leg.id)} toggle={routes.toggleOtherResults} toggleVariants={routes.toggleVariants}
-      save={(option, variant) => routes.saveResult(leg, option, variant)} />}
+      save={(option, variant, choice) => routes.saveResult(leg, option, variant, choice)} />}
     {editable && <button className="route-delete" onClick={() => {
       if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
     }}>刪除連線</button>}
