@@ -370,6 +370,8 @@ const firebaseConfig = {
 
 - 2026-12-02：PR 4b 階段 C 實作完成。方案可離線編輯票價、Google Maps 路線連結、手動或 Google 時間與距離。方案、交通列和地圖標籤會標示數值來源，重新查詢取代時恢復 Transitous 時間與距離並保留票價、備註和連結。App 43/43、正式建置通過。
 
+- 2026-12-02：PR 4b 階段 D 實作及 Windows Chrome 驗證完成。手動描線固定起訖、可復原並標記站點，支援直線及最多 16 段。步行與手動方案可點線插入、移動及刪除轉折點，儲存重算距離並保留時間。Chrome 搭配 Auth／Firestore Emulator 驗證階段 B–D，包含離線描線及方案欄位編修、恢復連線後寫入、拖曳不加點、只反查一次及位移提示。四種非查詢操作送出 0 次 Transitous 請求。App 48/48、Rules Emulator 26/26、Worker 20/20、正式建置通過。依擁有者決定，階段 E 待另行定案，本 PR 交付階段 B–D。已核對 Firebase 專案與 Hosting 目標為 `travel-map-ba5ce`，部署待擁有者核准。[描線截圖](screenshots/pr4b/sketch.png) · [網路請求紀錄](screenshots/pr4b/network.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
 import type { Segment } from '../model'
 import type { LegEntry, OptionEntry } from '../legs/data'
-import { draftLabel, optionLetter, optionMetrics, optionMode, primaryOption, routePoints } from '../legs/route-view.ts'
+import { draftLabel, optionLetter, optionMetrics, optionMode, primaryOption, routePoints, type RouteMode } from '../legs/route-view.ts'
 import { distanceMeters, type Coordinates } from '../places/google-maps.ts'
 import { routeColors } from './style-config.ts'
 
@@ -42,7 +42,7 @@ export function routeFeatures(entries: readonly RouteMapEntry[]): FeatureCollect
   for (const { leg, from, to, options, expanded, previews } of entries) {
     const legId = leg.id
     const primary = primaryOption(leg, options)
-    function label(paths: Coordinates[][], text: string, mode: Segment['mode'] | undefined, labelOffset: number, order: number) {
+    function label(paths: Coordinates[][], text: string, mode: RouteMode | undefined, labelOffset: number, order: number) {
       if (!text) return
       features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: midpoint(paths) },
         properties: { legId, kind: 'label', label: text, icon: mode ? 'route-icon-' + mode : '', labelOffset, order } })

@@ -439,6 +439,36 @@ test('members can save sixteen fully populated segments and edit the option note
   assert.deepEqual(saved.segments, segments)
 })
 
+test('a trip member can save PR 4b manual routes and edit individual option fields', async () => {
+  await seed(db => setDoc(trip(db), {
+    ...makeTrip(), memberUids: [owner, guest], memberNames: { [owner]: '北辰', [guest]: '南星' },
+    memberAuth: { [owner]: 'google', [guest]: 'google' },
+  }))
+  const tripRef = trip(login(guest))
+  const manual = doc(tripRef, 'legOptions/manual')
+  const walk = doc(tripRef, 'legOptions/walk')
+  const transit = doc(tripRef, 'legOptions/transit')
+  const stamp = () => ({ updatedAt: serverTimestamp(), updatedBy: guest })
+  await assertSucceeds(setDoc(manual, {
+    ...makeOption(guest), kind: 'manual', manualMode: 'transit', timeSource: 'manual', durationMin: 18, distanceM: 1200,
+    segments: [{ ...makeSegment(), mode: 'other', toName: '星港' }, { ...makeSegment(), mode: 'other', fromName: '星港' }],
+  }))
+  await assertSucceeds(setDoc(walk, { ...makeOption(guest), durationMin: 5, distanceM: 350 }))
+  await assertSucceeds(updateDoc(walk, { segments: [makeSegment()], distanceM: 490, routeEdited: true, ...stamp() }))
+  assert.equal((await getDoc(walk)).data().durationMin, 5)
+  await assertSucceeds(setDoc(transit, { ...makeOption(guest), kind: 'transit', note: '試乘備註' }))
+  await assertSucceeds(updateDoc(transit, { fare: '€3', googleMapsUrl: 'https://fixture.example/route', ...stamp() }))
+  await assertSucceeds(updateDoc(transit, { durationMin: 15, distanceM: 1600, timeSource: 'google', ...stamp() }))
+  await assertSucceeds(updateDoc(transit, { durationMin: 17, timeSource: 'manual', ...stamp() }))
+  await assertSucceeds(updateDoc(transit, {
+    segments: [makeSegment()], durationMin: 13, distanceM: 1450, timeSource: 'transitous', ...stamp(),
+  }))
+  await assertSucceeds(updateDoc(transit, { lastDeparture: '22:47', lastDepartureDate: '2026-12-03', ...stamp() }))
+  const saved = (await getDoc(transit)).data()
+  assert.deepEqual([saved.fare, saved.note, saved.googleMapsUrl, saved.timeSource, saved.lastDeparture, saved.lastDepartureDate],
+    ['€3', '試乘備註', 'https://fixture.example/route', 'transitous', '22:47', '2026-12-03'])
+})
+
 test('option rules require a list of one to sixteen items and leave item validation to the app', async () => {
   const ref = doc(trip(login(owner)), 'legOptions/size')
   for (const segments of [[], Array(17).fill(makeSegment()), null, 'walk', { mode: 'walk' }]) {

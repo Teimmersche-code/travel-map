@@ -10,7 +10,7 @@ import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
 import { offlineHint, reversePlace, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
-import { deletePlaceWithRoutes, type LegEntry } from '../legs/data'
+import { deletePlaceWithRoutes, type LegEntry, type OptionEntry } from '../legs/data'
 import { PlaceTransport } from '../legs/PlaceTransport'
 import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
@@ -19,6 +19,7 @@ import { visibleRoutes } from '../map/route-features'
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
+const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
 
 export function TripWorkspace({ trip, uid, MapView }: {
   trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
@@ -28,6 +29,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [map, setMap] = useState<Map>()
   const [mode, setMode] = useState<'add' | 'edit' | 'relocate'>()
   const [location, setLocation] = useState<LocationResult>()
+  const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
   const [relocated, setRelocated] = useState<{ id: string; point: LocationResult }>()
   const reverseRequest = useRef<AbortController>(null)
   const [message, setMessage] = useState('')
@@ -42,6 +44,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const online = useOnline()
   const editable = trip.status === 'active'
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
+  const sketchLeg = sketch?.legId === routes.openLeg?.id && editable ? routes.openLeg : undefined
+  const editing = !!mode || !!sketchLeg
   const startId = routes.start?.id
   const chooseDestination = routes.choose
   const openRoute = routes.open
@@ -53,7 +57,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const place = mode === 'edit' || mode === 'relocate' ? places?.find(item => item.id === placeId) :
     groups.flatMap(group => group.rows).find(row => row.place.id === placeId)?.place
   const visibleIds = useMemo(() => new Set(groups.flatMap(group => group.rows.map(row => row.place.id))), [groups])
-  const mapRoutes = mode ? [] : visibleRoutes(routes.connections, visibleIds, kind === 'day' || showAllRoutes, place?.id)
+  const mapRoutes = editing ? [] : visibleRoutes(routes.connections, visibleIds, kind === 'day' || showAllRoutes, place?.id)
     .map(leg => ({
       leg, from: routes.placeById.get(leg.fromPlaceId)!, to: routes.placeById.get(leg.toPlaceId)!,
       options: routes.optionsFor(leg.id), expanded: leg.id === routes.openId,
@@ -79,7 +83,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const resultsExpanded = routes.results?.showOther
   const variantsExpanded = routes.results?.expandedVariants
   const frameResults = useEffectEvent(() => {
-    if (!routes.openLeg || !routes.results) return
+    if (!routes.openLeg || !routes.results || editing) return
     const points = routes.results.visiblePreviews.flatMap(option =>
       option.segments.flatMap(segment => routePoints(segment.polyline)))
     if (points.length) frameConnection(routes.openLeg, points)
@@ -185,12 +189,21 @@ export function TripWorkspace({ trip, uid, MapView }: {
       {routes.error && <p role="alert">{routes.error}</p>}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
-      {days && !mode && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
+      {days && !editing && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
       <div id="trip-panel-content">
-      {days && places && !mode && kind !== 'day' && <label className="all-routes-toggle">
+      {days && places && !editing && kind !== 'day' && <label className="all-routes-toggle">
         <input type="checkbox" checked={showAllRoutes} onChange={event => setShowAllRoutes(event.target.checked)} />顯示所有路線
       </label>}
-      {days && places && (mode ? <>
+      {sketchLeg && <Suspense fallback={<p>正在開啟描線…</p>}>
+        <RouteSketch map={map} from={routes.placeById.get(sketchLeg.fromPlaceId)!}
+          to={routes.placeById.get(sketchLeg.toPlaceId)!} option={sketch?.option} cancel={() => setSketch(undefined)}
+          save={(fields, manual) => {
+            if (manual) routes.saveManual(sketchLeg, { ...fields, ...manual })
+            else if (sketch?.option) routes.saveRouteEdit(sketch.option, fields)
+            setSketch(undefined)
+          }} />
+      </Suspense>}
+      {days && places && !sketchLeg && (mode ? <>
         <h2>{mode === 'edit' ? '編輯地點' : mode === 'relocate' ? '重新定位' : '新增地點'}</h2>
         {mode === 'edit' && place ? <PlaceForm key={place.id} days={days}
           initial={place} save={saveEdit} cancel={closeEditor} editing /> : location && mode === 'add' ? <PlaceForm days={days} initial={{
@@ -222,7 +235,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
         </section>}
         {routes.openLeg && !startId && <ConnectionPanel key={routes.openLeg.id} routes={routes} leg={routes.openLeg}
           from={routes.placeById.get(routes.openLeg.fromPlaceId)!} to={routes.placeById.get(routes.openLeg.toPlaceId)!}
-          fallbackTimezone={trip.timezone} editable={editable} online={online} />}
+          fallbackTimezone={trip.timezone} editable={editable} online={online}
+          sketch={option => setSketch({ legId: routes.openLeg!.id, option })} />}
         {place && !startId && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
           location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
@@ -242,8 +256,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
     <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} itinerary /></Suspense>
       {map && days && places && <Suspense fallback={null}>
         <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
-          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate'} select={selectMarker} />
-        <TripRoutes map={map} routes={mapRoutes} disabled={!!mode || !!startId} select={id => {
+          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={selectMarker} />
+        <TripRoutes map={map} routes={mapRoutes} disabled={editing || !!startId} select={id => {
           const leg = routes.connections.find(item => item.id === id)
           if (leg && routes.openId !== id) openConnection(leg)
         }} />

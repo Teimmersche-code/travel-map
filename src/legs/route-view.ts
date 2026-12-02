@@ -2,12 +2,15 @@ import type { Leg, LegOption, Segment } from '../model'
 import { distanceMeters, type Coordinates } from '../places/google-maps.ts'
 import { decodePolyline, RELOCATION_THRESHOLD_M } from './polyline.ts'
 
-export const modeLabels: Record<Segment['mode'], string> = {
+export type RouteMode = Segment['mode'] | 'transit' | 'taxi'
+export const modeLabels: Record<RouteMode, string> = {
   walk: '步行', train: '火車', metro: '地鐵', tram: '電車', bus: '公車', other: '其他',
+  transit: '大眾運輸', taxi: '計程車',
 }
 
-export const modeIcons: Record<Segment['mode'], string> = {
+export const modeIcons: Record<RouteMode, string> = {
   walk: '🚶', train: '🚆', metro: '🚇', tram: '🚋', bus: '🚌', other: '↗',
+  transit: '🚍', taxi: '🚕',
 }
 
 export const relocationHint = '路線可能不準，可重新查詢'
@@ -27,8 +30,8 @@ export function optionLetter(index: number): string {
   return index < 26 ? letter : optionLetter(Math.floor(index / 26) - 1) + letter
 }
 
-export function optionMode(option: Pick<LegOption, 'kind' | 'segments' | 'manualMode'>): Segment['mode'] {
-  if (option.kind === 'manual') return option.manualMode === 'walk' ? 'walk' : 'other'
+export function optionMode(option: Pick<LegOption, 'kind' | 'segments' | 'manualMode'>): RouteMode {
+  if (option.kind === 'manual') return option.manualMode ?? 'other'
   let longest: Segment | undefined
   for (const segment of option.segments) {
     if (segment.mode !== 'walk' && (!longest || (segment.durationMin ?? 0) > (longest.durationMin ?? 0))) longest = segment

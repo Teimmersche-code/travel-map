@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
-import type { Segment } from '../model'
+import type { LegOption, Segment } from '../model'
 import {
-  addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails,
+  addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails, updateOptionRoute,
   watchLegs, watchOptions, type LegEntry, type OptionDetails, type OptionEntry, type Options,
 } from './data'
 import {
@@ -213,6 +213,12 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     saveDetails: (option: OptionEntry, fields: OptionDetails) => {
       if (Object.keys(fields).length) write(() => updateOptionDetails(tripId, uid, option.id, fields))
     },
+    saveManual: (leg: LegEntry, fields: Pick<LegOption, 'segments' | 'distanceM' | 'durationMin' | 'manualMode'>) =>
+      write(() => addOption(tripId, uid, leg.id, {
+        ...fields, kind: 'manual', timeSource: 'manual', queryBasis: null, queryDate: null, departuresInWindow: null, fetchedAt: null,
+      }, !optionsFor(leg.id).length)),
+    saveRouteEdit: (option: OptionEntry, fields: Pick<LegOption, 'segments' | 'distanceM'>) =>
+      write(() => updateOptionRoute(tripId, uid, option.id, { ...fields, routeEdited: option.kind === 'walk' || option.routeEdited })),
     removeLeg: (leg: LegEntry) => {
       open(undefined)
       const removing = [...allOptions.valid, ...allOptions.invalid].filter(option => option.legId === leg.id)

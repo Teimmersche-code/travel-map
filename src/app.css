@@ -197,6 +197,16 @@ body {
 }
 .trip-marker[aria-pressed=true] { filter: drop-shadow(0 0 3px #152722); z-index: 1; }
 .trip-marker:focus-visible { outline: 3px solid #286a9b; border-radius: 50%; }
+.sketch-marker {
+  display: grid; place-items: center; min-width: 0; min-height: 0; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: #fff; font-size: .75rem; white-space: nowrap;
+}
+.sketch-marker::before { content: ''; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #302925; }
+.sketch-marker.sketch-station {
+  width: max-content; height: auto; padding: .16rem .45rem; background: #302925; border: 2px solid #fff; border-radius: .4rem;
+}
+.sketch-marker.sketch-station::before { display: none; }
+.sketch-marker[aria-pressed=true] { outline: 3px solid #286a9b; outline-offset: 1px; }
 .trip-workspace:has(.map-crosshair) .trip-map::after {
   content: ''; position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: 32px; height: 32px; border: 2px solid #a8283f; border-radius: 50%; pointer-events: none;

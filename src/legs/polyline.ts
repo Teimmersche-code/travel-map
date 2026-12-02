@@ -56,7 +56,7 @@ export function encodePolyline(coordinates: readonly Coordinates[], precision = 
   return points
 }
 
-function simplify(coordinates: readonly Coordinates[], tolerance: number) {
+export function simplifyPolyline(coordinates: readonly Coordinates[], tolerance: number) {
   if (coordinates.length <= 2) return coordinates
   const metersPerDegree = Math.PI * 6_371_008.8 / 180
   const longitudeScale = metersPerDegree * Math.cos(coordinates[0].lat * Math.PI / 180)
@@ -98,7 +98,7 @@ function simplify(coordinates: readonly Coordinates[], tolerance: number) {
 export function storePolyline(coordinates: readonly Coordinates[]): string {
   let points = encodePolyline(coordinates)
   for (let tolerance = 1; points.length > MAX_POLYLINE_LENGTH; tolerance *= 2) {
-    points = encodePolyline(simplify(coordinates, tolerance))
+    points = encodePolyline(simplifyPolyline(coordinates, tolerance))
   }
   return points
 }

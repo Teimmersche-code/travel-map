@@ -94,8 +94,9 @@ function TransitResults({ results, editable, close, toggle, toggleVariants, save
   </section>
 }
 
-export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online }: {
+export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online, sketch }: {
   routes: Routes; leg: LegEntry; from: PlaceEntry; to: PlaceEntry; fallbackTimezone: string; editable: boolean; online: boolean;
+  sketch: (option?: OptionEntry) => void;
 }) {
   const options = routes.optionsFor(leg.id)
   const invalid = routes.invalidFor(leg.id)
@@ -136,6 +137,7 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
       {!showDraft && queryButton('重新查詢步行', () => routes.queryDraft(leg))}
       {queryButton('查詢大眾運輸', () => routes.query(leg, 'weekdayDaytime'))}
       {queryButton('現在出發', () => routes.query(leg, 'now'))}
+      <button onClick={() => sketch()}>手動描線</button>
       {!returnExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>
         {routes.busy ? '查詢中' : '建立回程'}</button>}
     </div>}
@@ -148,6 +150,8 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
           <h3>{optionLetter(index)} <span aria-hidden="true">{modeIcons[mode]}</span> {modeLabels[mode]}
             {' '}{optionMetrics(option)}{selected && <small>主要方案</small>}</h3>
           {option.kind !== 'manual' && option.timeSource === 'manual' && <p className="route-meta">手動修正</p>}
+          {option.kind === 'manual' && option.timeSource !== 'manual' && <p className="route-meta">手動方案</p>}
+          {option.kind === 'walk' && option.routeEdited && <p className="route-meta">手動修改</p>}
           {timezone && basis === 'weekdayDaytime' && option.queryDate &&
             <p className="route-meta">{formatWeekdayQuery(option.queryDate, timezone)}</p>}
           {timezone && basis === 'now' && option.fetchedAt &&
@@ -167,6 +171,7 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
           {editable && <div className="buttons">
             {!selected && <button onClick={() => routes.choosePrimary(leg, option)}>設為主要方案</button>}
             {basis && queryButton('重新查詢', () => routes.query(leg, basis, option.id))}
+            {option.kind !== 'transit' && <button onClick={() => sketch(option)}>修改路線</button>}
             <button onClick={() => {
               if (window.confirm(`確定刪除方案 ${optionLetter(index)}？`)) routes.removeOptions(leg, [option.id])
             }}>刪除方案</button>
