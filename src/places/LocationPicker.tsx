@@ -1,6 +1,6 @@
 import { Marker, type Map } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { fullMapsUrl, shortMapsUrl } from './google-maps'
+import { fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, offlineHint, photonPlaces, reversePlace, safariHint, searchMessage,
   searchPlaces, type LocationResult, type MapView } from './search'
 
@@ -19,14 +19,16 @@ function Attribution({ photon = false }: { photon?: boolean }) {
   </small>
 }
 
-export function LocationPicker({ map, online, confirm, cancel }: {
-  map?: Map, online: boolean, confirm: (location: LocationResult) => void, cancel: () => void,
+export function LocationPicker({ map, online, relocate, confirm, cancel }: {
+  map?: Map, online: boolean, relocate?: Coordinates, confirm: (location: LocationResult, reverseAddress?: boolean) => void, cancel: () => void,
 }) {
   const [input, setInput] = useState('')
   const [address, setAddress] = useState('')
   const [addressMode, setAddressMode] = useState(false)
-  const [pin, setPin] = useState<LocationResult>()
-  const [adjusting, setAdjusting] = useState(false)
+  const [pin, setPin] = useState<LocationResult | undefined>(() => relocate &&
+    { lat: relocate.lat, lng: relocate.lng, name: '', address: '', source: '座標' })
+  const [directAdjustment, setDirectAdjustment] = useState(!!relocate)
+  const [adjusting, setAdjusting] = useState(!!relocate)
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
   const [searched, setSearched] = useState('')
@@ -48,11 +50,12 @@ export function LocationPicker({ map, online, confirm, cancel }: {
     }
   }, [online])
   useEffect(() => {
-    if (!map || !pin || adjusting) return
+    if (!map || !pin || (adjusting && !directAdjustment)) return
     map.stop().jumpTo({ center: [pin.lng, Math.max(-85, Math.min(85, pin.lat))], zoom: 17 })
+    if (adjusting) return
     const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
     return () => { marker.remove() }
-  }, [map, pin, adjusting])
+  }, [map, pin, adjusting, directAdjustment])
   useEffect(() => {
     if (!online || addressMode || pin || results || busy || urlLike || [...text].length < 3) return
     const controller = new AbortController()
@@ -116,6 +119,10 @@ export function LocationPicker({ map, online, confirm, cancel }: {
     if (!map || !pin) return
     const center = map.getCenter().wrap()
     const point = { ...pin, lat: center.lat, lng: center.lng, address: '', adjusted: true }
+    if (directAdjustment) {
+      if (online) confirm(point, true)
+      return
+    }
     setAdjusting(false)
     choose(point)
     if (!online) return
@@ -136,8 +143,14 @@ export function LocationPicker({ map, online, confirm, cancel }: {
   if (adjusting) return <section className="place-search">
     <p>拖動地圖，將正確位置移到準星下方。</p>
     <div className="map-crosshair" aria-hidden="true" />
-    <div className="buttons"><button onClick={() => setAdjusting(false)}>取消</button>
-      <button className="primary" onClick={finishAdjusting}>完成</button></div>
+    <div className="buttons"><button onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</button>
+      <button className="primary" disabled={!map || (directAdjustment && !online)} onClick={finishAdjusting}>完成</button></div>
+    {directAdjustment && <button type="button" className="relocate-search" onClick={() => {
+      setDirectAdjustment(false)
+      setAdjusting(false)
+      reselect()
+    }}>改用搜尋或網址</button>}
+    {directAdjustment && !online && <p>{offlineHint}</p>}
   </section>
   if (pin) {
     const warn = pin.precision === '街道' || pin.precision === '區域' || pin.precision === '地圖中心' ||

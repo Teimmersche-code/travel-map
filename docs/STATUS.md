@@ -364,6 +364,10 @@ const firebaseConfig = {
 
 - 2026-12-02：PR 4b 階段 A 已實測，§7.5 的末班車驗收未通過。以 2026-12-03（四）當地時間及公開地標實測 Transitous 正式 `/api/v6/plan`，共 20 次依序請求（6 次因通用 User-Agent 被拒，加入專案識別後 14 次 HTTP 200）。沿用決策 AL 的主要乘車段分組。比較 20:00 順查 4 小時及補一頁、次日 04:00 `arriveBy=true` 回查 8 小時、16:00 順查 12 小時及限制交通模式與零轉乘。慕尼黑中央車站 → 薩爾斯堡中央車站的 RE 5（79049）一頁即查到 23:51 上車、次日 01:47 抵達，與 [DB 公開時刻表](https://www.bahnhof.de/downloads/schedule/Regeltafel_4234.pdf#page=83) 一致。米拉貝爾宮 → 城堡山腳的 3 路在 12/03 民用日期內查到 23:51，與 [3 路站牌](https://salzburg-verkehr.at/wp-content/uploads/2025/10/Aushang-91-3-M-j26-10r.pdf#page=12) 一致，站牌另列同一營運晚間次日 00:31，實測未找回相同上下車站的該班。該市區連線的 5 路白天可查到 Mirabellplatz → Rathaus，晚間長時段查詢最晚只回 19:58；[5 路站牌](https://salzburg-verkehr.at/wp-content/uploads/2025/10/Aushang-91-5-M-j26-10r.pdf#page=12) 同方向另列 20:17，縮到涵蓋該車出發的時段仍未回傳。[`/plan` 規格](https://github.com/motis-project/motis/blob/master/openapi.yaml) 以較晚出發及較早抵達選擇行程，時段涵蓋與補頁都無法證明指定分組的班次完整。末班車（階段 E）暫停，待決定能否以站點時刻表驗證指定路線，以及如何處理跨午夜的營運日。
 
+- 2026-12-02：PR 4b 階段 A 追加驗證（擁有者核准）使用 Transitous 正式 `/api/v6/stoptimes`，兩條路線各驗證 2 次，另以 Mirabellplatz 站點 ID 做 2 次短時段核對。用 `center`、`radius`、次日 04:00、`direction=EARLIER`、`window=43200`、`realtimeMode=OFF` 與實驗性 `fetchStops=true` 取得出發及後續停靠站，一次回應即可確認是否可在指定站下車。RE 5 仍為 23:51（次日 01:47 到），與 DB 一致。在 Mirabellplatz → Rathaus 的 5 路補到 20:18，比公告 20:17 晚 1 分鐘。3 路營運日晚間查到次日 00:11，比公告 00:31 早 20 分鐘，站點 ID 短查也未補回 00:31。現有方案只有站名及折線，沒有站點 ID。暫不採用這個方式保存已確認的末班時間。
+
+- 2026-12-02：PR 4b 階段 B 實作完成。重新定位直接開啟準星微調，完成即儲存座標並使用既有 Worker 反查一次，地址與定位來源顯示在當次工作區，依現有地點欄位儲存座標。可改用搜尋或網址。已有大眾運輸方案時仍能從草稿加入一個步行方案。現在出發查無改採在地時間提示，平日查詢保留車站提示。依出發座標動態載入 `@photostructure/tz-lookup` 11.7.0，行程時區作為備用，新增行程自動帶入裝置時區。App 42/42、正式建置通過，時區 chunk 已列入 Service Worker 預快取（gzip 29.64 kB）。Chrome 操作與 iPhone 驗收仍待測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

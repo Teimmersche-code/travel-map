@@ -71,7 +71,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
       await editTrip(trip.id, details); setEditing(false)
     }} /> : <section><h2>行程設定</h2>
       <dl><dt>出發日期</dt><dd>{trip.startDate ?? '未定'}</dd><dt>結束日期</dt><dd>{trip.endDate ?? '未定'}</dd>
-        <dt>時區</dt><dd>{trip.timezone}</dd></dl>
+        <dt>備用時區</dt><dd>{trip.timezone}<br /><small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small></dd></dl>
       <button onClick={() => setEditing(true)}>編輯行程</button>
     </section>}
     <section><h2>成員（{trip.memberUids.length}／3）</h2>

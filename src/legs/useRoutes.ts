@@ -11,6 +11,7 @@ import {
   type TransitOption, type TransitVariant,
 } from './journeys'
 import { primaryOption } from './route-view'
+import { placeTimezone } from './place-timezone'
 import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
 
 type Results = {
@@ -104,9 +105,10 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
         if (openRef.current === id) setMessage('無法儲存步行草稿，請稍後重試。')
       })
       if (!returnBasis || !navigator.onLine) return
-      const window = queryWindow(returnBasis, timezone, new Date())
+      const now = new Date()
+      const window = queryWindow(returnBasis, await placeTimezone(from, timezone), now)
       const options = await transit(from, to, window)
-      if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.now() })
+      if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.fromDate(now) })
     }).catch(() => {
       if (openRef.current === id) setMessage('無法查詢大眾運輸，請稍後重試。')
     })
@@ -123,9 +125,11 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     if (!from || !to || !checkNetwork()) return
     setMessage('')
     setResults(undefined)
-    const window = queryWindow(basis, timezone, new Date())
-    void runRouteQuery(({ transit }) => transit(from, to, window)).then(options => {
-      if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.now(), replaceId })
+    const now = new Date()
+    void runRouteQuery(async ({ transit }) => {
+      const window = queryWindow(basis, await placeTimezone(from, timezone), now)
+      const options = await transit(from, to, window)
+      if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.fromDate(now), replaceId })
     }).catch(() => {
       if (openRef.current === leg.id) setMessage('無法查詢大眾運輸，請稍後重試。')
     })
@@ -170,13 +174,14 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   }
 
   function confirmWalk(leg: LegEntry) {
-    if (leg.draftKind !== 'walk' || !leg.draftPolyline) return
+    const existing = optionsFor(leg.id)
+    if (leg.draftKind !== 'walk' || !leg.draftPolyline || existing.some(option => option.kind === 'walk')) return
     const segment: Segment = {
       mode: 'walk', line: null, headsign: null, fromName: null, toName: null, platform: null,
       stops: null, durationMin: leg.draftDurationMin, distanceM: leg.draftDistanceM, polyline: leg.draftPolyline,
     }
     write(() => addOption(tripId, uid, leg.id, { segments: [segment], durationMin: segment.durationMin, distanceM: segment.distanceM,
-      kind: 'walk', queryBasis: null, queryDate: null, departuresInWindow: null, fetchedAt: leg.draftFetchedAt }, !optionsFor(leg.id).length))
+      kind: 'walk', queryBasis: null, queryDate: null, departuresInWindow: null, fetchedAt: leg.draftFetchedAt }, !existing.length))
   }
 
   function returnTrip(leg: LegEntry) {

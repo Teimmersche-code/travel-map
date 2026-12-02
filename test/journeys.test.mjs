@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { decodePolyline, encodePolyline, needsWalkingRoute, routeDistance, storePolyline } from '../src/legs/polyline.ts'
-import { formatNowDepartures, formatWeekdayHeadway, groupJourneys, queryWindow, rankTransitOptions, segmentMode, toSegment } from '../src/legs/journeys.ts'
+import { formatNowDepartures, formatWeekdayHeadway, formatWeekdayQuery, groupJourneys, noTransitResults, queryWindow, rankTransitOptions, segmentMode, toSegment } from '../src/legs/journeys.ts'
+import { placeTimezone } from '../src/legs/place-timezone.ts'
 
 const points = [{ lat: 10, lng: 20 }, { lat: 10.000001, lng: 20.001 }, { lat: 10.001, lng: 20.001 }]
 const leg = {
@@ -64,6 +65,37 @@ test('finds the next weekday in the trip timezone across weekends and DST', () =
   }
   assert.equal(queryWindow('weekdayDaytime', 'Europe/Vienna', new Date('2027-03-25T12:00Z')).start.toISOString(), '2027-03-26T09:00:00.000Z')
   assert.equal(queryWindow('weekdayDaytime', 'Pacific/Kiritimati', new Date('2027-03-29T11:00Z')).start.toISOString(), '2027-03-30T20:00:00.000Z')
+})
+
+test('uses the departure coordinates ahead of the trip fallback timezone', async () => {
+  for (const [lat, lng, expected] of [
+    [47.805528, 13.042019, 'Europe/Vienna'],
+    [48.14023, 11.55865, 'Europe/Berlin'],
+    [47.841, 12.981, 'Europe/Berlin'],
+    [25.033, 121.565, 'Asia/Taipei'],
+    [0, 0, 'Asia/Taipei'],
+    [101, 121, 'Asia/Taipei'],
+  ]) {
+    assert.equal(await placeTimezone({ lat, lng }, 'Asia/Taipei'), expected)
+  }
+  const now = new Date('2026-12-02T16:30Z')
+  const [salzburg, taipei] = await Promise.all([
+    placeTimezone({ lat: 47.805528, lng: 13.042019 }, 'Europe/Berlin'),
+    placeTimezone({ lat: 25.033, lng: 121.565 }, 'Europe/Berlin'),
+  ])
+  assert.equal(queryWindow('weekdayDaytime', salzburg, now).start.toISOString(), '2026-12-03T09:00:00.000Z')
+  assert.equal(queryWindow('weekdayDaytime', taipei, now).start.toISOString(), '2026-12-04T02:00:00.000Z')
+})
+
+test('shows distinct no-results guidance and includes the local date and time zone in result labels', () => {
+  const time = new Date('2026-12-02T23:05Z')
+  const now = queryWindow('now', 'Europe/Vienna', time)
+  const weekday = queryWindow('weekdayDaytime', 'Europe/Vienna', time)
+  assert.deepEqual(noTransitResults(now), [
+    '現在起 2 小時內查無班次（依 12/03 00:05 當地時間）。可改按「查詢大眾運輸」看平日白天班次。',
+  ])
+  assert.match(noTransitResults(weekday).join(' '), /步行 15 分內可能沒有車站/)
+  assert.equal(formatWeekdayQuery(weekday.date, weekday.timezone), '依 12/04（五）平日 10:00–12:00 · Europe/Vienna')
 })
 
 function journey(displayName, minute, duration, patch = {}) {
@@ -133,7 +165,7 @@ test('uses scheduled times for planning and realtime departures for the current 
   assert.equal(groupJourneys([delayed], planned)[0].representative.durationMin, 14)
   assert.deepEqual(groupJourneys([delayed], now), [])
   assert.equal(formatNowDepartures(now, groupJourneys([journey('22', 25, 10)], now)[0].representative.departures),
-    '依 03/29 10:00 查詢 · 接下來 10:25 出發')
+    '依 03/29 10:00（Europe/Vienna）查詢 · 接下來 10:25 出發')
 })
 
 test('counts distinct trips with identical times while deduplicating a repeated trip', () => {
@@ -210,6 +242,6 @@ test('breaks equal variant medians by departure count and then earliest departur
   const [option] = groupJourneys([connect(5, '4'), connect(15, '5'), connect(50, '5'), connect(10, '6'), connect(45, '6')], now)
   assert.equal(option.representative.segments[1].line, '6')
   assert.deepEqual(option.variants.map(variant => variant.segments[1].line), ['5', '4'])
-  assert.equal(formatNowDepartures(now, option.representative.departures), '依 03/29 10:00 查詢 · 接下來 10:10、10:45 出發')
-  assert.equal(formatNowDepartures(now, option.variants[0].departures), '依 03/29 10:00 查詢 · 接下來 10:15、10:50 出發')
+  assert.equal(formatNowDepartures(now, option.representative.departures), '依 03/29 10:00（Europe/Vienna）查詢 · 接下來 10:10、10:45 出發')
+  assert.equal(formatNowDepartures(now, option.variants[0].departures), '依 03/29 10:00（Europe/Vienna）查詢 · 接下來 10:15、10:50 出發')
 })

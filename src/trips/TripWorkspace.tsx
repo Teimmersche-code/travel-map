@@ -7,7 +7,7 @@ import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, typ
 import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
-import { offlineHint, type LocationResult } from '../places/search'
+import { offlineHint, reversePlace, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
 import { deletePlaceWithRoutes, type LegEntry } from '../legs/data'
@@ -28,6 +28,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [map, setMap] = useState<Map>()
   const [mode, setMode] = useState<'add' | 'edit' | 'relocate'>()
   const [location, setLocation] = useState<LocationResult>()
+  const [relocated, setRelocated] = useState<{ id: string; point: LocationResult }>()
+  const reverseRequest = useRef<AbortController>(null)
   const [message, setMessage] = useState('')
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
@@ -60,6 +62,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
+  useEffect(() => () => reverseRequest.current?.abort(), [trip.id])
   const openLegId = routes.openLeg?.id
   const revealConnection = useEffectEvent(() => {
     const leg = routes.openLeg
@@ -116,6 +119,21 @@ export function TripWorkspace({ trip, uid, MapView }: {
     requestAnimationFrame(() => panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' }))
   }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
+  function saveRelocation(place: PlaceEntry, point: LocationResult, reverseAddress: boolean) {
+    if (!navigator.onLine) { setMessage(offlineHint); return }
+    write(updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }))
+    const updated = { id: place.id, point }
+    setRelocated(updated)
+    setFocus({ place: point })
+    closeEditor()
+    reverseRequest.current?.abort()
+    if (!reverseAddress) return
+    const controller = new AbortController()
+    reverseRequest.current = controller
+    void reversePlace(point, controller.signal).then(address => {
+      if (!controller.signal.aborted) setRelocated(current => current === updated ? { ...updated, point: { ...point, address } } : current)
+    }).catch(() => {})
+  }
   function chooseDay(next: DayFilter) {
     if (!startId) openRoute(undefined)
     setFilter(next)
@@ -182,10 +200,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
           links: [], checkInDate: null, checkOutDate: null,
         }} save={saveNew} cancel={closeEditor} /> : mode !== 'add' && !place ?
           <button onClick={closeEditor}>返回地點清單</button> : <Suspense fallback={<p>正在開啟地點搜尋…</p>}>
-          <LocationPicker map={map} online={online} confirm={point => {
+          <LocationPicker map={map} online={online} relocate={mode === 'relocate' ? place : undefined} confirm={(point, reverseAddress = false) => {
             if (mode !== 'relocate' || !place) { setLocation(point); return }
-            write(updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }))
-            closeEditor()
+            saveRelocation(place, point, reverseAddress)
           }} cancel={closeEditor} />
         </Suspense>}
       </> : <>
@@ -205,8 +222,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
         </section>}
         {routes.openLeg && !startId && <ConnectionPanel key={routes.openLeg.id} routes={routes} leg={routes.openLeg}
           from={routes.placeById.get(routes.openLeg.fromPlaceId)!} to={routes.placeById.get(routes.openLeg.toPlaceId)!}
-          editable={editable} online={online} />}
+          fallbackTimezone={trip.timezone} editable={editable} online={online} />}
         {place && !startId && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
+          location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
           remove={() => networkAction(() => {
             if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')

@@ -1,9 +1,11 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { Segment } from '../model'
 import type { PlaceEntry } from '../places/data'
 import { legId, type LegEntry, type OptionEntry } from './data'
-import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatWeekdayHeadway,
+import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, formatWeekdayHeadway,
+  formatWeekdayQuery, noTransitResults,
   type TransitOption, type TransitVariant } from './journeys'
+import { placeTimezone } from './place-timezone'
 import { draftLabel, modeIcons, modeLabels, optionLetter, optionMode, primaryOption, relocationHint,
   routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
@@ -50,8 +52,11 @@ function TransitResults({ results, editable, close, toggle, toggleVariants, save
       <strong>{routeMetrics(representative.durationMin, representative.distanceM)} · 轉乘 {representative.transfers} 次</strong>
       {slowerThanWalkMinutes !== null && <p className="route-warning">比步行（{slowerThanWalkMinutes} 分）慢</p>}
       <p>{representative.segments.map(segmentSummary).join(' → ')}</p>
-      <p className="route-meta">{results.window.date} {results.window.basis === 'now' ?
-        formatNowDepartures(results.window, representative.departures) : formatWeekdayHeadway(option.departuresInWindow)}</p>
+      {results.window.basis === 'now' ?
+        <p className="route-meta">{formatNowDepartures(results.window, representative.departures)}</p> : <>
+          <p className="route-meta">{formatWeekdayQuery(results.window.date, results.window.timezone)}</p>
+          <p className="route-meta">{formatWeekdayHeadway(option.departuresInWindow)}</p>
+        </>}
       <div className="buttons">
         {saveButton(option, representative)}
         {variants.length > 0 && <button aria-expanded={showVariants} aria-controls={variantId} onClick={() => toggleVariants(option.key)}>
@@ -82,21 +87,33 @@ function TransitResults({ results, editable, close, toggle, toggleVariants, save
         </ol>
       </>}
     </> : <div role="status">
-      <p>查無大眾運輸路線</p>
-      <p>起點或終點附近步行 15 分內可能沒有車站。可把最近的車站、纜車站或登山口新增為地點，分段建立連線。</p>
+      {noTransitResults(results.window).map(message => <p key={message}>{message}</p>)}
     </div>}
     <RouteSources />
   </section>
 }
 
-export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
-  routes: Routes; leg: LegEntry; from: PlaceEntry; to: PlaceEntry; editable: boolean; online: boolean;
+export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online }: {
+  routes: Routes; leg: LegEntry; from: PlaceEntry; to: PlaceEntry; fallbackTimezone: string; editable: boolean; online: boolean;
 }) {
   const options = routes.optionsFor(leg.id)
   const invalid = routes.invalidFor(leg.id)
   const primary = primaryOption(leg, options)
   const returnExists = routes.connections.some(item => item.id === legId(to.id, from.id))
   const results = routes.results
+  const { lat, lng } = from
+  const needsTimezone = options.some(option => option.queryBasis !== null)
+  const [zone, setZone] = useState<{ lat: number; lng: number; fallback: string; timezone: string }>()
+  useEffect(() => {
+    if (!needsTimezone) return
+    let active = true
+    void placeTimezone({ lat, lng }, fallbackTimezone).then(timezone => {
+      if (active) setZone({ lat, lng, fallback: fallbackTimezone, timezone })
+    })
+    return () => { active = false }
+  }, [lat, lng, fallbackTimezone, needsTimezone])
+  const timezone = zone?.lat === lat && zone.lng === lng && zone.fallback === fallbackTimezone ? zone.timezone : undefined
+  const showDraft = !options.length || leg.draftKind !== 'straight'
   function queryButton(label: string, action: () => void) {
     return <button className={online ? undefined : 'needs-network'} disabled={routes.busy}
       onClick={action}>{routes.busy ? '查詢中' : label}</button>
@@ -105,11 +122,17 @@ export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
   return <section className="place-detail route-panel" aria-label="連線面板">
     <header><h2>{from.name} → {to.name}</h2><button onClick={() => routes.open(undefined)}>關閉連線</button></header>
     {routeNeedsRefresh(leg, options, from, to) && <p className="route-warning">{relocationHint}</p>}
-    {!options.length && <p>{leg.draftKind === 'walk' && '🚶 '}{draftLabel(leg, from, to)}
-      {leg.draftDistanceM !== null && ' · ' + routeMetrics(null, leg.draftDistanceM)}</p>}
+    {showDraft && <div className="buttons">
+      <span>{leg.draftKind === 'walk' && '🚶 '}{draftLabel(leg, from, to)}
+        {leg.draftDistanceM !== null && ' · ' + routeMetrics(null, leg.draftDistanceM)}</span>
+      {editable && <>
+        {leg.draftKind === 'walk' && !options.some(option => option.kind === 'walk') &&
+          <button onClick={() => routes.confirmWalk(leg)}>確認步行</button>}
+        {queryButton(leg.draftKind === 'pending' ? '查詢' : '重新查詢步行', () => routes.queryDraft(leg))}
+      </>}
+    </div>}
     {editable && <div className="buttons">
-      {!options.length && leg.draftKind === 'walk' && <button onClick={() => routes.confirmWalk(leg)}>確認步行</button>}
-      {queryButton(leg.draftKind === 'pending' ? '查詢' : '重新查詢步行', () => routes.queryDraft(leg))}
+      {!showDraft && queryButton('重新查詢步行', () => routes.queryDraft(leg))}
       {queryButton('查詢大眾運輸', () => routes.query(leg, 'weekdayDaytime'))}
       {queryButton('現在出發', () => routes.query(leg, 'now'))}
       {!returnExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>
@@ -123,10 +146,12 @@ export function ConnectionPanel({ routes, leg, from, to, editable, online }: {
         return <li key={option.id}>
           <h3>{optionLetter(index)} <span aria-hidden="true">{modeIcons[mode]}</span> {modeLabels[mode]}
             {' '}{routeMetrics(option.durationMin, option.distanceM)}{selected && <small>主要方案</small>}</h3>
-          {basis && <p className="route-meta">
-            {option.queryDate}{' '}{option.departuresInWindow ? basis === 'weekdayDaytime' ?
-              formatWeekdayHeadway(option.departuresInWindow) : `現在出發查詢 · 此時段 ${option.departuresInWindow} 班` : ''}
-          </p>}
+          {timezone && basis === 'weekdayDaytime' && option.queryDate &&
+            <p className="route-meta">{formatWeekdayQuery(option.queryDate, timezone)}</p>}
+          {timezone && basis === 'now' && option.fetchedAt &&
+            <p className="route-meta">{formatNowQuery(option.fetchedAt.toDate(), timezone)}</p>}
+          {basis && option.departuresInWindow !== null && <p className="route-meta">{basis === 'weekdayDaytime' ?
+            formatWeekdayHeadway(option.departuresInWindow) : `此時段 ${option.departuresInWindow} 班`}</p>}
           <ol className="route-segments">
             {option.segments.map((segment, i) => <li key={i}>
               <strong>{segmentSummary(segment)}</strong>

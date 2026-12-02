@@ -130,11 +130,33 @@ export function formatWeekdayHeadway(count: number) {
   return count === 1 ? '10–12 時僅 1 班' : `以平日白天班次估算 · 約每 ${Math.round(120 / count)} 分一班`
 }
 
+function queryClockText(date: Date, timezone: string) {
+  const parts = Object.fromEntries(calendarClock(timezone).formatToParts(date).map(({ type, value }) => [type, value]))
+  return `${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`
+}
+
+export function formatNowQuery(date: Date, timezone: string) {
+  return `依 ${queryClockText(date, timezone)}（${timezone}）查詢`
+}
+
+export function formatWeekdayQuery(date: string, timezone: string) {
+  const weekday = new Intl.DateTimeFormat('zh-TW', { timeZone: 'UTC', weekday: 'narrow' }).format(new Date(date + 'T00:00:00Z'))
+  return `依 ${date.slice(5).replace('-', '/')}（${weekday}）平日 10:00–12:00 · ${timezone}`
+}
+
 export function formatNowDepartures(window: QueryWindow, departures: readonly number[]) {
-  const clock = calendarClock(window.timezone)
-  const parts = Object.fromEntries(clock.formatToParts(window.start).map(({ type, value }) => [type, value]))
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: window.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  return `依 ${parts.month}/${parts.day} ${parts.hour}:${parts.minute} 查詢 · 接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
+  return `${formatNowQuery(window.start, window.timezone)} · 接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
+}
+
+export function noTransitResults(window: QueryWindow) {
+  if (window.basis === 'now') return [
+    `現在起 2 小時內查無班次（依 ${queryClockText(window.start, window.timezone)} 當地時間）。可改按「查詢大眾運輸」看平日白天班次。`,
+  ]
+  return [
+    '查無大眾運輸路線',
+    '起點或終點附近步行 15 分內可能沒有車站。可把最近的車站、纜車站或登山口新增為地點，分段建立連線。',
+  ]
 }
 
 function transitLegKey(leg: TransitousLeg) {
