@@ -372,6 +372,8 @@ const firebaseConfig = {
 
 - 2026-12-02：PR 4b 階段 D 實作及 Windows Chrome 驗證完成。手動描線固定起訖、可復原並標記站點，支援直線及最多 16 段。步行與手動方案可點線插入、移動及刪除轉折點，儲存重算距離並保留時間。Chrome 搭配 Auth／Firestore Emulator 驗證階段 B–D，包含離線描線及方案欄位編修、恢復連線後寫入、拖曳不加點、只反查一次及位移提示。四種非查詢操作送出 0 次 Transitous 請求。App 48/48、Rules Emulator 26/26、Worker 20/20、正式建置通過。依擁有者決定，階段 E 待另行定案，本 PR 交付階段 B–D。已核對 Firebase 專案與 Hosting 目標為 `travel-map-ba5ce`，部署待擁有者核准。[描線截圖](screenshots/pr4b/sketch.png) · [網路請求紀錄](screenshots/pr4b/network.png)
 
+- 2026-12-02：依擁有者核准，將 PR 4b 的 `da6c40e` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。此提交與已審查的 `a50be60` 只有 STATUS 文件差異。部署前正式建置、App 48/48 測試通過，Firebase CLI 核對專案與站點皆為 `travel-map-ba5ce`。部署後逐位元組核對正式站共 37 個網址，涵蓋六個 App 入口、28 筆預快取資產、Service Worker、Workbox 和按需載入的資產，全部與本機建置一致。待擁有者依 PR #9 進行正式站與 iPhone 驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
