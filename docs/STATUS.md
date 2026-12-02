@@ -396,6 +396,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 4b 修正 1（2/4，決策 AR）完成重新查詢取代前的數值選擇。手動／Google 數值顯示保留或改用選項和實際數值，也可取消。保留時只更新路線與查詢欄位；原查詢數值直接取代。App 51/51 與正式建置通過。
 
+- 2026-12-03：PR 4b 修正 1（3/4，決策 AS）完成新描線的實線與終點虛線預告、實線插點、直接拖曳、任一轉折點的站名編輯與復原。Windows Chrome 搭配 Auth／Firestore Emulator 驗證滑鼠操作、儲存距離及修改步行路線後保留時間。Chrome 觸控模擬驗證提前移動可平移地圖，長按實線後可插點，且插點與拖曳轉折點期間地圖維持原位。也驗證準星縮放及離開後的縮放操作。這些操作送出 0 次 Transitous 請求。[準星微調](screenshots/pr4b/fix1-crosshair.png) · [實線插點](screenshots/pr4b/fix1-sketch-hover.png) · [觸控長按](screenshots/pr4b/fix1-touch-insert.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

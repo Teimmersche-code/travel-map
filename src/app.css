@@ -206,12 +206,24 @@ body {
   display: grid; place-items: center; min-width: 0; min-height: 0; width: 32px; height: 32px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: #fff; font-size: .75rem; white-space: nowrap;
 }
-.sketch-marker::before { content: ''; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #302925; }
-.sketch-marker.sketch-station {
+.sketch-turn::before, .sketch-floating::before {
+  content: ''; width: 12px; height: 12px; border: 2px solid #4b4260; border-radius: 50%; background: #fff;
+}
+.sketch-marker.sketch-endpoint, .sketch-station-name {
   width: max-content; height: auto; padding: .16rem .45rem; background: #302925; border: 2px solid #fff; border-radius: .4rem;
 }
-.sketch-marker.sketch-station::before { display: none; }
-.sketch-marker[aria-pressed=true] { outline: 3px solid #286a9b; outline-offset: 1px; }
+.sketch-station-name {
+  position: absolute; top: calc(50% + 9px); left: 50%; transform: translateX(-50%);
+  max-width: min(12rem, 40vw); text-overflow: ellipsis; overflow: hidden; pointer-events: none;
+}
+.sketch-turn { cursor: pointer; }
+.sketch-turn[aria-pressed=true]::before { outline: 3px solid #286a9b; outline-offset: 2px; }
+.sketch-floating { pointer-events: none; }
+.sketch-floating::before { box-shadow: 0 0 0 3px #fff8; }
+.maplibregl-canvas-container.maplibregl-interactive[data-sketch-cursor=crosshair] { cursor: crosshair; }
+.maplibregl-canvas-container.maplibregl-interactive[data-sketch-cursor=pointer] { cursor: pointer; }
+.maplibregl-canvas-container.maplibregl-interactive[data-sketch-cursor=grabbing],
+[data-sketch-cursor=grabbing] .sketch-turn { cursor: grabbing; }
 .trip-workspace:has(.map-crosshair) .trip-map::after {
   content: ''; position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
   width: 32px; height: 32px; border: 2px solid #a8283f; border-radius: 50%; pointer-events: none;
