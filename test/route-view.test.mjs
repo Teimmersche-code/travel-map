@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { encodePolyline } from '../src/legs/polyline.ts'
-import { connectionPoints, draftLabel, optionLetter, optionMode, primaryOption, routeNeedsRefresh } from '../src/legs/route-view.ts'
+import { connectionPoints, draftLabel, manualSegmentLabels, optionLetter, optionMode, primaryOption, routeNeedsRefresh } from '../src/legs/route-view.ts'
 
 const from = { lng: 5, lat: 10 }
 const midway = { lng: 5.002, lat: 10.005 }
@@ -27,4 +27,25 @@ test('frames the full route and checks draft or alternate endpoints against the 
   const option = { segments: [{ polyline: encodePolyline([from, { ...to, lat: to.lat - 0.001 }]) }] }
   assert.ok(routeNeedsRefresh(leg, [option], from, to))
   assert.ok(!routeNeedsRefresh({ ...leg, draftPolyline: 'invalid geometry' }, [], from, to))
+})
+
+test('uses the selected manual mode and both place names for a single segment', () => {
+  const segment = { mode: 'other', fromName: null, toName: null }
+  assert.deepEqual(manualSegmentLabels({ manualMode: 'taxi', segments: [segment] }, 0, '星塔廣場', '月岸觀景台'),
+    { title: '計程車', endpoints: '星塔廣場 → 月岸觀景台' })
+  assert.deepEqual(segment, { mode: 'other', fromName: null, toName: null })
+})
+
+test('adds place names only at the outer ends of a manual route with multiple segments', () => {
+  const segments = [
+    { mode: 'other', fromName: null, toName: '星塔站' },
+    { mode: 'other', fromName: '星塔站', toName: '月岸站' },
+    { mode: 'other', fromName: '月岸站', toName: null },
+  ]
+  assert.deepEqual(segments.map((_, index) =>
+    manualSegmentLabels({ manualMode: 'transit', segments }, index, '星塔廣場', '月岸觀景台')), [
+    { title: '大眾運輸', endpoints: '星塔廣場 → 星塔站' },
+    { title: '大眾運輸', endpoints: '星塔站 → 月岸站' },
+    { title: '大眾運輸', endpoints: '月岸站 → 月岸觀景台' },
+  ])
 })

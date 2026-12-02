@@ -398,6 +398,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 4b 修正 1（3/4，決策 AS）完成新描線的實線與終點虛線預告、實線插點、直接拖曳、任一轉折點的站名編輯與復原。Windows Chrome 搭配 Auth／Firestore Emulator 驗證滑鼠操作、儲存距離及修改步行路線後保留時間。Chrome 觸控模擬驗證提前移動可平移地圖，長按實線後可插點，且插點與拖曳轉折點期間地圖維持原位。也驗證準星縮放及離開後的縮放操作。這些操作送出 0 次 Transitous 請求。[準星微調](screenshots/pr4b/fix1-crosshair.png) · [實線插點](screenshots/pr4b/fix1-sketch-hover.png) · [觸控長按](screenshots/pr4b/fix1-touch-insert.png)
 
+- 2026-12-03：PR 4b 修正 1（4/4，SPEC v4.0 §7.5）完成手動方案分段顯示，採用所選交通方式及連線兩端地點名稱。Windows Chrome 搭配 Emulator 核對一段與多段顯示，並以固定查詢回應驗證重查取消、保留與改用數值後的 Firestore 欄位。正式建置、App 55/55、Rules Emulator 26/26、Worker 20/20 通過。修正與驗證約 40 分鐘。Firebase CLI 已核對 Hosting 專案與站點均為 `travel-map-ba5ce`，待擁有者核准部署與 iPhone 實機續測。[手動方案分段](screenshots/pr4b/fix1-manual-segments.png) · [重新查詢選擇](screenshots/pr4b/fix1-replacement-manual.png) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

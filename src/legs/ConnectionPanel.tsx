@@ -8,8 +8,8 @@ import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, f
 import { placeTimezone } from './place-timezone'
 import { OptionDetailsEditor } from './OptionDetailsEditor'
 import { replacementPrompt, type ReplacementChoice } from './route-replacement'
-import { draftLabel, modeIcons, modeLabels, optionLetter, optionMetrics, optionMode, primaryOption, relocationHint,
-  routeDuration, routeMetrics, routeNeedsRefresh } from './route-view'
+import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionLetter, optionMetrics, optionMode, primaryOption,
+  relocationHint, routeDuration, routeMetrics, routeNeedsRefresh, segmentEndpoints } from './route-view'
 import type { Routes } from './useRoutes'
 
 function segmentSummary(segment: Segment) {
@@ -189,12 +189,15 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
           {basis && option.departuresInWindow !== null && <p className="route-meta">{basis === 'weekdayDaytime' ?
             formatWeekdayHeadway(option.departuresInWindow) : `此時段 ${option.departuresInWindow} 班`}</p>}
           <ol className="route-segments">
-            {option.segments.map((segment, i) => <li key={i}>
-              <strong>{segmentSummary(segment)}</strong>
-              <span>{[segment.fromName && segment.toName ? segment.fromName + ' → ' + segment.toName :
-                segment.fromName || segment.toName, segment.platform && '月台／站位 ' + segment.platform,
-              segment.stops !== null && segment.stops + ' 站'].filter(Boolean).join(' · ')}</span>
-            </li>)}
+            {option.segments.map((segment, i) => {
+              const manual = option.kind === 'manual' ? manualSegmentLabels(option, i, from.name, to.name) : undefined
+              return <li key={i}>
+                <strong>{manual?.title ?? segmentSummary(segment)}</strong>
+                <span>{[manual?.endpoints ?? segmentEndpoints(segment.fromName, segment.toName),
+                  segment.platform && '月台／站位 ' + segment.platform,
+                  segment.stops !== null && segment.stops + ' 站'].filter(Boolean).join(' · ')}</span>
+              </li>
+            })}
           </ol>
           <OptionNote option={option} editable={editable} save={note => routes.saveDetails(option, { note })} />
           <OptionDetailsEditor option={option} editable={editable} save={fields => routes.saveDetails(option, fields)} />

@@ -39,6 +39,19 @@ export function optionMode(option: Pick<LegOption, 'kind' | 'segments' | 'manual
   return longest?.mode ?? 'walk'
 }
 
+export function segmentEndpoints(fromName: string | null, toName: string | null) {
+  return [fromName, toName].filter(Boolean).join(' → ')
+}
+
+export function manualSegmentLabels(option: Pick<LegOption, 'segments' | 'manualMode'>, index: number, from: string, to: string) {
+  const segment = option.segments[index]
+  return {
+    title: modeLabels[option.manualMode ?? 'other'],
+    endpoints: segmentEndpoints(index === 0 ? from : segment.fromName,
+      index === option.segments.length - 1 ? to : segment.toName),
+  }
+}
+
 export function primaryOption<T extends { id: string }>(leg: Leg, options: readonly T[]) {
   return options.find(option => option.id === leg.primaryOptionId) ?? options[0]
 }
