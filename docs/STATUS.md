@@ -400,6 +400,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 4b 修正 1（4/4，SPEC v4.0 §7.5）完成手動方案分段顯示，採用所選交通方式及連線兩端地點名稱。Windows Chrome 搭配 Emulator 核對一段與多段顯示，並以固定查詢回應驗證重查取消、保留與改用數值後的 Firestore 欄位。正式建置、App 55/55、Rules Emulator 26/26、Worker 20/20 通過。修正與驗證約 40 分鐘。Firebase CLI 已核對 Hosting 專案與站點均為 `travel-map-ba5ce`，待擁有者核准部署與 iPhone 實機續測。[手動方案分段](screenshots/pr4b/fix1-manual-segments.png) · [重新查詢選擇](screenshots/pr4b/fix1-replacement-manual.png) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
 
+- 2026-12-03：依擁有者核准，將 PR 4b 修正 1 的 `52d8826` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。此提交與已審查的 `1e847e1` 只有 STATUS 文件差異。正式建置及 App 55/55 通過。部署後用 SHA-256 核對正式站共 37 個網址，包括 7 個 App 入口、28 筆預快取項目、Service Worker、Workbox 與按需載入的簡繁轉換資產，皆與本機建置一致。待擁有者依 PR #9 進行電腦與 iPhone 實機續測。 [正式站](https://travel-map-ba5ce.web.app/) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
