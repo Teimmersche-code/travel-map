@@ -1,4 +1,4 @@
-import { Marker, type Map } from 'maplibre-gl'
+import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, offlineHint, photonPlaces, reversePlace, safariHint, searchMessage,
@@ -56,6 +56,43 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
     return () => { marker.remove() }
   }, [map, pin, adjusting, directAdjustment])
+  useEffect(() => {
+    if (!map || !adjusting) return
+    // The workspace map uses MapLibre's default zoom anchors outside adjustment.
+    const { scrollZoom, touchZoomRotate, doubleClickZoom } = map
+    const scrollEnabled = scrollZoom.isEnabled()
+    const touchEnabled = touchZoomRotate.isEnabled()
+    const doubleClickEnabled = doubleClickZoom.isEnabled()
+    const zoomAtCrosshair = (event: MapMouseEvent) => {
+      map.easeTo({ zoom: map.getZoom() + (event.originalEvent.shiftKey ? -1 : 1) })
+    }
+    if (scrollEnabled) {
+      scrollZoom.disable()
+      scrollZoom.enable({ around: 'center' })
+    }
+    if (touchEnabled) {
+      touchZoomRotate.disable()
+      touchZoomRotate.enable({ around: 'center' })
+    }
+    if (doubleClickEnabled) {
+      doubleClickZoom.disable()
+      map.on('dblclick', zoomAtCrosshair)
+    }
+    return () => {
+      if (scrollEnabled) {
+        scrollZoom.disable()
+        scrollZoom.enable()
+      }
+      if (touchEnabled) {
+        touchZoomRotate.disable()
+        touchZoomRotate.enable()
+      }
+      if (doubleClickEnabled) {
+        map.off('dblclick', zoomAtCrosshair)
+        doubleClickZoom.enable()
+      }
+    }
+  }, [map, adjusting])
   useEffect(() => {
     if (!online || addressMode || pin || results || busy || urlLike || [...text].length < 3) return
     const controller = new AbortController()

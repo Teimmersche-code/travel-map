@@ -392,6 +392,8 @@ const firebaseConfig = {
 
 - 2026-12-02：依擁有者核准，將 PR 4b 的 `da6c40e` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。此提交與已審查的 `a50be60` 只有 STATUS 文件差異。部署前正式建置、App 48/48 測試通過，Firebase CLI 核對專案與站點皆為 `travel-map-ba5ce`。部署後逐位元組核對正式站共 37 個網址，涵蓋六個 App 入口、28 筆預快取資產、Service Worker、Workbox 和按需載入的資產，全部與本機建置一致。待擁有者依 PR #9 進行正式站與 iPhone 驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
 
+- 2026-12-03：PR 4b 修正 1（1/4，SPEC v4.0 §7.4）完成準星微調的居中縮放。新增地點微調與重新定位共用滾輪、雙指及雙擊的居中設定，退出時恢復工作區的地圖操作。正式建置通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
