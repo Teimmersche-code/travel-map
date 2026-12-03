@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { encodePolyline } from '../src/legs/polyline.ts'
-import { connectionPoints, draftLabel, manualSegmentLabels, optionLetter, optionMode, primaryOption, routeNeedsRefresh } from '../src/legs/route-view.ts'
+import { connectionPoints, draftLabel, formatDistance, manualSegmentLabels, optionLetter, optionMode, primaryOption, routeNeedsRefresh } from '../src/legs/route-view.ts'
 
 const from = { lng: 5, lat: 10 }
 const midway = { lng: 5.002, lat: 10.005 }
 const to = { lng: 5.01, lat: 10.01 }
 const leg = { draftKind: 'walk', draftDurationMin: 5.5, draftPolyline: encodePolyline([from, midway, to]), primaryOptionId: 'bad' }
+
+test('formats route and position adjustment distances in meters or kilometers', () => {
+  assert.equal(formatDistance(0), '0 m')
+  assert.equal(formatDistance(125.6), '126 m')
+  assert.equal(formatDistance(999), '999 m')
+  assert.equal(formatDistance(1000), '1.0 km')
+  assert.equal(formatDistance(1256), '1.3 km')
+})
 
 test('provides earliest fallback, the longest ride icon, and sequential option letters', () => {
   const first = { id: 'first', kind: 'transit', segments: [

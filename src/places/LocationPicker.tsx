@@ -1,6 +1,7 @@
 import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
+import { formatDistance } from '../legs/route-view'
+import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, offlineHint, photonPlaces, reversePlace, safariHint, searchMessage,
   searchPlaces, type LocationResult, type MapView } from './search'
 
@@ -29,6 +30,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     { lat: relocate.lat, lng: relocate.lng, name: '', address: '', source: '座標' })
   const [directAdjustment, setDirectAdjustment] = useState(!!relocate)
   const [adjusting, setAdjusting] = useState(!!relocate)
+  const [adjustmentDistance, setAdjustmentDistance] = useState(() => formatDistance(0))
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
   const [searched, setSearched] = useState('')
@@ -50,16 +52,30 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     }
   }, [online])
   useEffect(() => {
-    if (!map || !pin || (adjusting && !directAdjustment)) return
+    if (!map || !pin) return
     map.stop().jumpTo({ center: [pin.lng, Math.max(-85, Math.min(85, pin.lat))], zoom: 17 })
-    if (adjusting) return
-    const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
-    return () => { marker.remove() }
-  }, [map, pin, adjusting, directAdjustment])
+    if (!adjusting) {
+      const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
+      return () => { marker.remove() }
+    }
+
+    const origin = map.getCenter()
+    const element = map.getCanvasContainer().ownerDocument.createElement('div')
+    element.className = 'adjustment-origin'
+    element.setAttribute('aria-hidden', 'true')
+    const marker = new Marker({ element, draggable: false }).setLngLat(origin).addTo(map)
+    const updateDistance = () => setAdjustmentDistance(formatDistance(distanceMeters(origin, map.getCenter())))
+    updateDistance()
+    map.on('move', updateDistance)
+    return () => {
+      map.off('move', updateDistance)
+      marker.remove()
+    }
+  }, [map, pin, adjusting])
   useEffect(() => {
     if (!map || !adjusting) return
     // The workspace map uses MapLibre's default zoom anchors outside adjustment.
-    const { scrollZoom, touchZoomRotate, doubleClickZoom } = map
+    const { dragPan, scrollZoom, touchZoomRotate, doubleClickZoom } = map
     const scrollEnabled = scrollZoom.isEnabled()
     const touchEnabled = touchZoomRotate.isEnabled()
     const doubleClickEnabled = doubleClickZoom.isEnabled()
@@ -78,7 +94,31 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
       doubleClickZoom.disable()
       map.on('dblclick', zoomAtCrosshair)
     }
+
+    const canvas = map.getCanvasContainer()
+    const touches = new AbortController()
+    let panSuspended = false
+    const updateDragPan = (event: TouchEvent) => {
+      const mapTouchCount = Array.from(event.touches).filter(touch => canvas.contains(touch.target as Node)).length
+      const multipleTouches = mapTouchCount >= 2
+      if (multipleTouches === panSuspended) return
+      panSuspended = multipleTouches
+      if (panSuspended) {
+        // Clear any queued pan or inertia before MapLibre starts the pinch.
+        map.stop()
+        dragPan.disable()
+      } else {
+        dragPan.enable()
+      }
+    }
+    if (dragPan.isEnabled()) {
+      for (const event of ['touchstart', 'touchend', 'touchcancel'] as const) {
+        canvas.addEventListener(event, updateDragPan, { capture: true, passive: true, signal: touches.signal })
+      }
+    }
     return () => {
+      touches.abort()
+      if (panSuspended) dragPan.enable()
       if (scrollEnabled) {
         scrollZoom.disable()
         scrollZoom.enable()
@@ -179,6 +219,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
 
   if (adjusting) return <section className="place-search">
     <p>拖動地圖，將正確位置移到準星下方。</p>
+    {map && <p>距原位置 {adjustmentDistance}</p>}
     <div className="map-crosshair" aria-hidden="true" />
     <div className="buttons"><button onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</button>
       <button className="primary" disabled={!map || (directAdjustment && !online)} onClick={finishAdjusting}>完成</button></div>
