@@ -438,6 +438,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 5 階段 G。鎖定 PMTiles 4.5.0，單一 MapLibre 來源逐圖磚選取涵蓋範圍內最新的本機檔案，無圖磚時再試其他檔案；範圍外留白。線上來源清單失敗或圖磚連續失敗三次時切換，每 30 秒用目前地圖中心的一張圖磚確認可恢復。Windows Chrome 本機預覽與 Emulator 使用兩張本次打包的檔案，離線冷啟動可看行程、詳情、連線及[交界](screenshots/pr5/chrome-offline-border.png)；即使其中一張已移出行程仍可顯示。Chrome 模擬只有線上底圖無法連線時，交界截圖與離線時 SHA-256 相同；解除後觀察到 9 個不同線上圖磚成功回應。一般操作 31 筆請求中 `/tiles/` 為 0 筆，手動開啟管理並下載後清單 1 筆、地圖 2 筆。[行程畫面](screenshots/pr5/chrome-offline-trip.png) · [請求紀錄](screenshots/pr5/chrome-network.png)。建置、App 60/60、Rules 27/27、Worker 20/20 通過；iPhone 待測。
 
+- 2026-12-03：經擁有者核准，已將階段 A 同步診斷版發布至 `travel-map-ba5ce` 的 Firebase Hosting。以 PR 4b 正式程式加上階段 A 診斷建置，App 測試 56/56 通過。本次僅發布 Hosting，離線地圖檔、Rules、Worker 仍沿用原部署狀態。臺北時間 15:59 自正式站讀回 34 個網址，含首頁、`/?diag=1`、帳號設定、全部 28 個預快取項目與額外程式檔，逐一比對 SHA-256 均符合本機建置。Windows Chrome 可展開「同步診斷（0 筆錯誤）」，一般首頁未顯示面板。決策 AO 的觸發原因待 iPhone 主畫面 App 背景逾一小時後，離線修改並重新連線的實機紀錄。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
