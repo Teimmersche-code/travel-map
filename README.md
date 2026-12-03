@@ -43,7 +43,7 @@ firebase deploy --only firestore:rules,hosting --project travel-map-ba5ce
 
 ## iOS 與底圖來源
 
-PR 0 已在 iPhone 12 Pro、iOS 27.0.1 實機驗證。最低支援版本暫定為 iOS 27.0.1，待 PR 5 離線驗收後確認。
+目前最低實機支援版本為 **iOS 27.0.1**（iPhone 12 Pro，PR 0）。請用 Safari 加入主畫面。此版本已驗證 Service Worker 離線啟動、MapLibre 的 WebGL 底圖與 OPFS 檔案讀取。完整 Storage API（包含空間估計與要求持久儲存）從 iOS 17 起提供；較早機型與系統組合尚未完成本 App 的飛航模式驗收。[WebKit 儲存政策](https://webkit.org/blog/14403/updates-to-storage-policy/) · [PR 0 實機紀錄](docs/spike-report.md)
 
 線上底圖由 OpenFreeMap 提供，使用 OpenMapTiles 資料結構及 OpenStreetMap 貢獻者的資料。地圖內顯示並連結三方署名。[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 

@@ -5,7 +5,7 @@ import {
   browserPopupRedirectResolver, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth,
 } from 'firebase/auth'
 import {
-  connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  CACHE_SIZE_UNLIMITED, connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
 } from 'firebase/firestore'
 import { firebaseConfig, recaptchaEnterpriseSiteKey } from './config'
 
@@ -33,6 +33,6 @@ export const auth = initializeAuth(app, {
 if (useEmulators) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
 
 export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  localCache: persistentLocalCache({ cacheSizeBytes: CACHE_SIZE_UNLIMITED, tabManager: persistentMultipleTabManager() }),
 })
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080)

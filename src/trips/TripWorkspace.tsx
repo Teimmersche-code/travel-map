@@ -1,3 +1,4 @@
+import { listStored, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
@@ -42,6 +43,14 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [expanded, setExpanded] = useState(true)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  const [mapCount, setMapCount] = useState<number>()
+  useEffect(() => {
+    let current = true
+    const refresh = () => { void listStored().then(items => { if (current) setMapCount(items.length) }).catch(() => {}) }
+    refresh()
+    const stop = watchArchives(refresh)
+    return () => { current = false; stop() }
+  }, [])
   const [mapsOpen, setMapsOpen] = useState(false)
   const online = useOnline()
   const editable = trip.status === 'active'
@@ -182,7 +191,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
   }
   return <main className={'trip-workspace' + (expanded ? '' : ' panel-collapsed')}>
     <aside ref={panel} className="trip-panel" aria-label="行程安排">
-      <header><a href="/">我的行程</a><h1>{trip.name}</h1><a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
+      <header><a href="/">我的行程</a><h1>{trip.name}</h1>{online ? <a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
+        : <button className="needs-network" aria-disabled="true" onClick={() => setMessage(offlineHint)}>行程設定</button>}
         <button className="panel-toggle" aria-expanded={expanded} aria-controls="trip-panel-content"
           onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>
       </header>
@@ -266,8 +276,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
           if (leg && routes.openId !== id) openConnection(leg)
         }} />
       </Suspense>}
-      <span className="trip-network" role="status">{pending + pendingDays + routes.pending ?
-        `有 ${pending + pendingDays + routes.pending} 筆未同步變更` : online ? '線上' : '離線'}</span>
+      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pending + pendingDays + routes.pending ?
+        ` · 有 ${pending + pendingDays + routes.pending} 筆未同步變更` : ''}</span>
     </div>
   </main>
 }

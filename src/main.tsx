@@ -1,3 +1,4 @@
+import { isStandalone } from './trips/invite'
 import { DiagnosticsPanel } from './firebase/DiagnosticsPanel'
 import { diagnosticsEnabled } from './firebase/diagnostics'
 import { Suspense } from 'react'
@@ -36,5 +37,8 @@ function App() {
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
 } else {
-  createRoot(document.getElementById('root')!).render(<><App />{diagnosticsEnabled && <DiagnosticsPanel />}</>)
+  void navigator.storage?.persist?.().catch(() => {})
+  const iosTab = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  createRoot(document.getElementById('root')!).render(<><App />{iosTab && !isStandalone() && <aside className="install-hint">請加入主畫面後使用，以免離線資料被清除</aside>}{diagnosticsEnabled && <DiagnosticsPanel />}</>)
 }

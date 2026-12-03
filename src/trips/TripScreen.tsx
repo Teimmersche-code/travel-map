@@ -1,3 +1,4 @@
+import { useOnline } from './online'
 import { onReadError, observeResult } from '../firebase/diagnostics'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, onSnapshot, type Timestamp } from 'firebase/firestore'
@@ -65,6 +66,9 @@ function Invites({ id, uid }: { id: string, uid: string }) {
 function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const [editing, setEditing] = useState(false)
   const action = useAction()
+  const online = useOnline()
+  if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">此功能需要網路</p>
+    <a href={'/trips/' + trip.id}>返回行程地圖</a></main>
   const owner = trip.ownerUid === user.uid
   return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
     <h1>{trip.name}</h1>

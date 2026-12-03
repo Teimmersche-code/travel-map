@@ -116,7 +116,7 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
       <button onClick={edit}>編輯</button>
       {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
       {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
-      <button disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
+      <button className={!online ? 'needs-network' : ''} aria-disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
       <button className={!online ? 'needs-network' : ''} onClick={remove}>刪除地點</button>
     </div>)}
     {children}

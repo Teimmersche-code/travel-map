@@ -1,3 +1,4 @@
+import { useOnline } from './online'
 import { diagnosticsEnabled, onReadError } from '../firebase/diagnostics'
 import type { User } from 'firebase/auth'
 import { onSnapshot, query, where } from 'firebase/firestore'
@@ -18,6 +19,8 @@ function tripGroup(trip: TripEntry, today: string) {
 function MembersTrips({ user }: { user: User }) {
   const [rows, setRows] = useState<TripEntry[]>()
   const [error, setError] = useState(false)
+  const online = useOnline()
+  const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
   useEffect(() => onSnapshot(query(trips, where('memberUids', 'array-contains', user.uid)), { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache && navigator.onLine) return
@@ -31,11 +34,12 @@ function MembersTrips({ user }: { user: User }) {
     location.assign('/trips/' + ref.id + '/settings')
   }} /></>
   return <><h1>我的行程</h1>
+    {notice && <p role="status">{notice}</p>}
     {error ? <p role="alert">無法讀取行程，請重新開啟頁面。</p> : !sorted ? <p role="status">正在讀取行程…</p>
       : sorted.length ? <ul className="trip-list">{sorted.map(trip => <li key={trip.id}>
         <a href={'/trips/' + trip.id + (diagnosticsEnabled ? '?diag=1' : '')}><strong>{trip.name}</strong><span>{dateRange(trip)}</span></a>
       </li>)}</ul> : <p>目前沒有已加入的行程。</p>}
-    <div className="bottom-actions">{canCreate(user) && <button className="primary" onClick={() => setCreating(true)}>新增行程</button>}
+    <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice("此功能需要網路")}>新增行程</button>}
       <InviteEntry /></div>
   </>
 }
