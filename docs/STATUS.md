@@ -413,6 +413,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 4b 修正 2（SPEC v4.1 §7.4、§10.1，決策 AT）完成。微調期間兩指以上觸控會暫停平移，雙指縮放維持準星位置。原位置顯示半透明標記，面板隨地圖移動即時更新距離，沿用交通距離格式。Windows Chrome 搭配 Auth／Firestore Emulator 重現修正前手指中點移動造成的偏移，驗證修正後雙指放大、縮小及單指拖動，並確認取消觸控、退出微調與回到一般地圖的手勢。另驗證滾輪、雙擊、重新定位與新增地點的原位置，以及距離單位換算。正式建置、App 56/56、Worker 20/20 通過。Firebase CLI 已核對 Hosting 專案與站點均為 `travel-map-ba5ce`，待擁有者核准部署與 iPhone 實機續測。[剛進入](screenshots/pr4b/fix2-start.png) · [拖動後](screenshots/pr4b/fix2-dragged.png) · [縮小後](screenshots/pr4b/fix2-zoomed-out.png)
 
+- 2026-12-03：依擁有者核准，將 PR 4b 修正 2 的 `78a9ccc` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。此提交與審查通過的 `0a201af` 只有 STATUS 文件差異。部署前正式建置、App 56/56、Worker 20/20 通過。部署後以 SHA-256 核對正式站 37 個 HTTPS 網址，涵蓋 7 個 App 入口、28 筆預快取項目、Service Worker、Workbox 與按需載入檔案，皆與本機建置一致。待擁有者進行電腦與 iPhone 主畫面 App 續測。[正式站](https://travel-map-ba5ce.web.app/) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
