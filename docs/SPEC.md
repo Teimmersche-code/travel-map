@@ -1,4 +1,4 @@
-# 旅遊規劃地圖 — 規格書 v4.3
+# 旅遊規劃地圖 — 規格書 v4.4
 
 > 本文件是給實作者（Codex）的開發依據。所有設計決策已與擁有者確認，見 §12。實作中如發現與本文件衝突或無法實現之處，先提出、不要自行改變設計。
 
@@ -746,13 +746,16 @@ Firestore 索引豁免：
 專案提供一支腳本 `scripts/build-offline.ps1`，由擁有者或 Claude Code 執行：
 
 ```
-scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13.20,47.88"
+scripts/build-offline.ps1 -Name salzburg -Source austria,bayern -Bounds "12.90,47.70,13.20,47.88"
 ```
 
+`-Source` 指定 **1–4 個** Geofabrik 區域（決策 AW），任何國家或地區皆適用，例：單一國家 `-Source japan`；國界附近 `-Source austria,bayern`；三國交界 `-Source austria,bayern,switzerland`。範圍都在同一區域時只給一個。
+
 腳本步驟：
-1. 下載 Geofabrik 的區域資料（例：`austria-latest.osm.pbf`、`bayern-latest.osm.pbf`），存於 repo 外的本機快取資料夾；已存在且未過期（7 天內）則沿用。
-2. 執行 Planetiler（OpenMapTiles profile），以 `--bounds` 限定範圍，輸出 `<name>.pmtiles`。
-3. 輸出到 `dist-tiles/`（已列入 `.gitignore`），並更新 `dist-tiles/manifest.json`：
+1. 下載 Geofabrik 的區域資料（例：`austria-latest.osm.pbf`、`bayern-latest.osm.pbf`），存於 repo 外的本機快取資料夾；已存在且未過期（7 天內）則沿用。多個區域應在同一次執行中下載或更新，讓各區資料的時間接近。
+2. **多個區域時先合併**：以 Osmosis（版本固定，放在本機快取的工具資料夾）把各區域合併成一個 PBF；只有一個區域時略過。Planetiler 只接受單一輸入檔，所以合併必須在 Planetiler 之前（決策 AW）。
+3. 執行 Planetiler（OpenMapTiles profile），以 `--bounds` 限定範圍，輸出 `<name>.pmtiles`。
+4. 輸出到 `dist-tiles/`（已列入 `.gitignore`），並更新 `dist-tiles/manifest.json`：
 
 ```json
 [
@@ -762,14 +765,14 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 ]
 ```
 
-4. 建置 App（`npm run build`），把 `dist-tiles/` 複製到輸出目錄的 `/tiles/`，執行 `firebase deploy --only hosting`。
-5. 在 App 的離線地圖管理畫面確認新檔案出現，下載到手機。
+5. 建置 App（`npm run build`），把 `dist-tiles/` 複製到輸出目錄的 `/tiles/`，執行 `firebase deploy --only hosting`。
+6. 在 App 的離線地圖管理畫面確認新檔案出現，下載到手機。
 
 規則：
 - 範圍 = 住宿城市市區 + 當日來回會到的地方，抓寬一點。
 - 每個檔案目標 ≤ 50 MB；超過時縮小範圍或拆成多個檔。
 - 檔名只用地名，不含日期或其他行程資訊。
-- 主機需求：Java 21 以上、足夠的磁碟空間存放區域資料；腳本開頭檢查並提示缺少的項目。
+- 主機需求：Java 21 以上、Osmosis（多個區域時）、足夠的磁碟空間存放區域資料；腳本開頭檢查並提示缺少的項目。
 - 腳本需可**無互動執行**（所有參數由命令列給定，不跳出確認視窗），以便遠端操作。
 
 ### 9.2 旅途中遠端重新打包（經 Tailscale）
@@ -943,6 +946,7 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 | AT | 微調位置顯示原位置標記與距離 | 微調期間在進入微調時的位置顯示半透明原位置標記，面板即時顯示「距原位置 N m」；雙指縮放時不平移地圖。原因：PR 4b iPhone 驗收時雙指縮放仍偏移，且擁有者指出準星固定、大小不變，縮放平移時無法判斷操作是否正常、移到哪裡（2026-12-03）。未採用：改為拖曳定位點本身（手指會遮住定位點、縮小後點可能離開畫面，精確度不如準星，且違反決策 K）；準星隨比例尺縮放（存檔只取中心點，準星大小不影響精度） | §7.4 |
 | AU | 取消查末班車 | App 不提供「查末班車」，末班車由使用者以營運商時刻表或 Google Maps 查證後記在方案備註；`lastDeparture`、`lastDepartureDate` 保留為欄位、App 不寫入（不改 Rules 與資料結構）。原因：PR 4b 階段 A 實測（2026-12-02），路線查詢（`/plan`）只回傳較佳走法，不保證列出指定搭法的全部班次（5 路查到 19:58，公告 20:17）；站點時刻表（`/stoptimes`）仍與公告不一致（5 路 20:18 vs 20:17、3 路 00:11 vs 00:31），且方案未存站點代碼；末班車錯了會影響回程，不可靠的值仍須自行查證，自動查價值低。擁有者另認為末班車不一定會用到（2026-12-03）。未採用：A 手動「末班車」欄位（需再改一輪程式）；B 自動查並標「僅供參考」；C 延後研究（改存站點代碼，資料誤差仍無解） | §5、§7.5、§8、§10 |
 | AV | 重新定位後的地址只顯示、不存檔 | 修正 §7.4 文字以符合 PR 4b 實作：地點沒有地址欄位（§5），新增地點確認畫面與重新定位反查到的地址只顯示在當次畫面；重新定位按「完成」即存檔，地址為存檔後的事後確認。原因：原文「以 Nominatim reverse 更新地址」易誤解為存檔。擁有者認為最終應改為重新定位不再反查地址（C），於 PR 7 版面整理時處理（2026-12-03）。未採用：B 新增地址欄位存檔（需改資料結構、Rules 與程式）；C 現在就取消反查（需再改程式與驗收） | §7.4 |
+| AW | 離線底圖的多區域打包 | `build-offline.ps1` 的 `-Source` 可指定 1–4 個 Geofabrik 區域，多個時先以 Osmosis（版本固定）合併成一個 PBF，再交給 Planetiler；任何國家或地區皆適用。原因：Geofabrik 依國界切分資料，薩爾斯堡緊鄰德國、慕尼黑在巴伐利亞，只用奧地利一份會使國界外空白；Planetiler 0.10.2 只接受單一 OSM 輸入。PR 0 第 4 項已在 Windows 主機以 Osmosis 0.49.2 合併奧地利＋巴伐利亞並打包，Freilassing 等國界兩側街道完整（合併約 4 分鐘）。上限 4 個以涵蓋三國交界（例：波登湖）。擁有者 2026-12-03 選 A。未採用：B osmium-tool（在 Windows 需經 conda 或 WSL 安裝，增加旅途中遠端打包的失敗點，速度優勢對本專案影響小）；C 下載已合併的大區域（Geofabrik 阿爾卑斯 2.2 GB、德奧瑞 5.8 GB，2026-12-03 查詢；處理慢、佔空間，且只有少數地區有現成組合）；D 各區分別打包後以 `pmtiles merge` 合併（國界附近的圖磚兩邊各只有一部分，合併時只保留一份，國界旁街道會缺漏） | §9 |
 | — | 邀請旅伴 | 邀請連結（7 天有效、一人一個，見決策 N），不需輸入 email；最多 3 人；擁有者用 Google，旅伴可選 Google 或只用邀請碼（需在主畫面 App 內加入，可日後升級為 Google） | §6.2 |
 | — | 離線時刪除 | 地點、天數、照片的刪除在離線時停用 | §8.1 |
 | — | 同步衝突 | 欄位層級更新，同欄位後寫入者覆蓋 | §8.1 |
@@ -1012,3 +1016,4 @@ scripts/build-offline.ps1 -Name salzburg -Source austria -Bounds "12.90,47.70,13
 - v4.1：微調位置顯示原位置標記與「距原位置」距離、雙指縮放時不平移（決策 AT）：修訂 §7.4「微調位置」與 §10.1 PR 4b 驗收。
 - v4.2：取消查末班車（決策 AU）：修訂 §5 `lastDeparture`／`lastDepartureDate` 說明（保留欄位、App 不寫入）、§7.5 規劃階段表、方案顯示、末班車、Transitous 呼叫時機，§8.1 離線表，§10.1 PR 4b 範圍與驗收。
 - v4.3：地址只供畫面確認、不存檔，重新定位的地址為存檔後顯示（決策 AV）：修訂 §7.4 位置確認、微調位置與重新定位的文字，不改程式。
+- v4.4：離線底圖的多區域打包（決策 AW）：修訂 §9.1 指令範例、`-Source` 參數（1–4 個區域）、步驟（多區域時先以 Osmosis 合併）與主機需求。
