@@ -1,7 +1,8 @@
 import { observeTokens, recordEvent } from './diagnostics'
+import { createAppCheckExchange, withAppCheckDeadline } from './app-check'
 import { createReconnect } from './reconnect'
 import { initializeApp } from 'firebase/app'
-import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
+import { CustomProvider, getToken, initializeAppCheck } from 'firebase/app-check'
 import {
   browserPopupRedirectResolver, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth,
 } from 'firebase/auth'
@@ -20,13 +21,14 @@ const app = initializeApp(useEmulators
   : firebaseConfig)
 
 const check = useEmulators ? undefined : initializeAppCheck(app, {
-  provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
+  provider: new CustomProvider({ getToken: createAppCheckExchange(firebaseConfig, recaptchaEnterpriseSiteKey, recordEvent) }),
   isTokenAutoRefreshEnabled: true,
 })
 if (check) observeTokens(check)
 export async function ensureAppCheck(force = false) {
   if (check) {
-    await getToken(check, force)
+    // Also bound SDK work outside the exchange, such as the IndexedDB lookup.
+    await withAppCheckDeadline(() => getToken(check, force), 17_000, () => recordEvent('App Check 確認憑證逾時'))
     recordEvent(force ? 'App Check 已換發憑證' : 'App Check 已確認憑證有效')
   }
 }

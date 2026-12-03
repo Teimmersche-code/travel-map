@@ -453,6 +453,11 @@ const firebaseConfig = {
 - 2026-12-03：經擁有者核准，將完整 PR 5 的程式與 Rules（`cf0bb73`）部署至 `travel-map-ba5ce`，診斷模式保留供實機驗收。Firebase CLI 確認專案為 ACTIVE，Rules Emulator 27/27 通過。先以 Firebase CLI 一次部署 Hosting 與 Firestore Rules（Hosting 版本 `7a06a5580e05bfdb`），再由 `scripts/build-offline.ps1` 一次發布含兩張地圖的 Hosting。Salzburg 先用 `-NoDeploy` 打包，Berchtesgaden 打包完成後一併發布。兩張地圖共用奧地利與巴伐利亞的已合併 Geofabrik 資料；Salzburg 為 10,086,006 bytes、Planetiler 耗時 2 分 08 秒，Berchtesgaden 為 4,641,048 bytes、耗時 2 分 05 秒。此次在獨立發布目錄打包，正式 manifest 只有這兩張。
   - 22:50:28（臺北時間）Hosting 正式版本 `a5a2e3de735acc71` 上線。打包腳本重新執行建置與 62 項 App 測試，均通過。正式站讀回 39 個網址（含全部 30 個預快取項目、兩張完整 PMTiles 與 manifest），SHA-256 均符合本機發布內容，並核對兩張地圖的 PMTiles v3 檔頭及快取標頭。Chrome 已確認診斷模式可開啟、跨頁保留及關閉。iPhone 正式站驗收待擁有者執行。
 
+- 2026-12-04：PR 5 修正 1（SPEC §8、決策 AO、驗收第 2、3 項）。Windows Chrome 使用虛構行程、Firestore Emulator 與模擬 App Check 回應。清除 App Check 的 IndexedDB 憑證後離線重新整理，修改地點備註，再原頁恢復網路。舊版的 reCAPTCHA 指令碼離線載入失敗，上線後沒有重新請求。31 秒後仍顯示「有 1 筆未同步變更」，伺服器保留原值。[修正前診斷](screenshots/pr5/chrome-app-check-baseline.png)
+  - 啟動時向 Firebase 註冊自訂 App Check provider。缺少有效憑證時，等網路可用才載入 reCAPTCHA Enterprise 指令碼；載入失敗移除該指令碼，下次換發重新載入。換發限 15 秒，公開憑證查詢含 SDK 快取讀取另限 17 秒。逾時釋放 SDK 內共用的換發請求，沿用 2、5、15、30 秒、其後每 60 秒退避，且取得有效憑證後才恢復 Firestore。Firebase 12.19.0 的 Firestore 透過 `onInit` 支援稍晚初始化 App Check。此修正仍在 App 啟動時初始化 SDK。[Firestore 原始碼](https://github.com/firebase/firebase-js-sdk/blob/firebase%4012.19.0/packages/firestore/src/api/credentials.ts)
+  - 修正後首次上線故意讓指令碼失敗，2.35 秒後收到伺服器寫入確認。另將 IndexedDB 的憑證標為過期，再模擬指令碼失敗及換發請求逾時，22.42 秒後收到寫入確認。兩次皆留在原頁，並從伺服器讀回新備註。診斷保留指令碼失敗、換發逾時、復原與伺服器快照時間。[指令碼失敗診斷](screenshots/pr5/chrome-app-check-fixed.png) · [換發逾時診斷](screenshots/pr5/chrome-app-check-timeout.png)
+  - 建置、App 64/64、Worker 20/20 通過。隔離自動化 Chrome 向正式 App Check 服務發出的探測，現行版及候選版均收到 HTTP 403（`App attestation failed`）。正式憑證與 iPhone 雙裝置驗收待確認。部署待擁有者核准；`dist/tiles` 已逐檔比對正式站 manifest、`salzburg.pmtiles`、`berchtesgaden.pmtiles` 的 SHA-256，兩份地圖也通過大小及 PMTiles v3 檔頭檢查。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
