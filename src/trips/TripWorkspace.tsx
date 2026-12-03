@@ -16,6 +16,7 @@ import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
 import { visibleRoutes } from '../map/route-features'
 
+const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
@@ -41,6 +42,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [expanded, setExpanded] = useState(true)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  const [mapsOpen, setMapsOpen] = useState(false)
   const online = useOnline()
   const editable = trip.status === 'active'
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
@@ -187,6 +189,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
       {error && <p role="alert">{error}</p>}
       {placeError && <p role="alert">{placeError}</p>}
       {routes.error && <p role="alert">{routes.error}</p>}
+      <button onClick={() => setMapsOpen(value => !value)} aria-expanded={mapsOpen}>離線地圖</button>
+      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
       {days && !editing && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
