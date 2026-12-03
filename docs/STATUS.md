@@ -448,6 +448,9 @@ const firebaseConfig = {
   - §8.1 寫入核對：行程建立與新增地點用 `addDoc`；新增天數、邀請與方案用 `setDoc` 或 `batch.set` 建立新文件；以固定 ID 建立連線用 `setDoc(..., { merge: true })`。行程設定、天數、地點與排序、連線草稿與主要方案、方案內容與路線用 `updateDoc` 或 `batch.update`。加入、移除成員及帳號升級用陣列操作及個別成員的 `FieldPath`。最後上線、移除天數時移動地點、離線區域清單用交易更新指定欄位。撤銷邀請及刪除行程、天數、地點、連線、方案用文件刪除或其批次／交易形式。既有文件無整份覆寫；另修正行程設定只送出開啟表單後實際修改的欄位。
   - Windows Chrome 與本機 Emulator 用虛構行程驗證：離線重新載入後診斷仍在，地點備註從一筆待同步自動寫入伺服器，全程留在原行程。暫時拒讀時仍看得到快取，解除後自動顯示更新的行程、天數和地點。另在離線修改後撤銷成員資格，確認伺服器保有原值、畫面顯示該地點未儲存及權限被拒，重新載入後可關閉提示。兩人分別修改行程名稱與時區時兩者均保留。底圖已補上回前景時核對來源；同頁解除弱網後取得 9 個不同的線上圖磚，一般操作 37 筆請求中離線地圖檔為 0 筆。建置、App 62/62、Rules 27/27、Worker 20/20 通過。正式部署待擁有者核准，iPhone 主畫面背景逾一小時搭配正式 App Check 待實機複驗。
 
+- 2026-12-03：經擁有者核准，將完整 PR 5 的程式與 Rules（`cf0bb73`）部署至 `travel-map-ba5ce`，診斷模式保留供實機驗收。Firebase CLI 確認專案為 ACTIVE，Rules Emulator 27/27 通過。先以 Firebase CLI 一次部署 Hosting 與 Firestore Rules（Hosting 版本 `7a06a5580e05bfdb`），再由 `scripts/build-offline.ps1` 一次發布含兩張地圖的 Hosting。Salzburg 先用 `-NoDeploy` 打包，Berchtesgaden 打包完成後一併發布。兩張地圖共用奧地利與巴伐利亞的已合併 Geofabrik 資料；Salzburg 為 10,086,006 bytes、Planetiler 耗時 2 分 08 秒，Berchtesgaden 為 4,641,048 bytes、耗時 2 分 05 秒。此次在獨立發布目錄打包，正式 manifest 只有這兩張。
+  - 22:50:28（臺北時間）Hosting 正式版本 `a5a2e3de735acc71` 上線。打包腳本重新執行建置與 62 項 App 測試，均通過。正式站讀回 39 個網址（含全部 30 個預快取項目、兩張完整 PMTiles 與 manifest），SHA-256 均符合本機發布內容，並核對兩張地圖的 PMTiles v3 檔頭及快取標頭。Chrome 已確認診斷模式可開啟、跨頁保留及關閉。iPhone 正式站驗收待擁有者執行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
