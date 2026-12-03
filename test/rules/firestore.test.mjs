@@ -157,6 +157,24 @@ test('members can edit trip details and active subcollections, photos remain rea
   await assertFails(setDoc(invite(login(owner), thirdCode), makeInvite()))
   await assertFails(join(outsider, otherCode))
 })
+test('only the active owner may change up to ten offline regions with a server timestamp', async () => {
+  await join()
+  await issue(otherCode)
+  await join('second-guest', otherCode, 'google')
+  const ref = trip(login(owner))
+  const fields = offlineRegions => ({ offlineRegions, updatedAt: serverTimestamp() })
+  const ten = Array.from({ length: 10 }, (_, i) => ({ name: '地區' + i }))
+  for (const list of [ten, ten.slice(1), []]) await assertSucceeds(updateDoc(ref, fields(list)))
+  for (const db of [login(guest, 'anonymous'), login('second-guest'), login(outsider)]) {
+    await assertFails(updateDoc(trip(db), fields(ten)))
+  }
+  for (const change of [fields([...ten, {}]), fields('wrong'), { ...fields(ten), name: '新名稱' },
+    { ...fields(ten), status: 'archived' }, { ...fields(ten), updatedAt: Timestamp.fromMillis(0) },
+    { offlineRegions: ten }]) await assertFails(updateDoc(ref, change))
+  await seed(db => updateDoc(trip(db), { status: 'archived' }))
+  await assertFails(updateDoc(ref, fields(ten)))
+})
+
 test('only the active trip owner can issue and revoke exact seven-day invites', async () => {
   await join()
   const db = login(owner)
