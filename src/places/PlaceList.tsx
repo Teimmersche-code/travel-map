@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
-import { googleLink } from './search'
+import { googleLink, offlineHint, type LocationResult } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
 
@@ -73,8 +73,9 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
   </div>
 }
 
-export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, close, children }: {
+export function PlaceDetails({ place, days, editable, online, location, edit, relocate, move, remove, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
+  location?: LocationResult,
   edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => void, close: () => void,
   children?: ReactNode,
 }) {
@@ -86,6 +87,12 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
     <header><h2>{place.name}</h2><button onClick={close}>關閉詳情</button></header>
     <dl>
       <dt>分類</dt><dd>{categoryLabels[place.category]}</dd>
+      {location && <><dt>位置</dt><dd>
+        {location.address || `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`}
+        <br /><small>{location.source}{location.adjusted && '（已微調）'}
+          {location.address && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}
+        </small>
+      </dd></>}
       {lodging && <><dt>入住</dt><dd>{place.checkInDate ?? '未填'}</dd><dt>退房</dt><dd>{place.checkOutDate ?? '未填'}</dd></>}
       <dt>預計時間</dt><dd>{place.plannedTime ?? '未填'}</dd>
       <dt>停留時間</dt><dd>{place.stayMinutes === null ? '未填' : place.stayMinutes + ' 分鐘'}</dd>
@@ -109,7 +116,7 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
       <button onClick={edit}>編輯</button>
       {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
       {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
-      <button className={!online ? 'needs-network' : ''} onClick={relocate}>重新定位</button>
+      <button disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
       <button className={!online ? 'needs-network' : ''} onClick={remove}>刪除地點</button>
     </div>)}
     {children}

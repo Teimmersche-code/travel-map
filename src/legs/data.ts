@@ -12,8 +12,10 @@ export type OptionEntry = LegOption & { id: string }
 export type InvalidOption = Pick<OptionEntry, 'id' | 'legId'>
 export type Options = { valid: OptionEntry[]; invalid: InvalidOption[] }
 type RouteFields = Pick<LegOption, 'segments' | 'durationMin' | 'distanceM' | 'queryDate' | 'departuresInWindow'>
-type NewOption = RouteFields & Pick<LegOption, 'kind' | 'queryBasis' | 'fetchedAt'>
-type OptionUpdate = RouteFields & Pick<LegOption, 'fetchedAt'>
+type NewOption = RouteFields & Pick<LegOption, 'kind' | 'queryBasis' | 'fetchedAt'> & Partial<Pick<LegOption, 'manualMode' | 'timeSource'>>
+type OptionUpdate = Omit<RouteFields, 'durationMin' | 'distanceM'> & Pick<LegOption, 'fetchedAt' | 'queryBasis'> &
+  Partial<Pick<LegOption, 'durationMin' | 'distanceM' | 'timeSource'>>
+export type OptionDetails = Partial<Pick<LegOption, 'note' | 'fare' | 'googleMapsUrl' | 'durationMin' | 'distanceM' | 'timeSource'>>
 const legsRef = (id: string) => collection(tripRef(id), 'legs')
 const optionsRef = (id: string) => collection(tripRef(id), 'legOptions')
 export const legId = (from: string, to: string) => from + '_' + to
@@ -60,7 +62,7 @@ export function addOption(id: string, uid: string, connectionId: string, input: 
   const batch = writeBatch(db)
   const option = doc(optionsRef(id))
   batch.set(option, {
-    ...input, legId: connectionId, manualMode: null, timeSource: 'transitous', routeEdited: false,
+    manualMode: null, timeSource: 'transitous', ...input, legId: connectionId, routeEdited: false,
     lastDeparture: null, lastDepartureDate: null, fare: '', googleMapsUrl: null, note: '',
     createdAt: serverTimestamp(), ...editedBy(uid),
   })
@@ -73,8 +75,14 @@ export function replaceOption(id: string, uid: string, optionId: string, input: 
   return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
 }
 
-export function updateOptionNote(id: string, uid: string, optionId: string, note: string) {
-  return updateDoc(doc(optionsRef(id), optionId), { note, ...editedBy(uid) })
+export function updateOptionDetails(id: string, uid: string, optionId: string, input: OptionDetails) {
+  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
+}
+
+export function updateOptionRoute(id: string, uid: string, optionId: string,
+  input: Pick<LegOption, 'segments' | 'distanceM' | 'routeEdited'>) {
+  assertSegments(input.segments)
+  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
 }
 
 export function setPrimary(id: string, uid: string, connectionId: string, optionId: string) {

@@ -18,7 +18,7 @@ function visiblePlaces(groups: PlaceGroup[]) {
   return [...visible.values()]
 }
 
-function frameMap(map: Map, places: Coordinates[]) {
+export function frameMap(map: Map, places: Coordinates[]) {
   const container = map.getContainer()
   const { clientWidth, clientHeight } = container
   const animate = motion()

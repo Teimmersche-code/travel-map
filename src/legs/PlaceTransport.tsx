@@ -2,7 +2,7 @@ import type { DayEntry } from '../days/schedule'
 import type { PlaceEntry } from '../places/data'
 import { candidate } from '../places/itinerary'
 import type { LegEntry } from './data'
-import { draftLabel, modeIcons, optionMode, primaryOption, relocationHint, routeMetrics, routeNeedsRefresh } from './route-view'
+import { draftLabel, modeIcons, optionMetrics, optionMode, primaryOption, relocationHint, routeNeedsRefresh } from './route-view'
 import type { Routes } from './useRoutes'
 
 export function PlaceTransport({ place, days, routes, editable, open }: {
@@ -28,7 +28,7 @@ export function PlaceTransport({ place, days, routes, editable, open }: {
     {!!rows.length && <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
       const color = other.category === 'lodging' ? '#414c4a' : days.find(day => other.dayId === day.id)?.color
       const hollow = other.category !== 'lodging' && candidate(other, days)
-      const summary = primary ? `${modeIcons[optionMode(primary)]} ${routeMetrics(primary.durationMin, primary.distanceM)} · ${options.length} 個方案`
+      const summary = primary ? `${modeIcons[optionMode(primary)]} ${optionMetrics(primary)} · ${options.length} 個方案`
         : (leg.draftKind === 'walk' ? '🚶 ' : '') + draftLabel(leg, from, to)
       return <li key={leg.id} className="transport-row">
         <button className="transport-open" onClick={() => open(leg)} aria-expanded={routes.openId === leg.id}>

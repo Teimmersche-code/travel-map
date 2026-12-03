@@ -1,6 +1,7 @@
-import { Marker, type Map } from 'maplibre-gl'
+import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { fullMapsUrl, shortMapsUrl } from './google-maps'
+import { formatDistance } from '../legs/route-view'
+import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, offlineHint, photonPlaces, reversePlace, safariHint, searchMessage,
   searchPlaces, type LocationResult, type MapView } from './search'
 
@@ -19,14 +20,17 @@ function Attribution({ photon = false }: { photon?: boolean }) {
   </small>
 }
 
-export function LocationPicker({ map, online, confirm, cancel }: {
-  map?: Map, online: boolean, confirm: (location: LocationResult) => void, cancel: () => void,
+export function LocationPicker({ map, online, relocate, confirm, cancel }: {
+  map?: Map, online: boolean, relocate?: Coordinates, confirm: (location: LocationResult, reverseAddress?: boolean) => void, cancel: () => void,
 }) {
   const [input, setInput] = useState('')
   const [address, setAddress] = useState('')
   const [addressMode, setAddressMode] = useState(false)
-  const [pin, setPin] = useState<LocationResult>()
-  const [adjusting, setAdjusting] = useState(false)
+  const [pin, setPin] = useState<LocationResult | undefined>(() => relocate &&
+    { lat: relocate.lat, lng: relocate.lng, name: '', address: '', source: '座標' })
+  const [directAdjustment, setDirectAdjustment] = useState(!!relocate)
+  const [adjusting, setAdjusting] = useState(!!relocate)
+  const [adjustmentDistance, setAdjustmentDistance] = useState(() => formatDistance(0))
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
   const [searched, setSearched] = useState('')
@@ -48,11 +52,87 @@ export function LocationPicker({ map, online, confirm, cancel }: {
     }
   }, [online])
   useEffect(() => {
-    if (!map || !pin || adjusting) return
+    if (!map || !pin) return
     map.stop().jumpTo({ center: [pin.lng, Math.max(-85, Math.min(85, pin.lat))], zoom: 17 })
-    const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
-    return () => { marker.remove() }
+    if (!adjusting) {
+      const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
+      return () => { marker.remove() }
+    }
+
+    const origin = map.getCenter()
+    const element = map.getCanvasContainer().ownerDocument.createElement('div')
+    element.className = 'adjustment-origin'
+    element.setAttribute('aria-hidden', 'true')
+    const marker = new Marker({ element, draggable: false }).setLngLat(origin).addTo(map)
+    const updateDistance = () => setAdjustmentDistance(formatDistance(distanceMeters(origin, map.getCenter())))
+    updateDistance()
+    map.on('move', updateDistance)
+    return () => {
+      map.off('move', updateDistance)
+      marker.remove()
+    }
   }, [map, pin, adjusting])
+  useEffect(() => {
+    if (!map || !adjusting) return
+    // The workspace map uses MapLibre's default zoom anchors outside adjustment.
+    const { dragPan, scrollZoom, touchZoomRotate, doubleClickZoom } = map
+    const scrollEnabled = scrollZoom.isEnabled()
+    const touchEnabled = touchZoomRotate.isEnabled()
+    const doubleClickEnabled = doubleClickZoom.isEnabled()
+    const zoomAtCrosshair = (event: MapMouseEvent) => {
+      map.easeTo({ zoom: map.getZoom() + (event.originalEvent.shiftKey ? -1 : 1) })
+    }
+    if (scrollEnabled) {
+      scrollZoom.disable()
+      scrollZoom.enable({ around: 'center' })
+    }
+    if (touchEnabled) {
+      touchZoomRotate.disable()
+      touchZoomRotate.enable({ around: 'center' })
+    }
+    if (doubleClickEnabled) {
+      doubleClickZoom.disable()
+      map.on('dblclick', zoomAtCrosshair)
+    }
+
+    const canvas = map.getCanvasContainer()
+    const touches = new AbortController()
+    let panSuspended = false
+    const updateDragPan = (event: TouchEvent) => {
+      const mapTouchCount = Array.from(event.touches).filter(touch => canvas.contains(touch.target as Node)).length
+      const multipleTouches = mapTouchCount >= 2
+      if (multipleTouches === panSuspended) return
+      panSuspended = multipleTouches
+      if (panSuspended) {
+        // Clear any queued pan or inertia before MapLibre starts the pinch.
+        map.stop()
+        dragPan.disable()
+      } else {
+        dragPan.enable()
+      }
+    }
+    if (dragPan.isEnabled()) {
+      for (const event of ['touchstart', 'touchend', 'touchcancel'] as const) {
+        canvas.addEventListener(event, updateDragPan, { capture: true, passive: true, signal: touches.signal })
+      }
+    }
+    return () => {
+      touches.abort()
+      if (panSuspended) dragPan.enable()
+      if (scrollEnabled) {
+        scrollZoom.disable()
+        scrollZoom.enable()
+      }
+      if (touchEnabled) {
+        touchZoomRotate.disable()
+        touchZoomRotate.enable()
+      }
+      if (doubleClickEnabled) {
+        map.off('dblclick', zoomAtCrosshair)
+        doubleClickZoom.enable()
+      }
+    }
+  }, [map, adjusting])
   useEffect(() => {
     if (!online || addressMode || pin || results || busy || urlLike || [...text].length < 3) return
     const controller = new AbortController()
@@ -116,6 +196,10 @@ export function LocationPicker({ map, online, confirm, cancel }: {
     if (!map || !pin) return
     const center = map.getCenter().wrap()
     const point = { ...pin, lat: center.lat, lng: center.lng, address: '', adjusted: true }
+    if (directAdjustment) {
+      if (online) confirm(point, true)
+      return
+    }
     setAdjusting(false)
     choose(point)
     if (!online) return
@@ -135,9 +219,16 @@ export function LocationPicker({ map, online, confirm, cancel }: {
 
   if (adjusting) return <section className="place-search">
     <p>拖動地圖，將正確位置移到準星下方。</p>
+    {map && <p>距原位置 {adjustmentDistance}</p>}
     <div className="map-crosshair" aria-hidden="true" />
-    <div className="buttons"><button onClick={() => setAdjusting(false)}>取消</button>
-      <button className="primary" onClick={finishAdjusting}>完成</button></div>
+    <div className="buttons"><button onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</button>
+      <button className="primary" disabled={!map || (directAdjustment && !online)} onClick={finishAdjusting}>完成</button></div>
+    {directAdjustment && <button type="button" className="relocate-search" onClick={() => {
+      setDirectAdjustment(false)
+      setAdjusting(false)
+      reselect()
+    }}>改用搜尋或網址</button>}
+    {directAdjustment && !online && <p>{offlineHint}</p>}
   </section>
   if (pin) {
     const warn = pin.precision === '街道' || pin.precision === '區域' || pin.precision === '地圖中心' ||

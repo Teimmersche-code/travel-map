@@ -23,7 +23,10 @@ export function TripForm({ initial, save, cancel }: {
       <label>出發日期（選填）<input type="date" value={start} max={end || undefined} onChange={e => setStart(e.target.value)} /></label>
       <label>結束日期（選填）<input type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)} /></label>
     </div>
-    <label>行程時區<input required maxLength={100} autoCapitalize="none" spellCheck={false} value={timezone} onChange={e => setTimezone(e.target.value)} /></label>
+    {initial && <label>備用時區
+      <input required maxLength={100} autoCapitalize="none" spellCheck={false} value={timezone} onChange={e => setTimezone(e.target.value)} />
+      <small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small>
+    </label>}
     {action.error && <p role="alert">{action.error}</p>}
     <div className="buttons"><button type="button" disabled={action.busy} onClick={cancel}>取消</button>
       <button className="primary" disabled={action.busy || !name.trim()}>{initial ? '儲存變更' : '建立行程'}</button></div>
