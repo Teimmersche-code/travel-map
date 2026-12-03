@@ -17,6 +17,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
   const [persisted, setPersisted] = useState<boolean>()
   const [otherTrips, setOtherTrips] = useState<TripEntry[]>([])
   const [busy, setBusy] = useState('')
+  const [downloading, setDownloading] = useState(false)
   const [received, setReceived] = useState(0)
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
@@ -48,16 +49,16 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
     return () => { stop(); controller.abort(); active.current?.abort() }
   }, [uid, trip.id])
 
-  async function perform(file: string, operation: () => Promise<void>) {
+  async function perform(file: string, operation: () => Promise<void>, isDownload = false) {
     if (active.current) return
     active.current = new AbortController()
-    setBusy(file); setError(''); setReceived(0)
+    setBusy(file); setDownloading(isDownload); setError(''); setReceived(0)
     try { await operation() }
     catch (reason) {
       if (!active.current?.signal.aborted) setError(reason instanceof Error ? reason.message : '離線地圖操作失敗。')
     } finally {
       active.current = null
-      setBusy('')
+      setBusy(''); setDownloading(false)
       await refreshStorage().catch(() => setError('無法讀取裝置儲存資訊。'))
     }
   }
@@ -67,7 +68,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
       if (exceedsDailyBudget(count, region.sizeBytes) &&
         !window.confirm('今日預計下載總量超過 250 MB，建議改天下載。仍要繼續嗎？')) return
       await download(region, active.current!.signal, setReceived)
-    })
+    }, true)
   }
   const available = new Map<string, Region>()
   for (const region of [...local.map(item => item.region), ...selected, ...(online ? remote : [])]) available.set(region.file, region)
@@ -96,7 +97,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
           {downloadable && (!saved || update) && <button disabled={!!busy} onClick={() => startDownload(region)}>{saved ? '更新' : '下載'}</button>}
           {saved && <button disabled={!!busy} onClick={() => void perform(region.file, () => deleteArchive(region.file))}>刪除裝置檔案</button>}
         </div>
-        {busy === region.file && <div role="status">已接收 {formatMB(received)} <progress value={received} max={region.sizeBytes} />
+        {downloading && busy === region.file && <div role="status">已接收 {formatMB(received)} <progress value={received} max={region.sizeBytes} />
           <button onClick={() => active.current?.abort()}>取消下載</button></div>}
       </li>
     })}</ul>

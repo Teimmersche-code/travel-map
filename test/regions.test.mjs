@@ -8,7 +8,7 @@ test('regions validate keys, coordinates, path, size, timestamp and list uniquen
   for (const patch of [{ name: '' }, { name: 'a'.repeat(101) }, { extra: true }, { bbox: [0, 0, 0, 1] },
     { bbox: [0, 0, 2, 91] }, { bbox: [-181, 1, 2, 3] }, { bbox: [0, 2, 3, 1] }, { bbox: [0, NaN, 2, 3] },
     { file: '/tiles/../x.pmtiles' }, { file: '//elsewhere/x.pmtiles' }, { file: '/tiles/x' },
-    { sizeBytes: 0 }, { sizeBytes: 1.1 }, { builtAt: 'tomorrow' }, { builtAt: '2026-11-01' }]) {
+    { sizeBytes: 0 }, { sizeBytes: 1.1 }, { builtAt: '2026-02-30T09:00:00Z' }, { file: '/tiles/%2e%2e/x.pmtiles' }, { builtAt: 'tomorrow' }, { builtAt: '2026-11-01' }]) {
     assert.equal(isRegion({ ...region, ...patch }), false)
   }
   assert.equal(isRegion({}), false)

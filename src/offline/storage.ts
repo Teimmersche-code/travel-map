@@ -74,21 +74,34 @@ async function discard(item: StoredRegion) {
   else if (item.backend === 'cache') await (await caches.open(namespace)).delete(cachePath(item.key))
   else await write('blobs', store => store.delete(item.key))
 }
-async function commitArchive(file: string, next?: StoredRegion) {
-  let previous: StoredRegion | undefined
+async function commitArchive(next: StoredRegion) {
+  let obsolete: StoredRegion | undefined
   await write('regions', store => {
-    const req = store.get(file)
+    const req = store.get(next.region.file)
     req.onsuccess = () => {
-      previous = req.result
-      if (next) store.put(next, file)
-      else store.delete(file)
+      const previous = req.result as StoredRegion | undefined
+      if (previous && Date.parse(previous.region.builtAt) > Date.parse(next.region.builtAt)) {
+        obsolete = next
+      } else {
+        store.put(next, next.region.file)
+        obsolete = previous
+      }
     }
   })
   notify()
-  if (previous) await discard(previous).catch(() => {})
+  if (obsolete) await discard(obsolete).catch(() => {})
 }
+
 export async function deleteArchive(file: string) {
-  await commitArchive(file)
+  const saved = await read<StoredRegion | undefined>('regions', store => store.get(file))
+  if (!saved) return
+  try { await discard(saved) }
+  catch (error) { if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error }
+  await write('regions', store => {
+    const req = store.get(file)
+    req.onsuccess = () => { if (req.result?.key === saved.key) store.delete(file) }
+  })
+  notify()
 }
 
 async function workerWrite(handle: FileSystemFileHandle, blob: Blob) {
@@ -119,7 +132,7 @@ async function save(region: Region, blob: Blob, signal: AbortSignal) {
       else await write('blobs', store => store.put(blob, item.key))
       await readBlob(item)
       signal.throwIfAborted()
-      await commitArchive(region.file, item)
+      await commitArchive(item)
       return
     } catch (error) {
       await discard(item).catch(() => {})
