@@ -28,14 +28,16 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   const [pendingOptions, setPendingOptions] = useState(0)
   const [pendingDeletes, setPendingDeletes] = useState(0)
   const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [legRetry, setLegRetry] = useState(false)
+  const [optionRetry, setOptionRetry] = useState(false)
+  const error = legRetry || optionRetry ? '連線與方案正在重新連線…' : ''
   const [openId, setOpenId] = useState<string>()
   const [start, setStart] = useState<PlaceEntry>()
   const [results, setResults] = useState<Results>()
   const openRef = useRef<string | undefined>(undefined)
   const creating = useRef(new Set<string>())
   const busy = useSyncExternalStore(subscribeRouteQuery, routeQueryBusy)
-  const ready = !!legs && !!options && !error
+  const ready = !!legs && !!options
   const placeById = new Map(places?.map(place => [place.id, place]))
   const connections = (legs ?? []).filter(leg => placeById.has(leg.fromPlaceId) && placeById.has(leg.toPlaceId))
   const ids = new Set(connections.map(leg => leg.id))
@@ -58,9 +60,9 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   useEffect(() => {
     const stopLegs = watchLegs(tripId, (items, pending) => { setLegs(items); setPendingLegs(pending) },
-      () => setError('無法讀取連線，請確認網路與行程權限。'))
+      setLegRetry)
     const stopOptions = watchOptions(tripId, (items, pending) => { setOptions(items); setPendingOptions(pending) },
-      () => setError('無法讀取路線方案，請確認網路與行程權限。'))
+      setOptionRetry)
     return () => { stopLegs(); stopOptions() }
   }, [tripId])
 

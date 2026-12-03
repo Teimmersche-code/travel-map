@@ -1,7 +1,7 @@
 import { useOnline } from './online'
-import { diagnosticsEnabled, onReadError } from '../firebase/diagnostics'
+import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
-import { onSnapshot, query, where } from 'firebase/firestore'
+import { query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { AccountActions } from '../Account'
 import { canCreate, createTrip, trips, type TripEntry } from './data'
@@ -22,10 +22,9 @@ function MembersTrips({ user }: { user: User }) {
   const online = useOnline()
   const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
-  useEffect(() => onSnapshot(query(trips, where('memberUids', 'array-contains', user.uid)), { includeMetadataChanges: true }, snapshot => {
-    if (snapshot.metadata.fromCache && navigator.onLine) return
+  useEffect(() => watchQuery(query(trips, where('memberUids', 'array-contains', user.uid)), trips.path, snapshot => {
     setRows(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TripEntry)).filter(row => row.status === 'active'))
-  }, onReadError(trips.path, () => { setRows([]); setError(true) })), [user.uid])
+  }, setError), [user.uid])
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
   const sorted = rows?.slice().sort((a, b) => tripGroup(a, today) - tripGroup(b, today)
     || (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
@@ -35,9 +34,10 @@ function MembersTrips({ user }: { user: User }) {
   }} /></>
   return <><h1>我的行程</h1>
     {notice && <p role="status">{notice}</p>}
-    {error ? <p role="alert">無法讀取行程，請重新開啟頁面。</p> : !sorted ? <p role="status">正在讀取行程…</p>
+    {error && <p role="status">正在重新連線…</p>}
+    {!sorted ? <p role="status">正在讀取行程…</p>
       : sorted.length ? <ul className="trip-list">{sorted.map(trip => <li key={trip.id}>
-        <a href={'/trips/' + trip.id + (diagnosticsEnabled ? '?diag=1' : '')}><strong>{trip.name}</strong><span>{dateRange(trip)}</span></a>
+        <a href={'/trips/' + trip.id}><strong>{trip.name}</strong><span>{dateRange(trip)}</span></a>
       </li>)}</ul> : <p>目前沒有已加入的行程。</p>}
     <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice("此功能需要網路")}>新增行程</button>}
       <InviteEntry /></div>

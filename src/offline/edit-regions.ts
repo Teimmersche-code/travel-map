@@ -1,6 +1,6 @@
 import { runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from '../firebase/client'
-import { observeResult } from '../firebase/diagnostics'
+import { observeResult } from '../firebase/operations'
 import type { Region } from '../model'
 import { tripRef } from '../trips/data'
 import { isRegionList } from './regions'

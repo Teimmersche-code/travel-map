@@ -1,4 +1,4 @@
-import { observeResult } from './diagnostics'
+import { observeResult } from './operations'
 import { FirebaseError } from 'firebase/app'
 import {
   getRedirectResult, GoogleAuthProvider, linkWithPopup, linkWithRedirect, signInWithPopup,

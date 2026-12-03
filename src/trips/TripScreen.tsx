@@ -1,11 +1,13 @@
 import { useOnline } from './online'
-import { onReadError, observeResult } from '../firebase/diagnostics'
+import { observeResult } from '../firebase/operations'
+import { ensureAppCheck, receivedServerSnapshot } from '../firebase/client'
+import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
-import { collection, deleteDoc, doc, onSnapshot, type Timestamp } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
 import { lazy, useEffect, useState } from 'react'
 import { AccountActions } from '../Account'
 import type { Invite } from '../model'
-import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, type TripEntry } from './data'
+import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
@@ -26,10 +28,10 @@ function Invites({ id, uid }: { id: string, uid: string }) {
   const [selected, setSelected] = useState('')
   const [message, setMessage] = useState('')
   const action = useAction()
-  useEffect(() => onSnapshot(collection(tripRef(id), 'invites'), snapshot => {
+  useEffect(() => watchQuery(collection(tripRef(id), 'invites'), tripRef(id).path + '/invites', snapshot => {
     const entries = snapshot.docs.map(snap => ({ code: snap.id, data: snap.data() as Invite }))
     setItems(entries.sort((a, b) => b.data.createdAt.toMillis() - a.data.createdAt.toMillis()))
-  }, onReadError(tripRef(id).path + '/invites', () => setFailed(true))), [id])
+  }, setFailed), [id])
   const link = inviteLink({ tripId: id, code: selected })
   async function shareLink() {
     try {
@@ -64,7 +66,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
 }
 
 function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<TripEntry>()
   const action = useAction()
   const online = useOnline()
   if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">此功能需要網路</p>
@@ -72,12 +74,12 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const owner = trip.ownerUid === user.uid
   return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
     <h1>{trip.name}</h1>
-    {editing ? <TripForm initial={trip} cancel={() => setEditing(false)} save={async details => {
-      await editTrip(trip.id, details); setEditing(false)
+    {editing ? <TripForm initial={editing} cancel={() => setEditing(undefined)} save={async details => {
+      await editTrip(trip.id, editing, details); setEditing(undefined)
     }} /> : <section><h2>行程設定</h2>
       <dl><dt>出發日期</dt><dd>{trip.startDate ?? '未定'}</dd><dt>結束日期</dt><dd>{trip.endDate ?? '未定'}</dd>
         <dt>備用時區</dt><dd>{trip.timezone}<br /><small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small></dd></dl>
-      <button onClick={() => setEditing(true)}>編輯行程</button>
+      <button onClick={() => setEditing(trip)}>編輯行程</button>
     </section>}
     <section><h2>成員（{trip.memberUids.length}／3）</h2>
       <ul className="members">{trip.memberUids.map(uid => {
@@ -107,30 +109,44 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
 function MemberView({ id, settings, user }: { id: string, settings: boolean, user: User }) {
   const [trip, setTrip] = useState<TripEntry | null>()
   const [visitError, setVisitError] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   useEffect(() => {
     let visited = !navigator.onLine
     let active = true
-    const stop = onSnapshot(tripRef(id), { includeMetadataChanges: true }, snap => {
-      if (snap.metadata.fromCache && navigator.onLine) return
+    const ref = tripRef(id)
+    const stop = watchSnapshots<DocumentSnapshot>(ref.path, (next, fail) =>
+      onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
       const data = snap.data({ serverTimestamps: 'estimate' }) as TripEntry | undefined
-      if (!data?.memberUids.includes(user.uid)) { setTrip(null); return }
+      if (!data?.memberUids.includes(user.uid)) return
       const entry = { ...data, id }
       setTrip(entry)
       if (!visited && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
         void recordVisit(entry, user.uid).catch(() => { if (active && navigator.onLine) setVisitError(true) })
       }
-    }, onReadError(tripRef(id).path, () => setTrip(null)))
+    }, setRetrying, {
+      missing: snap => !snap.get('memberUids')?.includes(user.uid),
+      verify: async () => {
+        // A denied document read alone cannot distinguish lost membership from
+        // failed attestation. An authorized, filtered server query can.
+        await ensureAppCheck(true)
+        const membership = query(trips, where('memberUids', 'array-contains', user.uid))
+        const result = await getDocsFromServer(membership)
+        if (!result.metadata.fromCache) receivedServerSnapshot()
+        return !result.metadata.fromCache && !result.metadata.hasPendingWrites && !result.docs.some(row => row.id === id)
+      },
+      lost: () => { setTrip(null); setRetrying(false) },
+    })
     return () => { active = false; stop() }
   }, [id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
-    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">正在讀取行程…</p>}</main>
-  return <>{visitError && <div className="visit-error" role="status">最後上線時間尚未同步。</div>}
+    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}</main>
+  return <>{(retrying || visitError) && <div className="visit-error" role="status">{retrying ? '正在重新連線…' : '最後上線時間尚未同步。'}</div>}
     {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id} trip={trip} uid={user.uid} MapView={TravelMap} />}
   </>
 }
 export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
-  return user ? <MemberView key={user.uid} id={id} settings={settings} user={user} /> : <main className="sheet">
+  return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} /> : <main className="sheet">
     <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
   </main>
 }

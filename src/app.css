@@ -246,3 +246,5 @@ body {
 
 .needs-network { opacity: .55; }
 .install-hint { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; z-index: 20; margin: 0 auto; width: fit-content; padding: .4rem .75rem; background: #fff3cb; color: #40340b; pointer-events: none; }
+.write-notices { position: fixed; top: env(safe-area-inset-top, 0); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
+.write-notices > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem; background: #fff3cb; color: #40340b; overflow-wrap: anywhere; }

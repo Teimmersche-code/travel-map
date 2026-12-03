@@ -11,7 +11,7 @@ export function useDays(tripId: string) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(0)
   useEffect(() => watchDays(tripId, (days, count) => { setDays(sortedDays(days)); setPending(count) },
-    () => setError('無法讀取天數，請確認網路與行程權限。')), [tripId])
+    retrying => setError(retrying ? '天數正在重新連線…' : '')), [tripId])
   return { days, error, pending }
 }
 

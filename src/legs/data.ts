@@ -1,5 +1,6 @@
-import { onReadError, observeResult } from '../firebase/diagnostics'
-import { collection, doc, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, Timestamp,
+import { watchQuery } from '../firebase/subscriptions'
+import { observeResult } from '../firebase/operations'
+import { collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, Timestamp,
   updateDoc, where, writeBatch, type DocumentReference } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Leg, LegOption, Segment } from '../model'
@@ -21,15 +22,15 @@ const legsRef = (id: string) => collection(tripRef(id), 'legs')
 const optionsRef = (id: string) => collection(tripRef(id), 'legOptions')
 export const legId = (from: string, to: string) => from + '_' + to
 
-export function watchLegs(id: string, receive: (legs: LegEntry[], pending: number) => void, fail: () => void) {
-  return onSnapshot(legsRef(id), { includeMetadataChanges: true }, snapshot => {
+export function watchLegs(id: string, receive: (legs: LegEntry[], pending: number) => void, status: (retrying: boolean) => void) {
+  return watchQuery(legsRef(id), legsRef(id).path, snapshot => {
     const legs = snapshot.docs.map(item => ({ ...item.data({ serverTimestamps: 'estimate' }) as Leg, id: item.id }))
     receive(legs, snapshot.docs.filter(item => item.metadata.hasPendingWrites).length)
-  }, onReadError(legsRef(id).path, fail))
+  }, status)
 }
 
-export function watchOptions(id: string, receive: (options: Options, pending: number) => void, fail: () => void) {
-  return onSnapshot(optionsRef(id), { includeMetadataChanges: true }, snapshot => {
+export function watchOptions(id: string, receive: (options: Options, pending: number) => void, status: (retrying: boolean) => void) {
+  return watchQuery(optionsRef(id), optionsRef(id).path, snapshot => {
     const options: Options = { valid: [], invalid: [] }
     for (const item of snapshot.docs) {
       const data = item.data({ serverTimestamps: 'estimate' })
@@ -39,7 +40,7 @@ export function watchOptions(id: string, receive: (options: Options, pending: nu
     options.valid.sort((a, b) => a.createdAt.seconds - b.createdAt.seconds ||
       a.createdAt.nanoseconds - b.createdAt.nanoseconds || a.id.localeCompare(b.id))
     receive(options, snapshot.docs.filter(item => item.metadata.hasPendingWrites).length)
-  }, onReadError(optionsRef(id).path, fail))
+  }, status)
 }
 
 export function saveLeg(id: string, uid: string, fromPlaceId: string, toPlaceId: string, draft: Draft) {

@@ -1,5 +1,5 @@
 import { useOnline } from './online'
-import { observeResult } from '../firebase/diagnostics'
+import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
 import { useState } from 'react'

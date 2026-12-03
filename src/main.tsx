@@ -1,5 +1,6 @@
 import { isStandalone } from './trips/invite'
 import { DiagnosticsPanel } from './firebase/DiagnosticsPanel'
+import { WriteNotices } from './firebase/WriteNotices'
 import { diagnosticsEnabled } from './firebase/diagnostics'
 import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -14,6 +15,10 @@ import './app.css'
 function App() {
   const account = useAccount()
   const user = account.user ?? null
+  return <><Content account={account} />{user && <WriteNotices uid={user.uid} />}</>
+}
+function Content({ account }: { account: ReturnType<typeof useAccount> }) {
+  const user = account.user ?? null
   const path = location.pathname
   const trip = /^\/trips\/([\w-]{1,128})(\/settings)?\/?$/.exec(path)
   const incoming = path.startsWith('/join/') ? parseInvitation(path.slice(6)) : undefined
@@ -26,7 +31,7 @@ function App() {
     {account.error && <p role="alert">{account.error}</p>}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? <><h1>帳號設定</h1>
-        {user && <a href="/?diag=1">開啟同步診斷</a>}
+        {user && <a href={diagnosticsEnabled ? '/?diag=0' : '/?diag=1'}>{diagnosticsEnabled ? '關閉同步診斷' : '開啟同步診斷'}</a>}
         {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
         <div className="bottom-actions"><AccountActions user={user} /></div></>
       : incoming ? <Join invitation={incoming} user={user} />

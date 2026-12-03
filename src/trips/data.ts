@@ -1,4 +1,4 @@
-import { observeResult } from '../firebase/diagnostics'
+import { observeResult } from '../firebase/operations'
 import type { User } from 'firebase/auth'
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer, limit,
@@ -22,11 +22,13 @@ export async function createTrip(user: User, details: Details) {
     memberAuth: { [uid]: 'google' }, memberLastSeen: { [uid]: serverTimestamp() },
     lastJoinCode: null, status: 'active', archivedAt: null, photosPurged: false,
     offlineRegions: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-  }))
+  }), '行程 ' + details.name)
 }
 
-export function editTrip(id: string, details: Details) {
-  return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...details, updatedAt: serverTimestamp() }))
+export function editTrip(id: string, original: Details, details: Details) {
+  const fields = Object.fromEntries(Object.entries(details).filter(([key, value]) => original[key as keyof Details] !== value))
+  if (!Object.keys(fields).length) return Promise.resolve()
+  return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...fields, updatedAt: serverTimestamp() }), '行程 ' + details.name)
 }
 
 export function joinTrip(id: string, code: string, user: User, name: string) {

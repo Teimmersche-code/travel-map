@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
 import { useOnline } from './online'
+import { registerWriteNames } from '../firebase/write-notices'
 import type { TripEntry } from './data'
 import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, type PlaceFields } from '../places/data'
 import { PlaceForm } from '../places/PlaceForm'
@@ -55,6 +56,21 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const online = useOnline()
   const editable = trip.status === 'active'
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
+  useEffect(() => registerWriteNames(path => {
+    const [, tripId, kind, id] = path.split('/')
+    if (tripId !== trip.id) return
+    if (!kind) return '行程 ' + trip.name
+    if (kind === 'places') return '地點 ' + (routes.placeById.get(id)?.name ?? id)
+    if (kind === 'days') return '天數 ' + (days?.find(day => day.id === id)?.title ?? id)
+    if (kind === 'legs') {
+      const [from, to] = id.split('_')
+      return '連線 ' + (routes.placeById.get(from)?.name ?? from) + ' → ' + (routes.placeById.get(to)?.name ?? to)
+    }
+    if (kind === 'legOptions') {
+      const leg = routes.connections.find(leg => routes.optionsFor(leg.id).some(option => option.id === id))
+      if (leg) return '方案 ' + routes.placeById.get(leg.fromPlaceId)?.name + ' → ' + routes.placeById.get(leg.toPlaceId)?.name + '（' + id + '）'
+    }
+  }), [trip, days, routes])
   const sketchLeg = sketch?.legId === routes.openLeg?.id && editable ? routes.openLeg : undefined
   const editing = !!mode || !!sketchLeg
   const startId = routes.start?.id
@@ -76,7 +92,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
     }))
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
-    () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
+    retrying => setPlaceError(retrying ? '地點正在重新連線…' : '')), [trip.id])
   useEffect(() => () => reverseRequest.current?.abort(), [trip.id])
   const openLegId = routes.openLeg?.id
   const revealConnection = useEffectEvent(() => {

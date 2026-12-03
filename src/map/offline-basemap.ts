@@ -80,7 +80,13 @@ export function monitorBasemap(map: TravelMap) {
     }
   }
   const offline = () => switchSource(true, true)
-  const online = () => switchSource(false)
+  const online = () => switchSource(false, true)
+  const visible = () => {
+    if (document.visibilityState !== 'visible') return
+    if (!navigator.onLine) offline()
+    else if (local) { clearTimeout(timer); if (!checking) void probe() }
+    else online()
+  }
   const changed = () => { archives = undefined; if (local) switchSource(true, true) }
   const sourceError = (event: { sourceId?: string; tile?: unknown }) => {
     if (local || event.sourceId !== 'openmaptiles') return
@@ -96,11 +102,13 @@ export function monitorBasemap(map: TravelMap) {
   map.on('sourcedata', success)
   window.addEventListener('offline', offline)
   window.addEventListener('online', online)
+  document.addEventListener('visibilitychange', visible)
   const stop = watchArchives(changed)
   return () => {
     mounted = false
     clearTimeout(timer); checking?.abort(); stop()
     map.off('style.load', sync); map.off('error', sourceError); map.off('sourcedata', success)
     window.removeEventListener('offline', offline); window.removeEventListener('online', online)
+    document.removeEventListener('visibilitychange', visible)
   }
 }
