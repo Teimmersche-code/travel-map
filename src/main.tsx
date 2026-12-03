@@ -26,6 +26,7 @@ function App() {
     {account.error && <p role="alert">{account.error}</p>}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? <><h1>帳號設定</h1>
+        {user && <a href="/?diag=1">開啟同步診斷</a>}
         {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
         <div className="bottom-actions"><AccountActions user={user} /></div></>
       : incoming ? <Join invitation={incoming} user={user} />

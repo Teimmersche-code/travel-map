@@ -3,7 +3,7 @@ import { onTokenChanged, type AppCheck } from 'firebase/app-check'
 export const diagnosticsEnabled = new URLSearchParams(location.search).get('diag') === '1'
 type Failure = { time: number; operation: '讀取' | '寫入'; code: string; path: string }
 type Lifetime = { seen: number; expires: number }
-let snapshot = { failures: [] as Failure[], lifetimes: [] as Lifetime[] }
+let snapshot = { failures: [] as Failure[], lifetimes: [] as Lifetime[], tokenFailure: undefined as { time: number; code: string } | undefined }
 const listeners = new Set<() => void>()
 export const getDiagnostics = () => snapshot
 export function subscribeDiagnostics(listener: () => void) {
@@ -23,6 +23,9 @@ export function observeTokens(check: AppCheck) {
       snapshot = { ...snapshot, lifetimes: [{ seen: Date.now(), expires }, ...snapshot.lifetimes].slice(0, 5) }
       notify()
     } catch { /* An unsuccessful exchange may return a placeholder. */ }
+  }, error => {
+    snapshot = { ...snapshot, tokenFailure: { time: Date.now(), code: 'code' in error ? String(error.code) : 'unknown' } }
+    notify()
   })
 }
 export function recordFailure(operation: Failure['operation'], path: string, error: unknown) {
