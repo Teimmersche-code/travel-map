@@ -436,6 +436,8 @@ const firebaseConfig = {
 
 - 2026-12-03：PR 5 階段 D 已完成部署前打包驗證。兩個過期來源已更新，Osmosis 0.49.2 合併耗時 4 分 37 秒。`salzburg` 為 10,086,006 bytes，續傳後的執行耗時 7 分 52 秒（Planetiler 2 分 7 秒，另有首次下載時間）；`berchtesgaden` 沿用同版合併檔，4,641,048 bytes，耗時 1 分 53 秒。隔離目錄以單一來源實打 `hallstatt` 得 1,085,085 bytes，耗時 1 分 15 秒；擴大範圍超過 50 MB 時中止，核對前版清單及檔案 SHA-256 均相同。三次成功打包皆使用 `-NoDeploy`。新增[遠端打包手冊](remote-rebuild.md)，已確認 Firebase CLI 使用 `travel-map-ba5ce` 且專案為 ACTIVE；部署待核准。
 
+- 2026-12-03：PR 5 階段 G。鎖定 PMTiles 4.5.0，單一 MapLibre 來源逐圖磚選取涵蓋範圍內最新的本機檔案，無圖磚時再試其他檔案；範圍外留白。線上來源清單失敗或圖磚連續失敗三次時切換，每 30 秒用目前地圖中心的一張圖磚確認可恢復。Windows Chrome 本機預覽與 Emulator 使用兩張本次打包的檔案，離線冷啟動可看行程、詳情、連線及[交界](screenshots/pr5/chrome-offline-border.png)；即使其中一張已移出行程仍可顯示。Chrome 模擬只有線上底圖無法連線時，交界截圖與離線時 SHA-256 相同；解除後觀察到 9 個不同線上圖磚成功回應。一般操作 31 筆請求中 `/tiles/` 為 0 筆，手動開啟管理並下載後清單 1 筆、地圖 2 筆。[行程畫面](screenshots/pr5/chrome-offline-trip.png) · [請求紀錄](screenshots/pr5/chrome-network.png)。建置、App 60/60、Rules 27/27、Worker 20/20 通過；iPhone 待測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
