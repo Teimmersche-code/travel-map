@@ -422,6 +422,8 @@ const firebaseConfig = {
 
 - 2026-12-03：依擁有者核准，將 PR 4b 修正 2 的 `78a9ccc` 僅部署 Firebase Hosting 至 `travel-map-ba5ce`。此提交與審查通過的 `0a201af` 只有 STATUS 文件差異。部署前正式建置、App 56/56、Worker 20/20 通過。部署後以 SHA-256 核對正式站 37 個 HTTPS 網址，涵蓋 7 個 App 入口、28 筆預快取項目、Service Worker、Workbox 與按需載入檔案，皆與本機建置一致。待擁有者進行電腦與 iPhone 主畫面 App 續測。[正式站](https://travel-map-ba5ce.web.app/) · [PR #9](https://github.com/Teimmersche-code/travel-map/pull/9)
 
+- 2026-12-03：PR 5 階段 A 診斷版。Windows Chrome 正式站已開啟「測試行程」，切到其他分頁開始背景測試。程式確認行程訂閱收到錯誤就清除畫面，連線寫入錯誤訊息又屬於會卸載的行程元件。觸發拒絕的伺服器原因仍待實測。新增 `?diag=1` 診斷面板，保留最近 20 筆讀寫錯誤的時間、代碼及路徑，遮蔽邀請碼，並顯示 App Check 最近收到有效 token 的時間與到期時間。建置與 56 項 App 測試通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

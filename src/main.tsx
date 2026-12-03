@@ -1,3 +1,5 @@
+import { DiagnosticsPanel } from './firebase/DiagnosticsPanel'
+import { diagnosticsEnabled } from './firebase/diagnostics'
 import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, useAccount } from './Account'
@@ -34,5 +36,5 @@ function App() {
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
 } else {
-  createRoot(document.getElementById('root')!).render(<App />)
+  createRoot(document.getElementById('root')!).render(<><App />{diagnosticsEnabled && <DiagnosticsPanel />}</>)
 }

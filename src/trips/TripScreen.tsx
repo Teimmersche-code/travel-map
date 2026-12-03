@@ -1,3 +1,4 @@
+import { onReadError, observeResult } from '../firebase/diagnostics'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, onSnapshot, type Timestamp } from 'firebase/firestore'
 import { lazy, useEffect, useState } from 'react'
@@ -27,7 +28,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
   useEffect(() => onSnapshot(collection(tripRef(id), 'invites'), snapshot => {
     const entries = snapshot.docs.map(snap => ({ code: snap.id, data: snap.data() as Invite }))
     setItems(entries.sort((a, b) => b.data.createdAt.toMillis() - a.data.createdAt.toMillis()))
-  }, () => setFailed(true)), [id])
+  }, onReadError(tripRef(id).path + '/invites', () => setFailed(true))), [id])
   const link = inviteLink({ tripId: id, code: selected })
   async function shareLink() {
     try {
@@ -53,7 +54,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
       <div className="buttons">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
         <button onClick={() => { setSelected(code); setMessage('') }}>顯示連結</button>}
         <button disabled={action.busy} onClick={() => void action.run(async () => {
-          await deleteDoc(doc(tripRef(id), 'invites', code))
+          await observeResult('寫入', doc(tripRef(id), 'invites', code).path, deleteDoc(doc(tripRef(id), 'invites', code)))
           if (selected === code) setSelected('')
         }, '撤銷失敗，請重試。')}>撤銷邀請</button></div>
     </li>)}</ul>
@@ -115,7 +116,7 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
         visited = true
         void recordVisit(entry, user.uid).catch(() => { if (active && navigator.onLine) setVisitError(true) })
       }
-    }, () => setTrip(null))
+    }, onReadError(tripRef(id).path, () => setTrip(null)))
     return () => { active = false; stop() }
   }, [id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>

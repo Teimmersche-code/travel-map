@@ -1,3 +1,4 @@
+import { observeTokens } from './diagnostics'
 import { initializeApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import {
@@ -18,10 +19,11 @@ const app = initializeApp(useEmulators
   : firebaseConfig)
 
 if (!useEmulators) {
-  initializeAppCheck(app, {
+  const check = initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
     isTokenAutoRefreshEnabled: true,
   })
+  observeTokens(check)
 }
 
 export const auth = initializeAuth(app, {

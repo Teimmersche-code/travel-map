@@ -1,3 +1,4 @@
+import { onReadError, observeResult } from '../firebase/diagnostics'
 import {
   collection, doc, getDocsFromServer, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
@@ -12,7 +13,7 @@ const dayRef = (tripId: string, id: string) => doc(daysRef(tripId), id)
 export function watchDays(tripId: string, receive: (days: DayEntry[], pending: number) => void, fail: () => void) {
   return onSnapshot(daysRef(tripId), { includeMetadataChanges: true }, snapshot => receive(snapshot.docs.map(item => ({
     ...item.data() as Day, id: item.id,
-  })), snapshot.docs.filter(item => item.metadata.hasPendingWrites).length), fail)
+  })), snapshot.docs.filter(item => item.metadata.hasPendingWrites).length), onReadError(daysRef(tripId).path, fail))
 }
 
 export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced?: DayEntry) {
@@ -22,24 +23,24 @@ export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced
       ...(day.color !== existing.color && { color: day.color }),
       ...(day.date !== existing.date && { date: day.date }),
     }
-    return Object.keys(fields).length ? updateDoc(dayRef(tripId, existing.id), fields) : Promise.resolve()
+    return Object.keys(fields).length ? observeResult('寫入', dayRef(tripId, existing.id).path, updateDoc(dayRef(tripId, existing.id), fields)) : Promise.resolve()
   }
-  if (!displaced) return setDoc(doc(daysRef(tripId)), day)
+  if (!displaced) return observeResult('寫入', daysRef(tripId).path, setDoc(doc(daysRef(tripId)), day))
   const batch = writeBatch(db)
   if (existing) batch.update(dayRef(tripId, existing.id), { date: day.date })
   else batch.set(doc(daysRef(tripId)), day)
   batch.update(dayRef(tripId, displaced.id), { date: existing?.date ?? null })
-  return batch.commit()
+  return observeResult('寫入', daysRef(tripId).path, batch.commit())
 }
 
 export function dayPlaces(tripId: string, id: string) {
-  return getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', id)))
+  return observeResult('讀取', tripRef(tripId).path + '/places', getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', id))))
 }
 
 export async function deleteDay(tripId: string, id: string, uid: string, places: Awaited<ReturnType<typeof dayPlaces>>) {
   const [current, candidates] = await Promise.all([
     dayPlaces(tripId, id),
-    getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', null))),
+    observeResult('讀取', tripRef(tripId).path + '/places', getDocsFromServer(query(collection(tripRef(tripId), 'places'), where('dayId', '==', null)))),
   ])
   const confirmed = new Set(places.docs.map(item => item.id))
   if (current.size !== confirmed.size || current.docs.some(item => !confirmed.has(item.id))) {
@@ -47,7 +48,7 @@ export async function deleteDay(tripId: string, id: string, uid: string, places:
   }
   const order = candidates.docs.reduce((max, item) => Math.max(max, (item.data() as Place).order), -1)
   const ref = dayRef(tripId, id)
-  await runTransaction(db, async transaction => {
+  await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
     const [day, ...affected] = await Promise.all([transaction.get(ref), ...current.docs.map(item => transaction.get(item.ref))])
     if (!day.exists()) return
     if (affected.some(item => item.get('dayId') !== id)) throw new Error('places-changed')
@@ -56,5 +57,5 @@ export async function deleteDay(tripId: string, id: string, uid: string, places:
       transaction.update(item.ref, { dayId: null, order: order + index + 1, updatedAt: serverTimestamp(), updatedBy: uid })
     })
     transaction.delete(ref)
-  })
+  }))
 }
