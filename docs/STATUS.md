@@ -458,6 +458,8 @@ const firebaseConfig = {
   - 修正後首次上線故意讓指令碼失敗，2.35 秒後收到伺服器寫入確認。另將 IndexedDB 的憑證標為過期，再模擬指令碼失敗及換發請求逾時，22.42 秒後收到寫入確認。兩次皆留在原頁，並從伺服器讀回新備註。診斷保留指令碼失敗、換發逾時、復原與伺服器快照時間。[指令碼失敗診斷](screenshots/pr5/chrome-app-check-fixed.png) · [換發逾時診斷](screenshots/pr5/chrome-app-check-timeout.png)
   - 建置、App 64/64、Worker 20/20 通過。隔離自動化 Chrome 向正式 App Check 服務發出的探測，現行版及候選版均收到 HTTP 403（`App attestation failed`）。正式憑證與 iPhone 雙裝置驗收待確認。部署待擁有者核准；`dist/tiles` 已逐檔比對正式站 manifest、`salzburg.pmtiles`、`berchtesgaden.pmtiles` 的 SHA-256，兩份地圖也通過大小及 PMTiles v3 檔頭檢查。
 
+- 2026-12-04：經擁有者核准，PR 5 修正 1（`da17134`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。正式頻道版本為 `4709e7552699b16c`。已從正式站讀回 manifest，確認列出 `salzburg`（10,086,006 bytes）與 `berchtesgaden`（4,641,048 bytes），兩個 PMTiles 與 manifest 的 SHA-256 均符合部署前檔案。正式站 `?diag=1` 首頁、主程式與 Service Worker 的 SHA-256 也符合本機建置。iPhone 實機待驗收。[正式站 manifest](https://travel-map-ba5ce.web.app/tiles/manifest.json)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
