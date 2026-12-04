@@ -510,6 +510,8 @@ const firebaseConfig = {
 
 - 2026-12-04：經擁有者核准，將 PR 6 由 `pr6-photos` 的 `96be7b8`（修正 1 程式提交 `99227c0`）部署至 `travel-map-ba5ce` 的 Firebase Hosting、Firestore Rules 與索引。部署前正式建置及 Rules Emulator 35/35 通過。以 `firebase hosting:channel:list` 核對正式頻道版本為 `b57836ae66223b63`。部署後對正式站完整 GET `/tiles/salzburg.pmtiles`（10,086,006 bytes）及 `/tiles/berchtesgaden.pmtiles`（4,641,048 bytes），兩檔均回 HTTP 200，長度、PMTiles v3 檔頭和 SHA-256 均與發布包相符。另比對 manifest、首頁、主程式、CSS 與 Service Worker 的 SHA-256。以 `firebase firestore:indexes --project travel-map-ba5ce --json` 讀回正式 `(default)` 資料庫，確認已有 `photos.data` 的 `indexes: []` 索引豁免。[正式站底圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
+- 2026-12-05：PR 7a 階段 A 完成。擁有者可封存及取消封存；行程封存後顯示唯讀提示，保留檢視，停用編輯、查詢、成員管理與離線地圖清單修改。Rules 限制封存欄位與伺服器時間，離線地圖管理標示僅封存行程使用的可刪除檔案。正式建置、App 88/88、Firestore Emulator 36/36 通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

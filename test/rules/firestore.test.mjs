@@ -333,6 +333,33 @@ test('members can edit trip details and active subcollections', async () => {
   await assertFails(setDoc(invite(login(owner), thirdCode), makeInvite()))
   await assertFails(join(outsider, otherCode))
 })
+test('only the owner may archive or unarchive a trip with the required timestamps', async () => {
+  await join()
+  const ref = trip(login(owner))
+  const memberRef = trip(login(guest))
+  const archive = { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }
+  const unarchive = { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }
+  await assertFails(updateDoc(memberRef, archive))
+  await assertFails(updateDoc(ref, { ...archive, name: '改名' }))
+  await assertFails(updateDoc(ref, { ...archive, photosPurged: true }))
+  await assertFails(updateDoc(ref, { ...archive, archivedAt: Timestamp.fromMillis(0) }))
+  await assertFails(updateDoc(ref, { ...archive, updatedAt: Timestamp.fromMillis(0) }))
+  await assertSucceeds(updateDoc(ref, archive))
+  const archived = (await getDoc(memberRef)).data()
+  assert.equal(archived.status, 'archived')
+  assert(archived.archivedAt.isEqual(archived.updatedAt))
+  await assertFails(updateDoc(ref, archive))
+  await assertFails(deleteDoc(ref))
+  await assertFails(updateDoc(memberRef, { ['memberLastSeen.' + guest]: serverTimestamp() }))
+  await assertFails(updateDoc(memberRef, { ['memberAuth.' + guest]: 'google' }))
+  await assertFails(updateDoc(memberRef, unarchive))
+  await assertFails(updateDoc(ref, { ...unarchive, archivedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ref, { ...unarchive, name: '改名' }))
+  await assertSucceeds(updateDoc(ref, unarchive))
+  assert.equal((await getDoc(memberRef)).get('archivedAt'), null)
+  await assertSucceeds(updateDoc(memberRef, { ['memberAuth.' + guest]: 'google' }))
+})
+
 test('only the active owner may change up to ten offline regions with a server timestamp', async () => {
   await join()
   await issue(otherCode)

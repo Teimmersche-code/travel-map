@@ -8,6 +8,7 @@ import { auth, db } from '../firebase/client'
 import { deleteTripCascade } from '../firebase/cascade'
 import type { Trip } from '../model'
 import { newCode } from './invite'
+import { offlineHint } from './online'
 
 export const trips = collection(db, 'trips')
 export const tripRef = (id: string) => doc(trips, id)
@@ -36,6 +37,17 @@ export function editTrip(id: string, original: Details, details: Details) {
   return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...fields, updatedAt: serverTimestamp() }), '行程 ' + details.name)
 }
 
+export async function setTripArchived(trip: TripEntry, archived: boolean) {
+  if (!navigator.onLine) throw new Error(offlineHint)
+  const ref = tripRef(trip.id)
+  await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
+    const status = (await transaction.get(ref)).get('status')
+    const next = archived ? 'archived' : 'active'
+    if (status === next) return
+    transaction.update(ref, { status: next, archivedAt: archived ? serverTimestamp() : null, updatedAt: serverTimestamp() })
+  }), '行程 ' + trip.name)
+}
+
 export function joinTrip(id: string, code: string, user: User, name: string) {
   const ref = tripRef(id)
   const batch = writeBatch(db)
@@ -55,12 +67,13 @@ export function removeMember(id: string, uid: string) {
 
 const day = 86400000
 export async function recordVisit(trip: TripEntry, uid: string) {
-  if (!navigator.onLine || Date.now() - trip.memberLastSeen[uid].toMillis() <= day) return
+  if (trip.status !== 'active' || !navigator.onLine || Date.now() - trip.memberLastSeen[uid].toMillis() <= day) return
   // Transactions require a live server and retry against a fresh read on concurrent visits.
   const ref = tripRef(trip.id)
   await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
-    const seen = (await transaction.get(ref)).get(new FieldPath('memberLastSeen', uid)) as Timestamp | undefined
-    if (navigator.onLine && seen && Date.now() - seen.toMillis() > day) {
+    const current = await transaction.get(ref)
+    const seen = current.get(new FieldPath('memberLastSeen', uid)) as Timestamp | undefined
+    if (navigator.onLine && current.get('status') === 'active' && seen && Date.now() - seen.toMillis() > day) {
       transaction.update(ref, new FieldPath('memberLastSeen', uid), serverTimestamp())
     }
   }))

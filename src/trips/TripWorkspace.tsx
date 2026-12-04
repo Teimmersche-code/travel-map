@@ -216,11 +216,11 @@ export function TripWorkspace({ trip, uid, MapView }: {
   }
   return <main className={'trip-workspace' + (expanded ? '' : ' panel-collapsed')}>
     <aside ref={panel} className="trip-panel" aria-label="行程安排">
-      <header><a href="/">我的行程</a><h1>{trip.name}</h1>{online ? <a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
-        : <button className="needs-network" aria-disabled="true" onClick={() => setMessage(offlineHint)}>行程設定</button>}
+      <header><a href="/">我的行程</a><h1>{trip.name}</h1><a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
         <button className="panel-toggle" aria-expanded={expanded} aria-controls="trip-panel-content"
           onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>
       </header>
+      {!editable && <p role="status">已封存（唯讀）</p>}
       {error && <p role="alert">{error}</p>}
       {placeError && <p role="alert">{placeError}</p>}
       {routes.error && <p role="alert">{routes.error}</p>}
