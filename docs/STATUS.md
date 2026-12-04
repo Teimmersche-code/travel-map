@@ -467,6 +467,8 @@ const firebaseConfig = {
   - 同步診斷預設關閉。已登入時可從帳號設定頁底部的小字連結開啟。單元測試確認關閉期間無診斷紀錄及本機儲存寫入，Chrome 驗證預設無診斷面板、開啟後跨頁保留，`?diag=0` 關閉並清除已存紀錄。
   - `npm run build`、App 68/68、Worker 20/20 通過。`dist/tiles` 保留 manifest 與兩份 PMTiles，大小、PMTiles v3 檔頭與上一版正式檔案的 SHA-256 已核對。等待擁有者核准 Hosting 部署，iPhone 實機待複驗。
 
+- 2026-12-04 17:59:46（臺北時間）：經擁有者核准，PR 5 修正 2（`0237532`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。正式頻道版本為 `fcd2d226ebd4d6b5`。部署後從正式站讀回 manifest，確認列出 `salzburg`（10,086,006 bytes）與 `berchtesgaden`（4,641,048 bytes）。manifest、兩份 PMTiles、首頁、主程式、CSS 與 Service Worker 的 SHA-256 均符合本機發布檔案，兩份地圖也通過 PMTiles v3 檔頭檢查。iPhone 實機待複驗。[正式站 manifest](https://travel-map-ba5ce.web.app/tiles/manifest.json)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
