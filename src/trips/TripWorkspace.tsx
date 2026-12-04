@@ -1,5 +1,5 @@
 import { listStored, watchArchives } from '../offline/storage'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
 import { offlineHint, useNetworkMessage, useOnline } from './online'
@@ -17,8 +17,11 @@ import { PlaceTransport } from '../legs/PlaceTransport'
 import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
 import { visibleRoutes } from '../map/route-features'
+import { PlacePhotos } from '../photos/PlacePhotos'
+import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
 
 const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
+const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
@@ -38,6 +41,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [message, setMessage] = useNetworkMessage()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
+  const [cachedPendingPhotos, setCachedPendingPhotos] = useState<string[]>([])
+  const writingPhotos = useSyncExternalStore(subscribePendingPhotoPaths, getPendingPhotoPaths)
   const [placeError, setPlaceError] = useState('')
   const [placeId, setPlaceId] = useState<string>()
   const [focus, setFocus] = useState<MapFocus>()
@@ -53,9 +58,13 @@ export function TripWorkspace({ trip, uid, MapView }: {
     return () => { current = false; stop() }
   }, [])
   const [mapsOpen, setMapsOpen] = useState(false)
+  const [prepareOpen, setPrepareOpen] = useState(false)
   const online = useOnline()
   const editable = trip.status === 'active'
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
+  const pendingPhotos = new Set(cachedPendingPhotos)
+  for (const path of writingPhotos) if (path.startsWith(`${uid}/trips/${trip.id}/`)) pendingPhotos.add(path.slice(uid.length + 1))
+  const pendingChanges = pending + pendingDays + routes.pending + pendingPhotos.size
   useEffect(() => registerWriteNames(path => {
     const [, tripId, kind, id] = path.split('/')
     if (tripId !== trip.id) return
@@ -215,8 +224,14 @@ export function TripWorkspace({ trip, uid, MapView }: {
       {error && <p role="alert">{error}</p>}
       {placeError && <p role="alert">{placeError}</p>}
       {routes.error && <p role="alert">{routes.error}</p>}
-      <button onClick={() => setMapsOpen(value => !value)} aria-expanded={mapsOpen}>離線地圖</button>
+      <div className="buttons">
+        <button onClick={() => setMapsOpen(value => !value)} aria-expanded={mapsOpen}>離線地圖</button>
+        <button className={!online ? 'needs-network' : ''} aria-disabled={!online} aria-expanded={prepareOpen}
+          onClick={() => networkAction(() => setPrepareOpen(true))}>準備離線</button>
+      </div>
       {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
+      {prepareOpen && <Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
+        owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense>}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
       {days && !editing && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
@@ -270,9 +285,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
         {place && !startId && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
           location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
-          remove={() => networkAction(() => {
-            if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
-          })}>
+          remove={() => deletePlaceWithRoutes(trip.id, place.id)}>
+          <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
+            owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />
           <PlaceTransport place={place} days={days} routes={routes} editable={editable} open={openConnection} />
         </PlaceDetails>}
         <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
@@ -292,8 +307,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
           if (leg && routes.openId !== id) openConnection(leg)
         }} />
       </Suspense>}
-      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pending + pendingDays + routes.pending ?
-        ` · 有 ${pending + pendingDays + routes.pending} 筆未同步變更` : ''}</span>
+      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pendingChanges ?
+        ` · 有 ${pendingChanges} 筆未同步變更` : ''}</span>
     </div>
   </main>
 }

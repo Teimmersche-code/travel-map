@@ -2,6 +2,7 @@ import { onSnapshot, type Query, type QuerySnapshot, type SnapshotMetadata } fro
 import { onNetworkReady, receivedServerSnapshot } from './client'
 import { recordFailure } from './diagnostics'
 import { retryDelay } from './reconnect'
+import { trackServerReadiness } from './server-readiness'
 
 type Snapshot = { metadata: SnapshotMetadata }
 type Listener<T> = (next: (value: T) => void, fail: (error: unknown) => void) => () => void
@@ -17,10 +18,12 @@ export function watchSnapshots<T extends Snapshot>(
   let generation = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
+  const ready = trackServerReadiness(path)
   function attach() {
     clearTimeout(timer)
     const current = ++generation
     unsubscribe?.()
+    ready(false)
     async function recover(checkAccess: boolean) {
       if (generation !== current) return
       failed = true
@@ -46,6 +49,7 @@ export function watchSnapshots<T extends Snapshot>(
       if (!value.metadata.fromCache) {
         receivedServerSnapshot()
         if (!value.metadata.hasPendingWrites && access?.missing(value)) {
+          ready(false)
           unsubscribe?.()
           void recover(true)
           return
@@ -55,15 +59,17 @@ export function watchSnapshots<T extends Snapshot>(
         status(false)
       } else if (failed && !value.metadata.hasPendingWrites) return
       receive(value)
+      ready(!value.metadata.fromCache && !value.metadata.hasPendingWrites)
     }, error => {
       if (generation !== current) return
+      ready(false)
       recordFailure('讀取', path, error)
       void recover((error as {code?: string})?.code === 'permission-denied')
     })
   }
   const stopReady = onNetworkReady(() => { if (failed) attach() })
   attach()
-  return () => { ++generation; clearTimeout(timer); unsubscribe?.(); stopReady() }
+  return () => { ++generation; clearTimeout(timer); unsubscribe?.(); stopReady(); ready(false) }
 }
 
 export function watchQuery(

@@ -20,7 +20,11 @@ function previousEvents(): EventEntry[] {
 }
 type Failure = { time: number; operation: '讀取' | '寫入'; code: string; path: string }
 type Lifetime = { seen: number; expires: number }
-let snapshot = { failures: [] as Failure[], lifetimes: [] as Lifetime[], tokenFailure: undefined as { time: number; code: string } | undefined, events: diagnosticsEnabled ? previousEvents() : [] }
+let snapshot = {
+  failures: [] as Failure[], lifetimes: [] as Lifetime[], tokenFailure: undefined as { time: number; code: string } | undefined,
+  events: diagnosticsEnabled ? previousEvents() : [], photoDownloads: new Map<string, number>(),
+  latestPhotoUpload: undefined as { bytes: number; width: number; height: number } | undefined,
+}
 const listeners = new Set<() => void>()
 export const getDiagnostics = () => snapshot
 export function subscribeDiagnostics(listener: () => void) {
@@ -28,6 +32,20 @@ export function subscribeDiagnostics(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 function notify() { listeners.forEach(listener => listener()) }
+
+export function recordPhotoDownload(place: string, count: number) {
+  if (!diagnosticsEnabled) return
+  const photoDownloads = new Map(snapshot.photoDownloads)
+  photoDownloads.set(place, (photoDownloads.get(place) ?? 0) + count)
+  snapshot = { ...snapshot, photoDownloads }
+  notify()
+}
+
+export function recordPhotoUpload(bytes: number, width: number, height: number) {
+  if (!diagnosticsEnabled) return
+  snapshot = { ...snapshot, latestPhotoUpload: { bytes, width, height } }
+  notify()
+}
 
 export function recordEvent(message: string) {
   if (!diagnosticsEnabled) return

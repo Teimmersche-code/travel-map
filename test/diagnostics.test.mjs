@@ -34,10 +34,12 @@ test('diagnostics default to off and never write to storage while disabled', asy
   const unsubscribe = diagnostic.subscribeDiagnostics(updated)
   diagnostic.recordEvent('online')
   diagnostic.recordFailure('寫入', 'trips/fictional', { code: 'permission-denied' })
+  diagnostic.recordPhotoDownload('fictional-place', 4)
+  diagnostic.recordPhotoUpload(930, 32, 32)
   diagnostic.observeTokens(null)
   unsubscribe()
   assert.deepEqual(diagnostic.getDiagnostics(), {
-    events: [], failures: [], lifetimes: [], tokenFailure: undefined,
+    events: [], failures: [], lifetimes: [], tokenFailure: undefined, photoDownloads: new Map(), latestPhotoUpload: undefined,
   })
   assert.equal(updated.mock.callCount(), 0)
   assert.deepEqual(changes, [])
@@ -49,10 +51,17 @@ test('diag=1 preserves diagnostics across loads and diag=0 clears the saved data
   const enabled = await load('?diag=1')
   assert.equal(enabled.diagnosticsEnabled, true)
   enabled.recordEvent('online')
+  enabled.recordPhotoDownload('fictional-place', 4)
+  enabled.recordPhotoDownload('fictional-place', 1)
+  enabled.recordPhotoUpload(930, 32, 32)
+  assert.equal(enabled.getDiagnostics().photoDownloads.get('fictional-place'), 5)
+  assert.deepEqual(enabled.getDiagnostics().latestPhotoUpload, { bytes: 930, width: 32, height: 32 })
   assert.equal(values.get(key), '1')
   const next = await load()
   assert.equal(next.diagnosticsEnabled, true)
   assert.deepEqual(next.getDiagnostics().events.map(event => event.message), ['online'])
+  assert.equal(next.getDiagnostics().photoDownloads.size, 0)
+  assert.equal(next.getDiagnostics().latestPhotoUpload, undefined)
 
   changes.length = 0
   const disabled = await load('?diag=0')

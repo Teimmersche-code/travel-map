@@ -67,6 +67,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
 
 function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const [editing, setEditing] = useState<TripEntry>()
+  const [deleted, setDeleted] = useState<number>()
   const action = useAction()
   const online = useOnline()
   if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">{offlineHint}</p>
@@ -97,11 +98,16 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
       })}</ul>
     </section>
     {owner && <><Invites id={trip.id} uid={user.uid} />
-      <button className="danger" disabled={action.busy} onClick={() => {
-        if (window.confirm('確定永久刪除「' + trip.name + '」與所有邀請？')) {
-          void action.run(async () => { await deleteTrip(trip.id); location.replace('/') }, '刪除失敗，請連網後重試。')
+      {trip.status === 'active' && <button className="danger" disabled={action.busy} onClick={() => {
+        if (window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) {
+          setDeleted(0)
+          void action.run(async () => {
+            try { await deleteTrip(trip.id, setDeleted); location.replace('/') }
+            finally { setDeleted(undefined) }
+          }, '刪除未完成，請連網後再次刪除剩下的資料。')
         }
-      }}>刪除行程</button></>}
+      }}>刪除行程</button>}
+      {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</>}
     {action.error && <p role="alert">{action.error}</p>}
   </main>
 }

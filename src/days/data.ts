@@ -1,11 +1,11 @@
 import { watchQuery } from '../firebase/subscriptions'
 import { observeResult } from '../firebase/operations'
 import {
-  collection, doc, getDocsFromServer, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, doc, getDocsFromServer, query, runTransaction, serverTimestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Day, Place } from '../model'
-import { tripRef } from '../trips/data'
+import { markTripChildCreated, tripRef } from '../trips/data'
 import type { DayEntry } from './schedule'
 
 const daysRef = (tripId: string) => collection(tripRef(tripId), 'days')
@@ -26,12 +26,14 @@ export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced
     }
     return Object.keys(fields).length ? observeResult('寫入', dayRef(tripId, existing.id).path, updateDoc(dayRef(tripId, existing.id), fields)) : Promise.resolve()
   }
-  if (!displaced) return observeResult('寫入', daysRef(tripId).path, setDoc(doc(daysRef(tripId)), day), '天數 ' + day.title)
   const batch = writeBatch(db)
   if (existing) batch.update(dayRef(tripId, existing.id), { date: day.date })
-  else batch.set(doc(daysRef(tripId)), day)
-  batch.update(dayRef(tripId, displaced.id), { date: existing?.date ?? null })
-  return observeResult('寫入', daysRef(tripId).path, batch.commit(), '天數 ' + day.title + '、' + displaced.title)
+  else {
+    batch.set(doc(daysRef(tripId)), day)
+    markTripChildCreated(batch, tripId)
+  }
+  if (displaced) batch.update(dayRef(tripId, displaced.id), { date: existing?.date ?? null })
+  return observeResult('寫入', daysRef(tripId).path, batch.commit(), '天數 ' + day.title + (displaced ? '、' + displaced.title : ''))
 }
 
 export function dayPlaces(tripId: string, id: string) {

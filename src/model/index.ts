@@ -63,6 +63,7 @@ export interface Photo {
   order: number
   createdAt: Timestamp
   createdBy: string
+  updatedAt: Timestamp
 }
 export const segmentModes = ['walk', 'tram', 'bus', 'metro', 'train', 'other'] as const
 export interface Segment {
