@@ -1,3 +1,5 @@
+import { offlineHint, useNetworkMessage, useOnline } from './online'
+import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
 import { useState } from 'react'
@@ -8,9 +10,10 @@ import { inviteText, isStandalone, parseInvitation, type Invitation } from './in
 import { useAction } from './ui'
 
 export function InviteEntry() {
+  const online = useOnline()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useNetworkMessage()
   const invite = parseInvitation(value)
   async function paste() {
     setOpen(true)
@@ -22,7 +25,7 @@ export function InviteEntry() {
     } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
   }
   return <section className="invite-entry">
-    <button onClick={() => void paste()}>我有邀請碼</button>
+    <button className={online ? undefined : 'needs-network'} onClick={() => online ? void paste() : setMessage(offlineHint)}>我有邀請碼</button>
     {message && <p role="alert">{message}</p>}
     {open && <form onSubmit={event => {
       event.preventDefault()
@@ -38,6 +41,7 @@ export function InviteEntry() {
 
 const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟旅遊地圖。'
 export function Join({ invitation, user }: { invitation: Invitation, user: User | null }) {
+  const online = useOnline()
   const standalone = isStandalone()
   const [name, setName] = useState(user?.displayName?.slice(0, 60) ?? '')
   const [confirmed, setConfirmed] = useState(false)
@@ -47,13 +51,14 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
+    if (!navigator.onLine) { action.setError(offlineHint); return }
     if (!confirmed || !name.trim() || (!google && !isStandalone())) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
     try {
       await joinTrip(invitation.tripId, invitation.code, current, name.trim())
     } catch (reason) {
       // A retried submission may already have reached Firestore.
-      const existing = await getDocFromServer(tripRef(invitation.tripId)).catch(() => null)
+      const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)
       if (!existing?.data()?.memberUids.includes(current.uid)) {
         if (reason && typeof reason === 'object' && 'code' in reason && reason.code === 'permission-denied') {
           action.setError('這個邀請已被使用或已失效，請向擁有者索取新的邀請連結')
@@ -87,7 +92,7 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
       {google && <p>將以 {user.displayName ?? 'Google 帳號'} 加入。</p>}
       <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
-      <button className="primary" disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
+      <button className={online ? "primary" : "needs-network"} disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
       {action.error && <p role="alert">{action.error}</p>}
     </form>}
   </>

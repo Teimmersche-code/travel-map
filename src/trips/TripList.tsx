@@ -1,5 +1,7 @@
+import { offlineHint, useNetworkMessage, useOnline } from './online'
+import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
-import { onSnapshot, query, where } from 'firebase/firestore'
+import { query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { AccountActions } from '../Account'
 import { canCreate, createTrip, trips, type TripEntry } from './data'
@@ -17,11 +19,12 @@ function tripGroup(trip: TripEntry, today: string) {
 function MembersTrips({ user }: { user: User }) {
   const [rows, setRows] = useState<TripEntry[]>()
   const [error, setError] = useState(false)
+  const online = useOnline()
+  const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
-  useEffect(() => onSnapshot(query(trips, where('memberUids', 'array-contains', user.uid)), { includeMetadataChanges: true }, snapshot => {
-    if (snapshot.metadata.fromCache && navigator.onLine) return
+  useEffect(() => watchQuery(query(trips, where('memberUids', 'array-contains', user.uid)), trips.path, snapshot => {
     setRows(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TripEntry)).filter(row => row.status === 'active'))
-  }, () => { setRows([]); setError(true) }), [user.uid])
+  }, setError), [user.uid])
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
   const sorted = rows?.slice().sort((a, b) => tripGroup(a, today) - tripGroup(b, today)
     || (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
@@ -30,11 +33,13 @@ function MembersTrips({ user }: { user: User }) {
     location.assign('/trips/' + ref.id + '/settings')
   }} /></>
   return <><h1>我的行程</h1>
-    {error ? <p role="alert">無法讀取行程，請重新開啟頁面。</p> : !sorted ? <p role="status">正在讀取行程…</p>
+    {notice && <p role="status">{notice}</p>}
+    {error && <p role="status">正在重新連線…</p>}
+    {!sorted ? <p role="status">正在讀取行程…</p>
       : sorted.length ? <ul className="trip-list">{sorted.map(trip => <li key={trip.id}>
         <a href={'/trips/' + trip.id}><strong>{trip.name}</strong><span>{dateRange(trip)}</span></a>
       </li>)}</ul> : <p>目前沒有已加入的行程。</p>}
-    <div className="bottom-actions">{canCreate(user) && <button className="primary" onClick={() => setCreating(true)}>新增行程</button>}
+    <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程</button>}
       <InviteEntry /></div>
   </>
 }

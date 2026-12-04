@@ -11,6 +11,8 @@ body {
   overflow: hidden;
 }
 
+.grecaptcha-badge { visibility: hidden !important; }
+
 .map .maplibregl-ctrl-bottom-right {
   right: env(safe-area-inset-right);
   bottom: env(safe-area-inset-bottom);
@@ -59,6 +61,11 @@ body {
 .sheet :focus-visible, .map-nav a:focus-visible { outline: 3px solid #286a9b; outline-offset: 2px; }
 .bottom-actions { margin-top: auto; padding-top: 2rem; }
 .bottom-actions .account-actions { margin: 0; }
+.account-footer { margin-top: auto; padding-top: .75rem; font-size: .8125rem; }
+.bottom-actions + .account-footer { margin-top: 0; }
+.account-footer p, .sheet .account-footer a { color: #626e68; }
+.account-footer p { margin: 0; }
+.account-footer a { display: inline-block; padding-block: .35rem; }
 .invite-entry > button { width: 100%; }
 .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -241,3 +248,10 @@ body {
   .trip-panel .panel-toggle { display: inline-block; }
   .panel-collapsed #trip-panel-content { display: none; }
 }
+
+.diagnostics { position: fixed; z-index: 100; bottom: 4rem; right: .5rem; max-width: min(90vw, 32rem); max-height: 45vh; overflow: auto; overflow-wrap: anywhere; padding: .5rem; background: white; color: #182621; border: 1px solid #777; }
+
+.needs-network { opacity: .55; }
+.install-hint { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; z-index: 20; margin: 0 auto; width: fit-content; padding: .4rem .75rem; background: #fff3cb; color: #40340b; pointer-events: none; }
+.write-notices { position: fixed; top: env(safe-area-inset-top, 0); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
+.write-notices > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem; background: #fff3cb; color: #40340b; overflow-wrap: anywhere; }

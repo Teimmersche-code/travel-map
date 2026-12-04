@@ -1,3 +1,4 @@
+import { observeResult } from './operations'
 import { FirebaseError } from 'firebase/app'
 import {
   getRedirectResult, GoogleAuthProvider, linkWithPopup, linkWithRedirect, signInWithPopup,
@@ -32,9 +33,9 @@ export async function finishMembershipUpgrade(user: User) {
   if (user.isAnonymous || !localStorage.getItem(key)) return
   try {
     await user.getIdToken(true)
-    const trips = await getDocsFromServer(query(collection(db, 'trips'), where('memberUids', 'array-contains', user.uid)))
+    const trips = await observeResult('讀取', 'trips', getDocsFromServer(query(collection(db, 'trips'), where('memberUids', 'array-contains', user.uid))))
     await Promise.all(trips.docs.filter(trip => trip.get(new FieldPath('memberAuth', user.uid)) === 'code')
-      .map(trip => updateDoc(trip.ref, new FieldPath('memberAuth', user.uid), 'google')))
+      .map(trip => observeResult('寫入', trip.ref.path, updateDoc(trip.ref, new FieldPath('memberAuth', user.uid), 'google'))))
     localStorage.removeItem(key)
   } catch {
     throw new Error('Google 身分已保存，行程名單尚未同步。請連網後重新開啟 App。')

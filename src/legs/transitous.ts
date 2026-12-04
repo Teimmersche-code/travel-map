@@ -1,10 +1,10 @@
 import type { Leg } from '../model/index.ts'
 import type { Coordinates } from '../places/google-maps.ts'
+import { offlineHint } from '../trips/online.ts'
 import { departureTime, groupJourneys, SEARCH_WINDOW_SECONDS, toSegment, type Itinerary, type QueryWindow } from './journeys.ts'
 import { needsWalkingRoute } from './polyline.ts'
 
 const endpoint = 'https://api.transitous.org/api/v6/plan'
-export const offlineRouteHint = '此功能需要網路'
 export type Draft = Pick<Leg, 'draftKind' | 'draftPolyline' | 'draftDurationMin' | 'draftDistanceM'>
 type Plan = { direct: Itinerary[]; itineraries: Itinerary[]; nextPageCursor?: string }
 
@@ -21,7 +21,7 @@ export function subscribeRouteQuery(listener: () => void) {
 }
 
 async function plan(from: Coordinates, to: Coordinates, options: Record<string, string>): Promise<Plan> {
-  if (!navigator.onLine) throw new Error(offlineRouteHint)
+  if (!navigator.onLine) throw new Error(offlineHint)
   const params = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`, toPlace: `${to.lat},${to.lng}`, detailedLegs: 'true', ...options,
   })

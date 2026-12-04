@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
+import { useNetworkMessage } from './online'
 
 export function useAction() {
   const running = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useNetworkMessage()
   async function run(operation: () => Promise<void>, failure: string) {
     if (running.current) return
     running.current = true

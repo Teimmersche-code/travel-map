@@ -1,3 +1,4 @@
+import { initialBasemap, monitorBasemap } from './offline-basemap'
 import { Map } from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -16,18 +17,19 @@ export default function TravelMap({ onReady, itinerary = false }: { onReady?: (m
     const element = container.current!
     const map = new Map({
       container: element,
-      style: buildStyle(),
+      style: buildStyle(initialBasemap()),
       center: [0, 0],
       zoom: 0,
       minZoom: -2,
       hash: itinerary ? false : 'map',
       attributionControl: { compact: false, customAttribution: attribution },
     })
+    const stopBasemap = monitorBasemap(map)
     map.once('idle', () => element.setAttribute('aria-busy', 'false'))
     const observer = new ResizeObserver(() => map.resize())
     observer.observe(element)
     onReady?.(map)
-    return () => { observer.disconnect(); map.remove() }
+    return () => { stopBasemap(); observer.disconnect(); map.remove() }
   }, [onReady, itinerary])
 
   const Element = itinerary ? 'section' : 'main'

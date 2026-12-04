@@ -1,4 +1,6 @@
-import { collection, doc, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, Timestamp,
+import { watchQuery } from '../firebase/subscriptions'
+import { observeResult } from '../firebase/operations'
+import { collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, Timestamp,
   updateDoc, where, writeBatch, type DocumentReference } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Leg, LegOption, Segment } from '../model'
@@ -20,15 +22,15 @@ const legsRef = (id: string) => collection(tripRef(id), 'legs')
 const optionsRef = (id: string) => collection(tripRef(id), 'legOptions')
 export const legId = (from: string, to: string) => from + '_' + to
 
-export function watchLegs(id: string, receive: (legs: LegEntry[], pending: number) => void, fail: () => void) {
-  return onSnapshot(legsRef(id), { includeMetadataChanges: true }, snapshot => {
+export function watchLegs(id: string, receive: (legs: LegEntry[], pending: number) => void, status: (retrying: boolean) => void) {
+  return watchQuery(legsRef(id), legsRef(id).path, snapshot => {
     const legs = snapshot.docs.map(item => ({ ...item.data({ serverTimestamps: 'estimate' }) as Leg, id: item.id }))
     receive(legs, snapshot.docs.filter(item => item.metadata.hasPendingWrites).length)
-  }, fail)
+  }, status)
 }
 
-export function watchOptions(id: string, receive: (options: Options, pending: number) => void, fail: () => void) {
-  return onSnapshot(optionsRef(id), { includeMetadataChanges: true }, snapshot => {
+export function watchOptions(id: string, receive: (options: Options, pending: number) => void, status: (retrying: boolean) => void) {
+  return watchQuery(optionsRef(id), optionsRef(id).path, snapshot => {
     const options: Options = { valid: [], invalid: [] }
     for (const item of snapshot.docs) {
       const data = item.data({ serverTimestamps: 'estimate' })
@@ -38,19 +40,19 @@ export function watchOptions(id: string, receive: (options: Options, pending: nu
     options.valid.sort((a, b) => a.createdAt.seconds - b.createdAt.seconds ||
       a.createdAt.nanoseconds - b.createdAt.nanoseconds || a.id.localeCompare(b.id))
     receive(options, snapshot.docs.filter(item => item.metadata.hasPendingWrites).length)
-  }, fail)
+  }, status)
 }
 
 export function saveLeg(id: string, uid: string, fromPlaceId: string, toPlaceId: string, draft: Draft) {
-  return setDoc(doc(legsRef(id), legId(fromPlaceId, toPlaceId)), {
+  return observeResult('寫入', doc(legsRef(id), legId(fromPlaceId, toPlaceId)).path, setDoc(doc(legsRef(id), legId(fromPlaceId, toPlaceId)), {
     fromPlaceId, toPlaceId, ...draft, draftFetchedAt: null, ...editedBy(uid),
-  }, { merge: true })
+  }, { merge: true }))
 }
 
 export function updateDraft(id: string, uid: string, connectionId: string, draft: Draft) {
-  return updateDoc(doc(legsRef(id), connectionId), {
+  return observeResult('寫入', doc(legsRef(id), connectionId).path, updateDoc(doc(legsRef(id), connectionId), {
     ...draft, draftFetchedAt: draft.draftKind === 'pending' ? null : Timestamp.now(), ...editedBy(uid),
-  })
+  }))
 }
 
 function assertSegments(segments: Segment[]) {
@@ -67,26 +69,26 @@ export function addOption(id: string, uid: string, connectionId: string, input: 
     createdAt: serverTimestamp(), ...editedBy(uid),
   })
   if (first) batch.update(doc(legsRef(id), connectionId), { primaryOptionId: option.id, ...editedBy(uid) })
-  return batch.commit()
+  return observeResult('寫入', option.path, batch.commit())
 }
 
 export function replaceOption(id: string, uid: string, optionId: string, input: OptionUpdate) {
   assertSegments(input.segments)
-  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
+  return observeResult('寫入', doc(optionsRef(id), optionId).path, updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) }))
 }
 
 export function updateOptionDetails(id: string, uid: string, optionId: string, input: OptionDetails) {
-  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
+  return observeResult('寫入', doc(optionsRef(id), optionId).path, updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) }))
 }
 
 export function updateOptionRoute(id: string, uid: string, optionId: string,
   input: Pick<LegOption, 'segments' | 'distanceM' | 'routeEdited'>) {
   assertSegments(input.segments)
-  return updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) })
+  return observeResult('寫入', doc(optionsRef(id), optionId).path, updateDoc(doc(optionsRef(id), optionId), { ...input, ...editedBy(uid) }))
 }
 
 export function setPrimary(id: string, uid: string, connectionId: string, optionId: string) {
-  return updateDoc(doc(legsRef(id), connectionId), { primaryOptionId: optionId, ...editedBy(uid) })
+  return observeResult('寫入', doc(legsRef(id), connectionId).path, updateDoc(doc(legsRef(id), connectionId), { primaryOptionId: optionId, ...editedBy(uid) }))
 }
 
 export function deleteOption(id: string, uid: string, connection: LegEntry, optionIds: string[], remainingPrimary?: string | null) {
@@ -95,30 +97,30 @@ export function deleteOption(id: string, uid: string, connection: LegEntry, opti
   if (remainingPrimary !== undefined) {
     batch.update(doc(legsRef(id), connection.id), { primaryOptionId: remainingPrimary, ...editedBy(uid) })
   }
-  return batch.commit()
+  return observeResult('寫入', legsRef(id).path + "/" + connection.id, batch.commit())
 }
 
 export function deleteLeg(id: string, connectionId: string, options: readonly InvalidOption[]) {
   const batch = writeBatch(db)
   batch.delete(doc(legsRef(id), connectionId))
   for (const option of options) if (option.legId === connectionId) batch.delete(doc(optionsRef(id), option.id))
-  return batch.commit()
+  return observeResult('寫入', legsRef(id).path + "/" + connectionId, batch.commit())
 }
 
 export async function deletePlaceWithRoutes(id: string, placeId: string) {
   const endpoints = await Promise.all(['fromPlaceId', 'toPlaceId'].map(field =>
-    getDocsFromServer(query(legsRef(id), where(field, '==', placeId)))))
+    observeResult('讀取', legsRef(id).path, getDocsFromServer(query(legsRef(id), where(field, '==', placeId))))))
   const legs = new Map<string, DocumentReference>()
   for (const items of endpoints) for (const item of items.docs) legs.set(item.id, item.ref)
   const ids = [...legs.keys()]
   const reads = []
   for (let start = 0; start < ids.length; start += 30) {
-    reads.push(getDocsFromServer(query(optionsRef(id), where('legId', 'in', ids.slice(start, start + 30)))))
+    reads.push(observeResult('讀取', optionsRef(id).path, getDocsFromServer(query(optionsRef(id), where('legId', 'in', ids.slice(start, start + 30))))))
   }
   const options = await Promise.all(reads)
   const batch = writeBatch(db)
   batch.delete(doc(placesRef(id), placeId))
   for (const ref of legs.values()) batch.delete(ref)
   for (const items of options) for (const item of items.docs) batch.delete(item.ref)
-  return batch.commit()
+  return observeResult('寫入', placesRef(id).path + "/" + placeId, batch.commit())
 }

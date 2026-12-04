@@ -1,6 +1,10 @@
+import { isStandalone } from './trips/invite'
+import { DiagnosticsPanel } from './firebase/DiagnosticsPanel'
+import { WriteNotices } from './firebase/WriteNotices'
+import { diagnosticsEnabled } from './firebase/diagnostics'
 import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AccountActions, useAccount } from './Account'
+import { AccountActions, AccountFooter, useAccount } from './Account'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
@@ -10,6 +14,10 @@ import './app.css'
 
 function App() {
   const account = useAccount()
+  const user = account.user ?? null
+  return <><Content account={account} />{user && <WriteNotices uid={user.uid} />}</>
+}
+function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   const user = account.user ?? null
   const path = location.pathname
   const trip = /^\/trips\/([\w-]{1,128})(\/settings)?\/?$/.exec(path)
@@ -24,15 +32,20 @@ function App() {
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? <><h1>帳號設定</h1>
         {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
-        <div className="bottom-actions"><AccountActions user={user} /></div></>
+        <div className="bottom-actions"><AccountActions user={user} /></div>
+        <AccountFooter showDiagnosticSwitch={!!user} /></>
       : incoming ? <Join invitation={incoming} user={user} />
       : path === '/' ? <TripList user={user} />
       : <><h1>無法開啟連結</h1><p>請確認網址是否完整，或回到我的行程。</p></>}
+    {account.ready && !user && (path === '/' || incoming) && <AccountFooter />}
   </main>
 }
 
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
 } else {
-  createRoot(document.getElementById('root')!).render(<App />)
+  void navigator.storage?.persist?.().catch(() => {})
+  const iosTab = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  createRoot(document.getElementById('root')!).render(<><App />{iosTab && !isStandalone() && <aside className="install-hint">請加入主畫面後使用，以免離線資料被清除</aside>}{diagnosticsEnabled && <DiagnosticsPanel />}</>)
 }

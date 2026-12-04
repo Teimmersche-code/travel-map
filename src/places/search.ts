@@ -4,7 +4,6 @@ import { distanceMeters, fullMapsUrl, parseMapsPlace, parseMapsQuery, shortMapsU
 const worker = 'https://travel-map-shortlink.viatharos.workers.dev'
 const geocoderOptions = { 'accept-language': 'de,en', namedetails: '1', addressdetails: '1' }
 export const safariHint = '請在 Google Maps App 分享後選「以 Safari 開啟」，再從網頁版複製完整網址。'
-export const offlineHint = '此功能需要網路'
 export type MapView = Coordinates & { zoom: number, bounds?: [number, number, number, number] }
 type Source = '名稱搜尋' | 'Photon 建議' | '地址定位' | 'Google Maps 網址' | 'Google Maps 網址（地址定位）' | '座標'
 type Precision = '門牌' | '街道' | '區域' | '地圖中心'

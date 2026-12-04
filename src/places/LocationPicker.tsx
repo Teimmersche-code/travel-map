@@ -1,8 +1,9 @@
 import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { formatDistance } from '../legs/route-view'
+import { offlineHint, useNetworkMessage } from '../trips/online'
 import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
-import { coordinates, googleLink, locateGoogle, offlineHint, photonPlaces, reversePlace, safariHint, searchMessage,
+import { coordinates, googleLink, locateGoogle, photonPlaces, reversePlace, safariHint, searchMessage,
   searchPlaces, type LocationResult, type MapView } from './search'
 
 function viewport(map?: Map): MapView | undefined {
@@ -35,7 +36,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
   const [results, setResults] = useState<LocationResult[]>()
   const [searched, setSearched] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useNetworkMessage()
   const active = useRef<AbortController>(null)
   const suggestionRequest = useRef<AbortController>(null)
   const mapRef = useRef(map)

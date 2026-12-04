@@ -1,3 +1,4 @@
+import { offlineHint, useOnline } from './online'
 import { useState } from 'react'
 import type { Details } from './data'
 import { useAction } from './ui'
@@ -9,9 +10,11 @@ export function TripForm({ initial, save, cancel }: {
   const [start, setStart] = useState(initial?.startDate ?? '')
   const [end, setEnd] = useState(initial?.endDate ?? '')
   const [timezone, setTimezone] = useState(initial?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const online = useOnline()
   const action = useAction()
   return <form onSubmit={event => {
     event.preventDefault()
+    if (!navigator.onLine) { action.setError(offlineHint); return }
     const zone = timezone.trim()
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請輸入有效的時區，例如 Asia/Taipei。'); return }
@@ -29,6 +32,6 @@ export function TripForm({ initial, save, cancel }: {
     </label>}
     {action.error && <p role="alert">{action.error}</p>}
     <div className="buttons"><button type="button" disabled={action.busy} onClick={cancel}>取消</button>
-      <button className="primary" disabled={action.busy || !name.trim()}>{initial ? '儲存變更' : '建立行程'}</button></div>
+      <button className={online ? "primary" : "needs-network"} disabled={action.busy || !name.trim()}>{initial ? '儲存變更' : '建立行程'}</button></div>
   </form>
 }

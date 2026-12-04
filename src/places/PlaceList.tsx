@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
-import { googleLink, offlineHint, type LocationResult } from './search'
+import { offlineHint } from '../trips/online'
+import { googleLink, type LocationResult } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
 
@@ -116,7 +117,7 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
       <button onClick={edit}>編輯</button>
       {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
       {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
-      <button disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
+      <button className={!online ? 'needs-network' : ''} aria-disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
       <button className={!online ? 'needs-network' : ''} onClick={remove}>刪除地點</button>
     </div>)}
     {children}

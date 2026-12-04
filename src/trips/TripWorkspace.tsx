@@ -1,13 +1,15 @@
+import { listStored, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
-import { useOnline } from './online'
+import { offlineHint, useNetworkMessage, useOnline } from './online'
+import { registerWriteNames } from '../firebase/write-notices'
 import type { TripEntry } from './data'
 import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, type PlaceFields } from '../places/data'
 import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
-import { offlineHint, reversePlace, type LocationResult } from '../places/search'
+import { reversePlace, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
 import { deletePlaceWithRoutes, type LegEntry, type OptionEntry } from '../legs/data'
@@ -16,6 +18,7 @@ import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
 import { visibleRoutes } from '../map/route-features'
 
+const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
@@ -32,7 +35,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
   const [relocated, setRelocated] = useState<{ id: string; point: LocationResult }>()
   const reverseRequest = useRef<AbortController>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useNetworkMessage()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
   const [placeError, setPlaceError] = useState('')
@@ -41,9 +44,33 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [expanded, setExpanded] = useState(true)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  const [mapCount, setMapCount] = useState<number>()
+  useEffect(() => {
+    let current = true
+    const refresh = () => { void listStored().then(items => { if (current) setMapCount(items.length) }).catch(() => {}) }
+    refresh()
+    const stop = watchArchives(refresh)
+    return () => { current = false; stop() }
+  }, [])
+  const [mapsOpen, setMapsOpen] = useState(false)
   const online = useOnline()
   const editable = trip.status === 'active'
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
+  useEffect(() => registerWriteNames(path => {
+    const [, tripId, kind, id] = path.split('/')
+    if (tripId !== trip.id) return
+    if (!kind) return '行程 ' + trip.name
+    if (kind === 'places') return '地點 ' + (routes.placeById.get(id)?.name ?? id)
+    if (kind === 'days') return '天數 ' + (days?.find(day => day.id === id)?.title ?? id)
+    if (kind === 'legs') {
+      const [from, to] = id.split('_')
+      return '連線 ' + (routes.placeById.get(from)?.name ?? from) + ' → ' + (routes.placeById.get(to)?.name ?? to)
+    }
+    if (kind === 'legOptions') {
+      const leg = routes.connections.find(leg => routes.optionsFor(leg.id).some(option => option.id === id))
+      if (leg) return '方案 ' + routes.placeById.get(leg.fromPlaceId)?.name + ' → ' + routes.placeById.get(leg.toPlaceId)?.name + '（' + id + '）'
+    }
+  }), [trip, days, routes])
   const sketchLeg = sketch?.legId === routes.openLeg?.id && editable ? routes.openLeg : undefined
   const editing = !!mode || !!sketchLeg
   const startId = routes.start?.id
@@ -65,7 +92,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
     }))
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
-    () => setPlaceError('無法讀取地點，請確認網路與行程權限。')), [trip.id])
+    retrying => setPlaceError(retrying ? '地點正在重新連線…' : '')), [trip.id])
   useEffect(() => () => reverseRequest.current?.abort(), [trip.id])
   const openLegId = routes.openLeg?.id
   const revealConnection = useEffectEvent(() => {
@@ -180,13 +207,16 @@ export function TripWorkspace({ trip, uid, MapView }: {
   }
   return <main className={'trip-workspace' + (expanded ? '' : ' panel-collapsed')}>
     <aside ref={panel} className="trip-panel" aria-label="行程安排">
-      <header><a href="/">我的行程</a><h1>{trip.name}</h1><a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
+      <header><a href="/">我的行程</a><h1>{trip.name}</h1>{online ? <a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
+        : <button className="needs-network" aria-disabled="true" onClick={() => setMessage(offlineHint)}>行程設定</button>}
         <button className="panel-toggle" aria-expanded={expanded} aria-controls="trip-panel-content"
           onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>
       </header>
       {error && <p role="alert">{error}</p>}
       {placeError && <p role="alert">{placeError}</p>}
       {routes.error && <p role="alert">{routes.error}</p>}
+      <button onClick={() => setMapsOpen(value => !value)} aria-expanded={mapsOpen}>離線地圖</button>
+      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
       {days && !editing && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
@@ -262,8 +292,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
           if (leg && routes.openId !== id) openConnection(leg)
         }} />
       </Suspense>}
-      <span className="trip-network" role="status">{pending + pendingDays + routes.pending ?
-        `有 ${pending + pendingDays + routes.pending} 筆未同步變更` : online ? '線上' : '離線'}</span>
+      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pending + pendingDays + routes.pending ?
+        ` · 有 ${pending + pendingDays + routes.pending} 筆未同步變更` : ''}</span>
     </div>
   </main>
 }

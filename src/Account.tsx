@@ -2,6 +2,7 @@ import { onIdTokenChanged, signOut, type User } from 'firebase/auth'
 import { useEffect, useState } from 'react'
 import { authError, googleAccount, restoreAccount } from './firebase/account'
 import { auth } from './firebase/client'
+import { diagnosticsEnabled } from './firebase/diagnostics'
 
 export function useAccount() {
   const [user, setUser] = useState<User | null>()
@@ -13,6 +14,13 @@ export function useAccount() {
     return unsubscribe
   }, [])
   return { user, ready: ready && user !== undefined, error }
+}
+
+export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnosticSwitch?: boolean }) {
+  return <footer className="account-footer">
+    {showDiagnosticSwitch && <a href={diagnosticsEnabled ? '/?diag=0' : '/?diag=1'}>{diagnosticsEnabled ? '關閉同步診斷' : '開啟同步診斷'}</a>}
+    <p>本 App 受 reCAPTCHA 保護</p>
+  </footer>
 }
 
 export function AccountActions({ user }: { user: User | null }) {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import type { Place } from '../model'
 import type { PlaceFields } from './data'
@@ -17,7 +18,7 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
   }))
   const [fields, setFields] = useState(original)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useNetworkMessage()
   const lodging = fields.category === 'lodging'
   function change<K extends keyof PlaceFields>(key: K, value: PlaceFields[K]) {
     setFields(current => ({ ...current, [key]: value }))
@@ -37,7 +38,7 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
       await save({ ...fields, name: fields.name.trim(), dayId: lodging ? null : fields.dayId,
         checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null }, original)
     } catch (error) {
-      setError(error instanceof Error && error.message === '此功能需要網路' ? error.message : '無法儲存地點，請確認行程權限後重試。')
+      setError(error instanceof Error && error.message === offlineHint ? offlineHint : '無法儲存地點，請確認行程權限後重試。')
       setSaving(false)
     }
   }}>
