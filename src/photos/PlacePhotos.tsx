@@ -88,7 +88,7 @@ function PhotoViewer({ photos, index, editable, online, select, close, caption, 
 
 export function PlacePhotos({ tripId, placeId, place, editable, online, owner, pendingChanged }: {
   tripId: string; placeId: string; place: string; editable: boolean; online: boolean; owner: boolean;
-  pendingChanged: (count: number) => void;
+  pendingChanged: (paths: string[]) => void;
 }) {
   const ref = useMemo(() => photosRef(tripId, placeId), [tripId, placeId])
   const input = useRef<HTMLInputElement>(null)
@@ -104,11 +104,11 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
   useEffect(() => {
     const stop = watchCachedPhotos(ref, rows => {
       setPhotos(rows)
-      pendingChanged(rows.filter(photo => photo.pending).length)
+      pendingChanged(rows.filter(photo => photo.pending).map(photo => `${ref.path}/${photo.id}`))
       setCacheError(false)
       select(id => rows.some(photo => photo.id === id) ? id : undefined)
     }, () => setCacheError(true))
-    return () => { stop(); pendingChanged(0) }
+    return () => { stop(); pendingChanged([]) }
   }, [ref, pendingChanged])
   useEffect(() => {
     if (online) return watchPhotoUpdates(ref, photoDownloadReporter(ref, owner), setRetrying)
@@ -172,7 +172,7 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
         event.currentTarget.value = ''
         void upload(files)
       }} />
-      <button disabled={atLimit || !!progress || !photos} className={!online ? 'needs-network' : ''} aria-disabled={!online || atLimit}
+      <button disabled={online && atLimit || !!progress || !photos} className={!online ? 'needs-network' : ''} aria-disabled={!online || atLimit}
         onClick={() => { if (!navigator.onLine) showMessage(offlineHint); else input.current?.click() }}>加入照片</button></>}</header>
     {!!photos?.length && <ul className="photo-strip">{photos.map((photo, i) => <li key={photo.id}>
       <button onClick={() => { showMessage(''); select(photo.id) }} aria-label={`開啟照片 ${i + 1}${photo.caption ? `：${photo.caption}` : ''}`}>

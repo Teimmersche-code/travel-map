@@ -32,8 +32,8 @@ export async function synchronizePhotos(collection: CollectionReference, {
   received?.(incomingVersions.filter(doc => !doc.pending).length)
   signal?.throwIfAborted()
   const count = (await getCountFromServer(collection)).data().count
-  counted?.(count)
   signal?.throwIfAborted()
+  counted?.(count)
 
   if (plan.kind === 'delta' && !needsFullPhotoRefresh(versions, incomingVersions, count)) {
     const combined = versions.concat(incomingVersions)

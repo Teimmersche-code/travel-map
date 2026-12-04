@@ -15,6 +15,33 @@ import { type ProcessedPhoto } from './process'
 import { compareTimestamps, latestConfirmedPhoto } from './sync-plan'
 
 export type PhotoEntry = Photo & { id: string; pending: boolean }
+const writing = new Map<string, number>()
+const pendingListeners = new Set<() => void>()
+let pendingPaths: ReadonlySet<string> = new Set()
+
+export const getPendingPhotoPaths = () => pendingPaths
+export function subscribePendingPhotoPaths(listener: () => void) {
+  pendingListeners.add(listener)
+  return () => { pendingListeners.delete(listener) }
+}
+
+function updatePendingPaths(paths: string[], delta: number) {
+  for (const path of paths) {
+    const count = (writing.get(path) ?? 0) + delta
+    if (count) writing.set(path, count)
+    else writing.delete(path)
+  }
+  pendingPaths = new Set(writing.keys())
+  pendingListeners.forEach(listener => listener())
+}
+
+function observePhotoWrite(ref: CollectionReference, ids: string[], operation: Promise<void>, label: string) {
+  const paths = ids.map(id => `${ref.path}/${id}`)
+  const userPaths = paths.map(path => `${auth.currentUser?.uid}/${path}`)
+  updatePendingPaths(userPaths, 1)
+  return observeResult('寫入', paths.length === 1 ? paths[0] : ref.path, operation, label)
+    .finally(() => updatePendingPaths(userPaths, -1))
+}
 
 export function photosRef(tripId: string, placeId: string) {
   return collection(db, 'trips', tripId, 'places', placeId, 'photos')
@@ -94,14 +121,14 @@ export async function addPhotos(ref: CollectionReference, photos: ProcessedPhoto
     data: Bytes.fromUint8Array(data), width, height, order: orders[i], caption: '',
     createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   }))
-  await observeResult('寫入', ref.path, batch.commit(), photoWriteLabel(place, '加入照片'))
+  await observePhotoWrite(ref, [...slots.slice(0, photos.length), ...changes.map(change => change.id)], batch.commit(), photoWriteLabel(place, '加入照片'))
   const last = photos.at(-1)!
   if (ownerDiagnostics) recordPhotoUpload(last.data.length, last.width, last.height)
 }
 
 export function changePhotoCaption(ref: CollectionReference, id: string, caption: string, place: string) {
   const target = doc(ref, id)
-  return observeResult('寫入', target.path, updateDoc(target, { caption, updatedAt: serverTimestamp() }), photoWriteLabel(place, '照片說明'))
+  return observePhotoWrite(ref, [id], updateDoc(target, { caption, updatedAt: serverTimestamp() }), photoWriteLabel(place, '照片說明'))
 }
 
 export function reorderPhotos(ref: CollectionReference, photos: PhotoEntry[], place: string) {
@@ -109,11 +136,11 @@ export function reorderPhotos(ref: CollectionReference, photos: PhotoEntry[], pl
   if (!changes.length) return Promise.resolve()
   const batch = writeBatch(ref.firestore)
   for (const { id, order } of changes) batch.update(doc(ref, id), { order, updatedAt: serverTimestamp() })
-  return observeResult('寫入', ref.path, batch.commit(), photoWriteLabel(place, '照片順序'))
+  return observePhotoWrite(ref, changes.map(change => change.id), batch.commit(), photoWriteLabel(place, '照片順序'))
 }
 
 export function removePhoto(ref: CollectionReference, id: string, place: string) {
   if (!navigator.onLine) return Promise.reject(new Error('此功能需要網路'))
   const target = doc(ref, id)
-  return observeResult('寫入', target.path, deleteDoc(target), photoWriteLabel(place, '刪除照片'))
+  return observePhotoWrite(ref, [id], deleteDoc(target), photoWriteLabel(place, '刪除照片'))
 }

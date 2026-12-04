@@ -479,6 +479,9 @@ const firebaseConfig = {
 
 - 2026-12-04：PR 6 階段 E（SPEC §5、決策 BB）完成連帶刪除。地點、照片、雙向連線與方案同一交易刪除。行程分批刪子資料並顯示筆數，確認子集合皆空才刪行程文件。沿用行程 updatedAt 版本檢查，阻止同時新增的資料被漏掉。Firestore Emulator 35/35 通過，涵蓋刪除時另一成員上傳、刪除後上傳被拒、分批中斷、重試後所有子集合均空。App 81/81 與正式建置通過。
 
+- 2026-12-04：PR 6 階段 F（SPEC §8、決策 BC）完成「準備離線」。沿用行程、天數、地點、連線和方案的伺服器確認快照，再逐個地點補齊照片，最後核對離線底圖。可取消並重試失敗地點。Windows Chrome 和本機 Emulator 確認照片 6/6、底圖需下載、取消、待同步提示，以及關閉頁面後離線重新開啟正式建置即可看見先前未查看的照片。[準備離線](screenshots/pr6/chrome-prepare-offline.png) · [離線重開](screenshots/pr6/chrome-offline-reopen.png)。
+  - 正式建置、App 83/83、Firestore Emulator 35/35、Worker 20/20 通過。firebase use 與專案清單確認 travel-map-ba5ce。dist/tiles 已放入正式站的 manifest、salzburg.pmtiles（10,086,006 bytes）與 berchtesgaden.pmtiles（4,641,048 bytes）。兩個檔案的 PMTiles v3 檔頭、長度和 SHA-256 已核對。等待擁有者核准 Hosting、Firestore Rules 與索引部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
