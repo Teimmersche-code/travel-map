@@ -469,6 +469,8 @@ const firebaseConfig = {
 
 - 2026-12-04 17:59:46（臺北時間）：經擁有者核准，PR 5 修正 2（`0237532`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。正式頻道版本為 `fcd2d226ebd4d6b5`。部署後從正式站讀回 manifest，確認列出 `salzburg`（10,086,006 bytes）與 `berchtesgaden`（4,641,048 bytes）。manifest、兩份 PMTiles、首頁、主程式、CSS 與 Service Worker 的 SHA-256 均符合本機發布檔案，兩份地圖也通過 PMTiles v3 檔頭檢查。iPhone 實機待複驗。[正式站 manifest](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
+- 2026-12-04：PR 6 階段 A（SPEC §7.6、決策 BA）完成照片處理模組。長邊最多 1,280 px、短邊四捨五入且至少 1 px，JPEG 品質從 0.75 每次降 0.10，最低 0.15。以 300,000 bytes 為目標、900,000 bytes 為上限。編碼後剝除並重新檢查 APP1／APP13。正式建置與 App 74/74（含 6 項照片處理測試）通過。選檔及剪貼簿介面於階段 D 接入。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
