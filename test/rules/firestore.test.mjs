@@ -282,6 +282,9 @@ test('trip deletion is owner-only, retains parents on failure, and retries from 
   await assert.rejects(deleteTripCascade(trip(login(guest)), guest, () => {}), /擁有者/)
   const db = login(owner)
   const ref = trip(db)
+  await assertSucceeds(updateDoc(ref, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assert.rejects(deleteTripCascade(ref, owner, () => {}), /未封存/)
+  await assertSucceeds(updateDoc(ref, { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }))
   const counts = []
   await assert.rejects(deleteTripCascade(ref, owner, count => counts.push(count), (target, path) => {
     if (path.endsWith('/photos')) return Promise.reject(new Error('simulated connection failure'))
@@ -289,6 +292,7 @@ test('trip deletion is owner-only, retains parents on failure, and retries from 
   }), /connection failure/)
   assert.ok(counts.length >= 5)
   assert.equal((await getDoc(ref)).exists(), true)
+  assert.equal((await getDoc(ref)).get('status'), 'active')
   assert.equal((await getDocsFromServer(collection(ref, 'days'))).size, 0)
   assert.equal((await getDoc(doc(ref, 'places/p'))).exists(), true)
   assert.equal((await getCountFromServer(photos(db))).data().count, 1)

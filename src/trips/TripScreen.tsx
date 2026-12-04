@@ -108,15 +108,22 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
           setEditing(undefined)
         }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
       }}>{editable ? '封存行程' : '取消封存'}</button>
-      {editable && online && <button className="danger" disabled={action.busy} onClick={() => {
-        if (window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) {
+      <button className={online ? 'danger' : 'needs-network'} aria-disabled={!online} disabled={action.busy} onClick={() => {
+        if (!online) { action.setError(offlineHint); return }
+        if (!window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) return
+        let unarchived = false
+        void action.run(async () => {
           setDeleted(0)
-          void action.run(async () => {
-            try { await deleteTrip(trip.id, setDeleted); location.replace('/') }
-            finally { setDeleted(undefined) }
-          }, '刪除未完成，請連網後再次刪除剩下的資料。')
-        }
-      }}>刪除行程</button>}
+          try {
+            if (!editable) { await setTripArchived(trip, false); unarchived = true }
+            await deleteTrip(trip.id, setDeleted)
+            location.replace('/')
+          } finally { setDeleted(undefined) }
+        }, () => unarchived
+          ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
+          : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
+            : '無法取消封存，請確認網路後再試一次。')
+      }}>刪除行程</button>
       {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</>}
     {action.error && <p role="alert">{action.error}</p>}
   </main>
