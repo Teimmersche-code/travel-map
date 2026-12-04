@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
 import type { LegOption, Segment } from '../model'
+import { offlineHint, useNetworkMessage } from '../trips/online'
 import {
   addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails, updateOptionRoute,
   watchLegs, watchOptions, type LegEntry, type OptionDetails, type OptionEntry, type Options,
@@ -13,7 +14,7 @@ import {
 import { primaryOption } from './route-view'
 import { replacementMetrics, type ReplacementChoice } from './route-replacement'
 import { placeTimezone } from './place-timezone'
-import { emptyDraft, offlineRouteHint, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
+import { emptyDraft, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from './transitous'
 
 type Results = {
   legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string;
@@ -27,7 +28,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   const [pendingLegs, setPendingLegs] = useState(0)
   const [pendingOptions, setPendingOptions] = useState(0)
   const [pendingDeletes, setPendingDeletes] = useState(0)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useNetworkMessage()
   const [legRetry, setLegRetry] = useState(false)
   const [optionRetry, setOptionRetry] = useState(false)
   const error = legRetry || optionRetry ? '連線與方案正在重新連線…' : ''
@@ -118,7 +119,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   }
 
   function checkNetwork() {
-    if (!navigator.onLine) { setMessage(offlineRouteHint); return false }
+    if (!navigator.onLine) { setMessage(offlineHint); return false }
     return !routeQueryBusy()
   }
 

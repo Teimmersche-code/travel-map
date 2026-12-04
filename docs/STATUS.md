@@ -462,6 +462,11 @@ const firebaseConfig = {
 
 - 2026-12-04：經擁有者核准，PR 5 修正 1（`da17134`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。正式頻道版本為 `4709e7552699b16c`。已從正式站讀回 manifest，確認列出 `salzburg`（10,086,006 bytes）與 `berchtesgaden`（4,641,048 bytes），兩個 PMTiles 與 manifest 的 SHA-256 均符合部署前檔案。正式站 `?diag=1` 首頁、主程式與 Service Worker 的 SHA-256 也符合本機建置。iPhone 實機待驗收。[正式站 manifest](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
+- 2026-12-04：PR 5 修正 2（SPEC v4.7 §6.1、§8.1、§11，決策 AZ）。以 CSS 的 `visibility: hidden` 隱藏 reCAPTCHA 浮動標誌。登入畫面與帳號設定頁底部加上「本 App 受 reCAPTCHA 保護」。以 Chrome、本機 Emulator、虛構行程和模擬浮動標誌驗證，確認標誌元素保有版面尺寸且不可見。iPhone 寬度 390 px：[地圖](screenshots/pr5/chrome-fix2-iphone-map.png)、[行程](screenshots/pr5/chrome-fix2-iphone-trip.png)。桌面寬度 1440 px：[地圖](screenshots/pr5/chrome-fix2-desktop-map.png)、[行程](screenshots/pr5/chrome-fix2-desktop-trip.png)。
+  - 共用提示機制在 `online` 事件或回到頁面時確認已連線，清除「此功能需要網路」。Chrome 實測同頁新增地點、新增天數、移出離線地圖的三則提示同時消失，畫面上的寫入拒絕提示仍保留。相關檔案位於 `src/`：`trips/{online.ts,ui.tsx,Join.tsx,TripForm.tsx,TripList.tsx,TripScreen.tsx,TripWorkspace.tsx}`、`days/Days.tsx`、`legs/{transitous.ts,useRoutes.ts}`、`offline/{edit-regions.ts,OfflineMaps.tsx}`、`places/{search.ts,LocationPicker.tsx,PlaceForm.tsx,PlaceList.tsx}`。
+  - 同步診斷預設關閉。已登入時可從帳號設定頁底部的小字連結開啟。單元測試確認關閉期間無診斷紀錄及本機儲存寫入，Chrome 驗證預設無診斷面板、開啟後跨頁保留，`?diag=0` 關閉並清除已存紀錄。
+  - `npm run build`、App 68/68、Worker 20/20 通過。`dist/tiles` 保留 manifest 與兩份 PMTiles，大小、PMTiles v3 檔頭與上一版正式檔案的 SHA-256 已核對。等待擁有者核准 Hosting 部署，iPhone 實機待複驗。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

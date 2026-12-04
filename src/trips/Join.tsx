@@ -1,4 +1,4 @@
-import { useOnline } from './online'
+import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
@@ -13,7 +13,7 @@ export function InviteEntry() {
   const online = useOnline()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useNetworkMessage()
   const invite = parseInvitation(value)
   async function paste() {
     setOpen(true)
@@ -25,7 +25,7 @@ export function InviteEntry() {
     } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
   }
   return <section className="invite-entry">
-    <button className={online ? undefined : 'needs-network'} onClick={() => online ? void paste() : setMessage('此功能需要網路')}>我有邀請碼</button>
+    <button className={online ? undefined : 'needs-network'} onClick={() => online ? void paste() : setMessage(offlineHint)}>我有邀請碼</button>
     {message && <p role="alert">{message}</p>}
     {open && <form onSubmit={event => {
       event.preventDefault()
@@ -51,7 +51,7 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
-    if (!navigator.onLine) { action.setError('此功能需要網路'); return }
+    if (!navigator.onLine) { action.setError(offlineHint); return }
     if (!confirmed || !name.trim() || (!google && !isStandalone())) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
     try {

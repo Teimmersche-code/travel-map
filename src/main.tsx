@@ -4,7 +4,7 @@ import { WriteNotices } from './firebase/WriteNotices'
 import { diagnosticsEnabled } from './firebase/diagnostics'
 import { Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AccountActions, useAccount } from './Account'
+import { AccountActions, AccountFooter, useAccount } from './Account'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
@@ -31,12 +31,13 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
     {account.error && <p role="alert">{account.error}</p>}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? <><h1>帳號設定</h1>
-        {user && <a href={diagnosticsEnabled ? '/?diag=0' : '/?diag=1'}>{diagnosticsEnabled ? '關閉同步診斷' : '開啟同步診斷'}</a>}
         {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
-        <div className="bottom-actions"><AccountActions user={user} /></div></>
+        <div className="bottom-actions"><AccountActions user={user} /></div>
+        <AccountFooter showDiagnosticSwitch={!!user} /></>
       : incoming ? <Join invitation={incoming} user={user} />
       : path === '/' ? <TripList user={user} />
       : <><h1>無法開啟連結</h1><p>請確認網址是否完整，或回到我的行程。</p></>}
+    {account.ready && !user && (path === '/' || incoming) && <AccountFooter />}
   </main>
 }
 

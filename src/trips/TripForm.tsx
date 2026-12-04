@@ -1,4 +1,4 @@
-import { useOnline } from './online'
+import { offlineHint, useOnline } from './online'
 import { useState } from 'react'
 import type { Details } from './data'
 import { useAction } from './ui'
@@ -14,7 +14,7 @@ export function TripForm({ initial, save, cancel }: {
   const action = useAction()
   return <form onSubmit={event => {
     event.preventDefault()
-    if (!navigator.onLine) { action.setError('此功能需要網路'); return }
+    if (!navigator.onLine) { action.setError(offlineHint); return }
     const zone = timezone.trim()
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請輸入有效的時區，例如 Asia/Taipei。'); return }

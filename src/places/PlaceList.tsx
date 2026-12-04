@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
-import { googleLink, offlineHint, type LocationResult } from './search'
+import { offlineHint } from '../trips/online'
+import { googleLink, type LocationResult } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
 

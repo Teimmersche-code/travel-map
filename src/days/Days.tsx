@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Day } from '../model'
 import type { TripEntry } from '../trips/data'
+import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayPlaces, deleteDay, saveDay, watchDays } from './data'
 import { dayColors, dayLabel, duplicateDates, occupants, sortedDays, type DayEntry } from './schedule'
 
@@ -35,7 +36,7 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
   trip: TripEntry, uid: string, days: DayEntry[], selected?: DayEntry, online: boolean, choose: (filter: DayFilter) => void,
 }) {
   const [editor, setEditor] = useState<Editor>()
-  const [error, setError] = useState('')
+  const [error, setError] = useNetworkMessage()
   const [deleting, setDeleting] = useState(false)
   const [savingNew, setSavingNew] = useState(false)
   const editable = trip.status === 'active'
@@ -50,7 +51,7 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
     void operation().catch(() => setError('無法儲存天數，請確認行程權限或稍後重試。'))
   }
   async function remove(day: DayEntry) {
-    if (!online) { setError('此功能需要網路'); return }
+    if (!online) { setError(offlineHint); return }
     setDeleting(true)
     setError('')
     try {
@@ -72,7 +73,7 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
     {editor ? <DayEditor key={editor} trip={trip} days={days} mode={editor}
       day={editor === 'new' ? undefined : selected} cancel={() => open()}
       save={(value, displaced) => {
-        if (editor === 'new' && !online) { setError('此功能需要網路'); return }
+        if (editor === 'new' && !online) { setError(offlineHint); return }
         setEditor(undefined)
         const existing = editor === 'new' ? undefined : selected
         if (!existing) setSavingNew(true)
@@ -82,7 +83,7 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
         })
       }} /> : <div className="buttons">
       <button type="button" className={!online ? 'needs-network' : ''} disabled={savingNew} onClick={() => {
-        if (online) open('new'); else setError('此功能需要網路')
+        if (online) open('new'); else setError(offlineHint)
       }}>新增天數</button>
       {selected && <>
         <button type="button" onClick={() => open('details')}>編輯天數</button>

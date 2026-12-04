@@ -1,4 +1,4 @@
-import { useOnline } from './online'
+import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { query, where } from 'firebase/firestore'
@@ -20,7 +20,7 @@ function MembersTrips({ user }: { user: User }) {
   const [rows, setRows] = useState<TripEntry[]>()
   const [error, setError] = useState(false)
   const online = useOnline()
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
   useEffect(() => watchQuery(query(trips, where('memberUids', 'array-contains', user.uid)), trips.path, snapshot => {
     setRows(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TripEntry)).filter(row => row.status === 'active'))
@@ -39,7 +39,7 @@ function MembersTrips({ user }: { user: User }) {
       : sorted.length ? <ul className="trip-list">{sorted.map(trip => <li key={trip.id}>
         <a href={'/trips/' + trip.id}><strong>{trip.name}</strong><span>{dateRange(trip)}</span></a>
       </li>)}</ul> : <p>目前沒有已加入的行程。</p>}
-    <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice("此功能需要網路")}>新增行程</button>}
+    <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程</button>}
       <InviteEntry /></div>
   </>
 }

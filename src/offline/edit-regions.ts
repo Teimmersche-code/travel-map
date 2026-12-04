@@ -3,10 +3,11 @@ import { db } from '../firebase/client'
 import { observeResult } from '../firebase/operations'
 import type { Region } from '../model'
 import { tripRef } from '../trips/data'
+import { offlineHint } from '../trips/online'
 import { isRegionList } from './regions'
 
 export function changeTripRegion(id: string, region: Region, include: boolean) {
-  if (!navigator.onLine) throw new Error('此功能需要網路')
+  if (!navigator.onLine) throw new Error(offlineHint)
   const ref = tripRef(id)
   return observeResult('寫入', ref.path, runTransaction(db, async transaction => {
     const current: unknown = (await transaction.get(ref)).get('offlineRegions')

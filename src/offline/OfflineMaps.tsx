@@ -2,7 +2,7 @@ import { getDocsFromCache, query, where } from 'firebase/firestore'
 import { useEffect, useRef, useState } from 'react'
 import type { Region } from '../model'
 import { trips, type TripEntry } from '../trips/data'
-import { useOnline } from '../trips/online'
+import { offlineHint, useNetworkMessage, useOnline } from '../trips/online'
 import { parseManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalog'
 import { changeTripRegion } from './edit-regions'
 import { isRegionList, regionLimit } from './regions'
@@ -19,7 +19,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
   const [busy, setBusy] = useState('')
   const [downloading, setDownloading] = useState(false)
   const [received, setReceived] = useState(0)
-  const [error, setError] = useState('')
+  const [error, setError] = useNetworkMessage()
   const active = useRef<AbortController | null>(null)
   const listValid = isRegionList(trip.offlineRegions)
   const selected = listValid ? trip.offlineRegions : []
@@ -93,7 +93,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
         {saved && <p>使用行程：{names.map(t => t.name).join('、') || '無'}</p>}
         <div className="buttons">
           {owner && <button className={!online ? 'needs-network' : ''} disabled={!!busy || !listValid || (!included && (!downloadable && online || selected.length >= regionLimit))}
-            onClick={() => { if (!online) setError('此功能需要網路'); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }}>{included ? '移出行程' : '加入行程'}</button>}
+            onClick={() => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }}>{included ? '移出行程' : '加入行程'}</button>}
           {downloadable && (!saved || update) && <button disabled={!!busy} onClick={() => startDownload(region)}>{saved ? '更新' : '下載'}</button>}
           {saved && <button disabled={!!busy} onClick={() => void perform(region.file, () => deleteArchive(region.file))}>刪除裝置檔案</button>}
         </div>

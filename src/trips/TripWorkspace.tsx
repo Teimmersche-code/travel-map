@@ -2,14 +2,14 @@ import { listStored, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
 import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
-import { useOnline } from './online'
+import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { registerWriteNames } from '../firebase/write-notices'
 import type { TripEntry } from './data'
 import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, type PlaceFields } from '../places/data'
 import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
-import { offlineHint, reversePlace, type LocationResult } from '../places/search'
+import { reversePlace, type LocationResult } from '../places/search'
 import type { MapFocus } from '../map/TripMarkers'
 import { ConnectionPanel } from '../legs/ConnectionPanel'
 import { deletePlaceWithRoutes, type LegEntry, type OptionEntry } from '../legs/data'
@@ -35,7 +35,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
   const [relocated, setRelocated] = useState<{ id: string; point: LocationResult }>()
   const reverseRequest = useRef<AbortController>(null)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useNetworkMessage()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
   const [placeError, setPlaceError] = useState('')

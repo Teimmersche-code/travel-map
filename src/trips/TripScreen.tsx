@@ -1,11 +1,11 @@
-import { useOnline } from './online'
+import { offlineHint, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { ensureAppCheck, receivedServerSnapshot } from '../firebase/client'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
 import { lazy, useEffect, useState } from 'react'
-import { AccountActions } from '../Account'
+import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
@@ -69,7 +69,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const [editing, setEditing] = useState<TripEntry>()
   const action = useAction()
   const online = useOnline()
-  if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">此功能需要網路</p>
+  if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">{offlineHint}</p>
     <a href={'/trips/' + trip.id}>返回行程地圖</a></main>
   const owner = trip.ownerUid === user.uid
   return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
@@ -148,5 +148,6 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
 export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
   return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} /> : <main className="sheet">
     <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
+    <AccountFooter />
   </main>
 }
