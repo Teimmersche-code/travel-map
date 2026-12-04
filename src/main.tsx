@@ -2,7 +2,7 @@ import { isStandalone } from './trips/invite'
 import { DiagnosticsPanel } from './firebase/DiagnosticsPanel'
 import { WriteNotices } from './firebase/WriteNotices'
 import { diagnosticsEnabled } from './firebase/diagnostics'
-import { Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, AccountFooter, useAccount } from './Account'
 import { Join } from './trips/Join'
@@ -11,6 +11,8 @@ import { TripList } from './trips/TripList'
 import { TravelMap, TripScreen } from './trips/TripScreen'
 import { ShellHeader } from './trips/ui'
 import './app.css'
+
+const AccountStorage = lazy(() => import('./AccountStorage'))
 
 function App() {
   const account = useAccount()
@@ -33,6 +35,7 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
       : path === '/settings' ? <><h1>帳號設定</h1>
         {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
         <div className="bottom-actions"><AccountActions user={user} /></div>
+        {user && <Suspense fallback={null}><AccountStorage key={user.uid} user={user} /></Suspense>}
         <AccountFooter showDiagnosticSwitch={!!user} /></>
       : incoming ? <Join invitation={incoming} user={user} />
       : path === '/' ? <TripList user={user} />
