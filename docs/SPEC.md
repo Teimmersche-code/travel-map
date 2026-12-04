@@ -1,4 +1,4 @@
-# 旅遊規劃地圖 — 規格書 v4.6
+# 旅遊規劃地圖 — 規格書 v4.7
 
 > 本文件是給實作者（Codex）的開發依據。所有設計決策已與擁有者確認，見 §12。實作中如發現與本文件衝突或無法實現之處，先提出、不要自行改變設計。
 
@@ -252,7 +252,7 @@ Region
 - **限制請求來源（三道防線）**：
   1. Google Cloud Console 將 Firebase 的 Browser API key 設為只接受本站網域的 HTTP referrer。**已設定（2026-11-28）**，允許清單：`https://travel-map-ba5ce.web.app/*`、`https://travel-map-ba5ce.firebaseapp.com/*`、`http://localhost:5173/*`；API 限制維持原設定。開發用的網址或埠號改變時，需同步更新此清單。
   2. Firebase Authentication 的「已授權網域」只保留正式網域（與開發用的 localhost）。
-  3. 啟用 Firebase App Check（Web 使用 reCAPTCHA 方案），Firestore 開啟強制驗證，只接受從本站送出的請求。實作者請確認所選 reCAPTCHA 方案在免費額度內、不需綁卡。**PR 0 已啟用**：reCAPTCHA Enterprise（未連結帳單帳戶的 Essentials 級，每曆月 10,000 次免費評估，超額回 HTTP 429、不收費），Firestore 已強制驗證；公開 site key 見 `docs/STATUS.md`。
+  3. 啟用 Firebase App Check（Web 使用 reCAPTCHA 方案），Firestore 開啟強制驗證，只接受從本站送出的請求。實作者請確認所選 reCAPTCHA 方案在免費額度內、不需綁卡。**PR 0 已啟用**：reCAPTCHA Enterprise（未連結帳單帳戶的 Essentials 級，每曆月 10,000 次免費評估，超額回 HTTP 429、不收費），Firestore 已強制驗證；公開 site key 見 `docs/STATUS.md`。畫面不顯示 reCAPTCHA 浮動標誌，改在登入畫面與帳號設定頁底部以小字註明「本 App 受 reCAPTCHA 保護」（Google 允許的做法；不附 Google 服務條款與隱私權政策連結，決策 AZ）。
 - **Firebase 方案維持 Spark（免費、不綁卡）**：即使有人濫用，最壞情況是額度用完暫停服務，不會產生費用。本專案不使用需付費方案的功能（例如 Cloud Functions）。
 - **獨立的 Firebase 專案**：不與其他 App（如 Folia）共用，避免 Rules 互相影響。
 - **離線底圖檔不進 Git**：`.pmtiles` 檔較大，於部署前產生並直接上傳至 Hosting，不提交到 repo。
@@ -892,6 +892,7 @@ scripts/build-offline.ps1 -Name salzburg -Source austria,bayern -Bounds "12.90,4
   - 每個 PR 涉及離線或地圖時，需在 iPhone 實機以**飛航模式**驗證，並在 PR 說明中記錄測試的 iOS 版本。
   - 介面以單手操作為準：主要按鈕放在畫面下半部，點擊範圍至少 44×44 pt。
 - 首次載入（線上）< 3 秒；離線開啟 < 2 秒。
+- reCAPTCHA 標示依 §6.1（決策 AZ）。
 - 底圖需顯示 OpenFreeMap、OpenMapTiles 與 OpenStreetMap 的 attribution；路線資料需連結 Transitous sources 頁面，並提供聯絡方式（GitHub repo 連結，§7.5）。
 - 不使用任何需付費或需信用卡的 API。
 
@@ -951,6 +952,7 @@ scripts/build-offline.ps1 -Name salzburg -Source austria,bayern -Bounds "12.90,4
 | AW | 離線底圖的多區域打包 | `build-offline.ps1` 的 `-Source` 可指定 1–4 個 Geofabrik 區域，多個時先以 Osmosis（版本固定）合併成一個 PBF，再交給 Planetiler；任何國家或地區皆適用。原因：Geofabrik 依國界切分資料，薩爾斯堡緊鄰德國、慕尼黑在巴伐利亞，只用奧地利一份會使國界外空白；Planetiler 0.10.2 只接受單一 OSM 輸入。PR 0 第 4 項已在 Windows 主機以 Osmosis 0.49.2 合併奧地利＋巴伐利亞並打包，Freilassing 等國界兩側街道完整（合併約 4 分鐘）。上限 4 個以涵蓋三國交界（例：波登湖）。擁有者 2026-12-03 選 A。未採用：B osmium-tool（在 Windows 需經 conda 或 WSL 安裝，增加旅途中遠端打包的失敗點，速度優勢對本專案影響小）；C 下載已合併的大區域（Geofabrik 阿爾卑斯 2.2 GB、德奧瑞 5.8 GB，2026-12-03 查詢；處理慢、佔空間，且只有少數地區有現成組合）；D 各區分別打包後以 `pmtiles merge` 合併（國界附近的圖磚兩邊各只有一部分，合併時只保留一份，國界旁街道會缺漏） | §9 |
 | AX | 擁有者可修改行程的離線地圖清單 | 只有擁有者、行程未封存時可修改 `offlineRegions`，最多 10 個；Rules 只檢查權限與筆數，每筆格式由 App 檢查（同決策 AD）。原因：§7.7 規定擁有者把離線檔加入行程，但 PR 2 的 Rules 不允許任何人修改此欄位，功能無法寫入。上限 10 為防呆：Rules 無法逐筆檢查清單內容，只能限制筆數；以 PR 0 實測，一張 50 MB 地圖約涵蓋一個城市加周圍七八十公里，10 張已足夠一兩個月的多國旅行，每筆不到 200 bytes，不影響文件大小。下載量由實際選用的張數與大小決定，與上限無關（Hosting 每日 360 MB 為整個專案共用，§8.2）。擁有者 2026-12-03 同意，並要求實際規劃行程後累積「每趟用到幾張」的資料，再檢討 10 是否合理（STATUS 待確認議題）。未採用：不設上限（程式錯誤時可能無限新增） | §6、§7.7 |
 | AY | App 重開後才被拒的寫入不提示 | 接受為已知限制，不另開發：離線排隊的修改若在 App 關閉或被 iOS 從背景清除後、下次開啟才由 Firestore 送出，伺服器拒絕時 App 收不到結果（送出修改的程式已隨 App 關閉而不存在，Firestore SDK 不通知），修改被撤銷且無提示。原因：伺服器拒絕只有兩種情況——成員資格被移除（重開時顯示「無法開啟這個行程」，使用者會察覺）或 App Check 憑證問題（PR 5 修正 1 處理）；正常情況下重開後照常同步（PR 4b 修正 1 iPhone 第 2 項已驗證）。Claude 審查 PR 5（`cf0bb73`）時提出，擁有者 2026-12-03 同意。未採用：App 自建排隊修改的追蹤機制（工程量大、效益低） | §8.1、§10 |
+| AZ | 隱藏 reCAPTCHA 浮動標誌，改以文字註明 | 以 CSS 隱藏 reCAPTCHA 浮動標誌，在登入畫面與帳號設定頁底部顯示小字「本 App 受 reCAPTCHA 保護」，不附 Google 服務條款與隱私權政策連結。原因：PR 5 修正 1 改用自訂 App Check provider 後（決策 AO），reCAPTCHA Enterprise 指令碼在畫面右下角顯示標誌，遮住按鈕與地圖（iPhone 驗收 2026-12-04）。Google reCAPTCHA FAQ 允許隱藏標誌，條件是在使用流程中明顯註明網站受 reCAPTCHA 保護；自 2026-04-02 起 reCAPTCHA 改為資料處理者，隱藏標誌時不再附 Google 條款與隱私權連結。擁有者 2026-12-04 同意。未採用：保留標誌（持續遮擋右下角） | §6.1、§11 |
 | — | 邀請旅伴 | 邀請連結（7 天有效、一人一個，見決策 N），不需輸入 email；最多 3 人；擁有者用 Google，旅伴可選 Google 或只用邀請碼（需在主畫面 App 內加入，可日後升級為 Google） | §6.2 |
 | — | 離線時刪除 | 地點、天數、照片的刪除在離線時停用 | §8.1 |
 | — | 同步衝突 | 欄位層級更新，同欄位後寫入者覆蓋 | §8.1 |
@@ -1023,3 +1025,4 @@ scripts/build-offline.ps1 -Name salzburg -Source austria,bayern -Bounds "12.90,4
 - v4.4：離線底圖的多區域打包（決策 AW）：修訂 §9.1 指令範例、`-Source` 參數（1–4 個區域）、步驟（多區域時先以 Osmosis 合併）與主機需求。
 - v4.5：擁有者可修改行程的離線地圖清單，最多 10 個（決策 AX）：修訂 §6 權限、§7.7。
 - v4.6：App 重開後才被拒的寫入不提示，列為已知限制（決策 AY）：修訂 §8.1、§10.1 PR 5 驗收。
+- v4.7：隱藏 reCAPTCHA 浮動標誌，改在登入畫面與帳號設定頁以文字註明（決策 AZ）：修訂 §6.1、§11。
