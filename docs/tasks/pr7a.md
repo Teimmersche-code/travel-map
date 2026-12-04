@@ -109,9 +109,9 @@
 ### 匯入（可建立行程的帳號，從行程列表）
 1. 選擇 JSON 檔後**先完整檢查再寫入**：格式與版本、所有欄位的型別與長度（與 Rules 相同的條件）、方案分段（`segments.ts` 的共用檢查，決策 AD）、離線地圖清單（`edit-regions.ts` 的檢查，決策 AX）、天數與地點的參照（`dayId` 不存在者改為候選清單並列出）。任何錯誤：顯示第一個錯誤的位置與原因，**不寫入任何資料**。
 2. 建立**新行程**（擁有者為目前使用者，名稱沿用，可之後改名），所有文件使用新 ID，並依新 ID 重新對應 `dayId`、`fromPlaceId`／`toPlaceId`、連線文件 ID（`<from>_<to>`）、`legOptions.legId`、`primaryOptionId`。
-3. 方案的順序（A／B／C 依 `createdAt`）與主要方案必須與匯出時相同。`createdAt` 由 Rules 規定為 `request.time`，同一批次寫入會相同：同一連線的方案依原順序分批寫入，或採其他不改 Rules 的做法，寫在 PR 說明。
+3. 方案的順序（A／B／C 依 `createdAt`）與主要方案必須與匯出時相同。匯出檔的 `createdAt` 只用來決定匯入時的寫入順序，不寫回原值。`createdAt` 由 Rules 規定為 `request.time`，同一批次寫入會相同：同一連線的方案依原順序分批寫入，或採其他不改 Rules 的做法，寫在 PR 說明。
 4. 分批寫入（方案每批 ≤ 8 份，沿用 `optionBatchSize`），顯示進度。中途失敗時提示「匯入未完成」，並提供「刪除未完成的行程」（呼叫 `deleteTripCascade`）。
-5. 單元測試：匯出 → 匯入 → 再匯出，兩份 JSON 除 ID 與 `exportedAt` 外完全相同（ID 以對應表正規化後比對）；各種錯誤檔案被拒且不寫入；方案順序與主要方案保留。
+5. 單元測試：匯出 → 匯入 → 再匯出，兩份 JSON 除 ID、`exportedAt` 與 `legOptions.createdAt` 外完全相同（ID 以對應表正規化後比對）。`legOptions.createdAt` 由 Rules 規定為寫入時的伺服器時間，匯入後必然不同，改為另外驗證：每條連線的方案 A／B／C 順序與主要方案和匯出時一致。各種錯誤檔案被拒且不寫入。
 
 ## 自動測試與 Windows 驗證
 - `npm run build`、`npm test`、`npm run test:rules`、`npm run test:worker`，全部通過。
