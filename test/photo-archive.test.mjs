@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { strToU8, zipSync } from 'fflate'
 import {
-  parsePhotoManifest, photoArchivePath, readArchiveImages, readPhotoManifest, selectArchivePhotos,
+  parsePhotoManifest, photoArchivePath, planPlacePhotoRestore, readArchiveImages, readPhotoArchives, readPhotoManifest, selectArchivePhotos,
 } from '../src/photos/archive.ts'
 import { photoByteLimit } from '../src/photos/process.ts'
 import { backupFilename } from '../src/trips/download.ts'
@@ -18,6 +18,9 @@ const manifest = (photos = []) => ({
   format: 'travel-map-photos', version: 1, tripId: 'fictional-trip',
   tripName: '星港試走', exportedAt: '2026-12-05T01:02:03.000Z', photos,
 })
+const archiveFile = (name, metadata, images) => new File([
+  zipSync({ 'manifest.json': strToU8(JSON.stringify(metadata)), ...images }, { level: 0 }),
+], name, { type: 'application/zip' })
 
 test('round-trips the manifest and extracts only its bounded JPEG entries', () => {
   const entry = photo('first', 3)
@@ -61,9 +64,58 @@ test('keeps valid photos in order and reports missing places, bad JPEGs and over
   files[metadata.file] = exif
   files[large.file] = largeData
   files[unreadable.file] = unreadableData
-  const result = await selectArchivePhotos(manifest(entries), new Set([first.placeId]), files, async bytes => bytes[6] === 5)
+  const result = await selectArchivePhotos([{ name: 'fixture.zip', manifest: manifest(entries), images: files }],
+    new Set([first.placeId]), async bytes => bytes[6] === 5)
   assert.deepEqual(result.photos.get(first.placeId).map(row => row.entry.photoId), ['first', 'entry-1', 'entry-2', 'entry-3', 'last'])
   assert.deepEqual(result.skipped.map(row => row.entry.photoId), ['deleted', 'metadata', 'large', 'unreadable', 'overflow'])
+})
+
+test('merges multiple ZIPs by place and photo ID, keeps the first valid copy, and estimates unique new bytes', async () => {
+  const first = photo('0', 0)
+  const invalid = photo('1', 1, first.placeId, exif)
+  const second = { ...photo('1', 1), caption: '後一份備份的有效副本' }
+  const duplicate = { ...first, caption: '後一份備份的重複副本' }
+  const otherPlace = photo('0', 0, 'other-fictional-place')
+  const older = archiveFile('older.zip', manifest([first, invalid]), { [first.file]: jpeg, [invalid.file]: exif })
+  const newer = archiveFile('newer.zip', {
+    ...manifest([duplicate, second, otherPlace]), exportedAt: '2026-12-05T01:02:04.000Z',
+  }, { [duplicate.file]: jpeg, [second.file]: jpeg, [otherPlace.file]: jpeg })
+  const places = new Set([first.placeId, otherPlace.placeId])
+  const select = async files => selectArchivePhotos(await readPhotoArchives(files), places, async () => true)
+  const forward = await select([older, newer])
+  const reverse = await select([newer, older])
+  assert.deepEqual(forward, reverse)
+  const group = forward.photos.get(first.placeId)
+  assert.deepEqual(group.map(({ entry }) => entry), [first, second])
+  assert.deepEqual(forward.photos.get(otherPlace.placeId).map(({ entry }) => entry), [otherPlace])
+  assert.equal(planPlacePhotoRestore(group, new Set()).bytes, jpeg.length * 2)
+  const existing = planPlacePhotoRestore(group, new Set([first.photoId]))
+  assert.deepEqual(existing.accepted.map(({ entry }) => entry), [second])
+  assert.equal(existing.bytes, jpeg.length)
+  const full = planPlacePhotoRestore(group, new Set(['0', '2', '3', '4', '5']))
+  assert.equal(full.bytes, 0)
+  assert.deepEqual(full.skipped.map(({ entry }) => entry), [second])
+})
+
+test('ignores file picker order even for equally named backups with identical manifests', async () => {
+  const entry = photo('0', 0)
+  const alternative = jpeg.slice()
+  alternative[6]++
+  const first = archiveFile('fictional.zip', manifest([entry]), { [entry.file]: jpeg })
+  const second = archiveFile('fictional.zip', manifest([entry]), { [entry.file]: alternative })
+  for (const files of [[first, second], [second, first]]) {
+    const result = await selectArchivePhotos(await readPhotoArchives(files), new Set([entry.placeId]), async () => true)
+    assert.deepEqual(result.photos.get(entry.placeId).map(photo => photo.data), [jpeg])
+  }
+})
+
+test('rejects the whole ZIP selection and identifies the corrupt file', async () => {
+  const entry = photo('0', 0)
+  const good = archiveFile('星港-照片.zip', manifest([entry]), { [entry.file]: jpeg })
+  const invalid = new File([Uint8Array.of(1, 2, 3)], '損壞照片.zip')
+  for (const files of [[good, invalid], [invalid, good]]) {
+    await assert.rejects(readPhotoArchives(files), /「損壞照片\.zip」這不是本 App 產生的照片 zip/)
+  }
 })
 
 test('cleans filenames and uses the local date', () => {

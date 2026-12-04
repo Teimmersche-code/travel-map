@@ -526,6 +526,9 @@ const firebaseConfig = {
 - 2026-12-05：PR 7a 階段 F 完成。JSON 匯出讀取伺服器資料；匯入先完整驗證、再建立新行程並重建參照。使用原 `createdAt` 決定每條連線的方案寫入順序，實際建立時間由伺服器重設，驗證 A／B／C 與主要方案一致。正式建置、App 97/97、Firestore Emulator 37/37、Worker 20/20 通過。以虛構行程在 Windows Chrome 與 Emulator 驗證階段 A–F，包括旅伴唯讀、ZIP 還原、離線修改後禁止清除、匯入拒絕錯誤版本以及刪除後無孤兒文件。[Windows Chrome 截圖](screenshots/pr7a/)。
   - `firebase use` 與 `firebase projects:list` 確認目標為 `travel-map-ba5ce`。本機候選部署包保留正式站的 `/tiles/manifest.json` 與 `salzburg.pmtiles`（10,086,006 bytes）、`berchtesgaden.pmtiles`（4,641,048 bytes），兩份地圖的長度、PMTiles v3 檔頭及 SHA-256 已核對。等待擁有者核准部署；正式站與 iPhone 實機驗收待部署後執行。
 
+- 2026-12-05：PR 7a 修正 1（SPEC v5.2 §7.1、決策 BG）完成。還原可一次選多個 zip，先檢查整批格式，再依備份時間排序，按地點及照片 ID 保留第一個有效副本。用量檢查只計將新增的照片；還原中斷可重試同一批檔案。每輪顯示還原張數與略過項目，按「完成還原」才清除 `photosPurged`。刪除旁顯示網路與留在 App 的提示，重做備份時提醒保留所有 zip。型別檢查、正式建置、App 100/100、Firestore Emulator 37/37 通過。Windows Chrome 搭配 Emulator 驗證刪除第一批後模擬中斷、重開產生第二份 zip、分次與一次多選還原結果一致、損壞 zip 整批拒絕、還原續作及離線時無法完成；核對原地點、文件 ID、JPEG、說明與順序。[Windows Chrome 截圖](screenshots/pr7a/fix1/)。
+  - `firebase use` 確認為 `travel-map-ba5ce`；本機建置已放回正式站清單與先前核對過 SHA-256 的兩份離線地圖。等待擁有者核准部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

@@ -12,10 +12,10 @@ import { backupFilename } from '../trips/download'
 import { offlineHint } from '../trips/online'
 import { serverDocument, serverDocuments } from '../trips/server-data'
 import {
-  photoArchiveFormat, photoArchivePath, readArchiveImages, selectArchivePhotos,
-  type PhotoManifest, type SkippedPhoto,
+  photoArchiveFormat, photoArchivePath, planPlacePhotoRestore, selectArchivePhotos,
+  type PhotoArchive, type PhotoManifest,
 } from './archive'
-import { canDecodePhoto, photoLimit } from './process'
+import { canDecodePhoto } from './process'
 
 type Progress = (done: number, total: number) => void
 type Backup = Awaited<ReturnType<typeof createPhotoBackup>>
@@ -125,10 +125,10 @@ export async function purgePhotos(tripId: string, backup: Backup, progress: Prog
   }), '釋放照片空間')
 }
 
-export async function restorePhotoBackup(tripId: string, uid: string, zip: Uint8Array, manifest: PhotoManifest, progress: Progress) {
+export async function restorePhotoBackup(tripId: string, uid: string, archives: readonly PhotoArchive[], progress: Progress) {
   const parent = tripRef(tripId)
   const places = await tripPlaces(tripId)
-  const selected = await selectArchivePhotos(manifest, new Set(places.map(row => row.id)), readArchiveImages(zip, manifest), canDecodePhoto)
+  const selected = await selectArchivePhotos(archives, new Set(places.map(row => row.id)), canDecodePhoto)
   let additional = 0
   for (const place of places) {
     const group = selected.photos.get(place.id)
@@ -136,29 +136,27 @@ export async function restorePhotoBackup(tripId: string, uid: string, zip: Uint8
     const target = photosAt(place.ref)
     const existing = (await serverDocuments(target, target.path)).docs
     const existingIds = new Set(existing.map(photo => photo.id))
-    const missing = group.filter(photo => !existingIds.has(photo.entry.photoId))
-    additional += missing.slice(0, Math.max(0, photoLimit - existing.length)).reduce((sum, photo) => sum + photo.data.length, 0)
+    additional += planPlacePhotoRestore(group, existingIds).bytes
   }
   const usage = await estimateUsage(uid)
   if (exceedsStorageLimit(usage.bytes, additional)) throw new Error('Firestore 空間不足，無法還原')
   const total = [...selected.photos.values()].reduce((sum, group) => sum + group.length, 0)
   let processed = 0
+  let restored = 0
   progress(processed, total)
   for (const [placeId, group] of selected.photos) {
     const place = doc(parent, 'places', placeId)
     const target = photosAt(place)
     if (!navigator.onLine) throw new Error(offlineHint)
-    const skipped: SkippedPhoto[] = await observeResult('寫入', target.path, runTransaction(parent.firestore, async transaction => {
+    const result = await observeResult('寫入', target.path, runTransaction(parent.firestore, async transaction => {
       const [trip, currentPlace] = await Promise.all([transaction.get(parent), transaction.get(place)])
       if (trip.get('ownerUid') !== uid || trip.get('status') !== 'active' || !trip.get('photosPurged')) {
         throw new Error('請確認行程已取消封存，且照片已移出。')
       }
-      if (!currentPlace.exists()) return group.map(({ entry }) => ({ entry, reason: '地點不存在' }))
+      if (!currentPlace.exists()) return { restored: 0, skipped: group.map(({ entry }) => ({ entry, reason: '地點不存在' })) }
       const existing = (await serverDocuments(target, target.path)).docs
       const existingIds = new Set(existing.map(row => row.id))
-      const next = group.filter(photo => !existingIds.has(photo.entry.photoId))
-      const room = Math.max(0, photoLimit - existingIds.size)
-      const accepted = next.slice(0, room)
+      const { accepted, skipped } = planPlacePhotoRestore(group, existingIds)
       // A retry reuses the same document IDs and leaves photos already restored untouched.
       for (const { entry, data } of accepted) {
         const { caption, width, height, order, photoId } = entry
@@ -168,15 +166,21 @@ export async function restorePhotoBackup(tripId: string, uid: string, zip: Uint8
         })
       }
       if (accepted.length) transaction.update(parent, { updatedAt: serverTimestamp() })
-      return next.slice(room).map(({ entry }) => ({ entry, reason: '同一地點最多 5 張照片' }))
+      return { restored: accepted.length, skipped }
     }), '從 zip 還原照片')
-    selected.skipped.push(...skipped)
+    restored += result.restored
+    selected.skipped.push(...result.skipped)
     progress(processed += group.length, total)
   }
+  return { restored, skipped: selected.skipped }
+}
+
+export async function finishPhotoRestore(tripId: string, uid: string) {
+  if (!navigator.onLine) throw new Error(offlineHint)
+  const parent = tripRef(tripId)
   await observeResult('寫入', parent.path, runTransaction(parent.firestore, async transaction => {
     const trip = await transaction.get(parent)
     if (trip.get('ownerUid') !== uid || trip.get('status') !== 'active') throw new Error('請確認行程已取消封存。')
     if (trip.get('photosPurged')) transaction.update(parent, { photosPurged: false, updatedAt: serverTimestamp() })
-  }), '從 zip 還原照片')
-  return selected.skipped
+  }), '完成照片還原')
 }

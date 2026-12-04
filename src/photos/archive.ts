@@ -12,6 +12,7 @@ export type PhotoManifest = {
 }
 export type PhotoToRestore = { entry: ArchivePhoto; data: Uint8Array<ArrayBuffer> }
 export type SkippedPhoto = { entry: ArchivePhoto; reason: string }
+export type PhotoArchive = { name: string; manifest: PhotoManifest; images: Readonly<Record<string, Uint8Array>> }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 &&
@@ -89,26 +90,81 @@ export function readArchiveImages(zip: Uint8Array, manifest: PhotoManifest) {
   }
 }
 
-export async function selectArchivePhotos(manifest: PhotoManifest, places: ReadonlySet<string>, images: Readonly<Record<string, Uint8Array>>,
+export async function readPhotoArchives(files: readonly Pick<File, 'name' | 'arrayBuffer'>[]) {
+  const archives: PhotoArchive[] = []
+  for (const file of files) {
+    try {
+      const zip = new Uint8Array(await file.arrayBuffer())
+      const manifest = readPhotoManifest(zip)
+      archives.push({ name: file.name, manifest, images: readArchiveImages(zip, manifest) })
+    } catch {
+      throw new Error(`「${file.name}」${invalidPhotoArchive}`)
+    }
+  }
+  return archives
+}
+
+const compareText = (a: string, b: string) => a === b ? 0 : a < b ? -1 : 1
+
+function compareArchives(a: PhotoArchive, b: PhotoArchive) {
+  const order = Date.parse(a.manifest.exportedAt) - Date.parse(b.manifest.exportedAt)
+    || compareText(a.name, b.name)
+    || compareText(JSON.stringify(a.manifest), JSON.stringify(b.manifest))
+  if (order) return order
+  // Files with matching names and manifests can still hold different JPEGs.
+  for (const { file } of a.manifest.photos) {
+    const left = a.images[file]
+    const right = b.images[file]
+    if (!left || !right) {
+      if (left !== right) return left ? 1 : -1
+      continue
+    }
+    if (left.length !== right.length) return left.length - right.length
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return left[i] - right[i]
+  }
+  return 0
+}
+
+export async function selectArchivePhotos(archives: readonly PhotoArchive[], places: ReadonlySet<string>,
   canDecode: (data: Uint8Array<ArrayBuffer>) => Promise<boolean>) {
   const photos = new Map<string, PhotoToRestore[]>()
   const skipped: SkippedPhoto[] = []
-  for (const entry of manifest.photos.slice().sort((a, b) => a.order - b.order)) {
-    if (!places.has(entry.placeId)) { skipped.push({ entry, reason: '地點不存在' }); continue }
-    const data = images[entry.file]?.slice()
-    let valid = false
-    try {
-      valid = !!data && data.length === entry.bytes && data.length <= photoByteLimit &&
-        !hasPhotoMetadata(data) && await canDecode(data)
-    } catch { /* An invalid JPEG is skipped with the other rejected files. */ }
-    if (!valid || !data) { skipped.push({ entry, reason: 'JPEG 格式、大小或中繼資料不符' }); continue }
-    const group = photos.get(entry.placeId) ?? []
-    if (group.length >= photoLimit || entry.order >= photoLimit) {
-      skipped.push({ entry, reason: '同一地點最多 5 張照片，順序須為 0～4' })
-      continue
+  const seen = new Set<string>()
+  // Use the first valid copy in backup order, regardless of file picker order.
+  for (const { manifest, images } of archives.slice().sort(compareArchives)) {
+    for (const entry of manifest.photos.slice().sort((a, b) => a.order - b.order)) {
+      if (seen.has(entry.file)) continue
+      if (!places.has(entry.placeId)) { skipped.push({ entry, reason: '地點不存在' }); continue }
+      const data = images[entry.file]?.slice()
+      let valid = false
+      try {
+        valid = !!data && data.length === entry.bytes && data.length <= photoByteLimit &&
+          !hasPhotoMetadata(data) && await canDecode(data)
+      } catch { /* An invalid JPEG is skipped with the other rejected files. */ }
+      if (!valid || !data) { skipped.push({ entry, reason: 'JPEG 格式、大小或中繼資料不符' }); continue }
+      if (entry.order >= photoLimit) {
+        skipped.push({ entry, reason: '同一地點最多 5 張照片，順序須為 0～4' })
+        continue
+      }
+      seen.add(entry.file)
+      const group = photos.get(entry.placeId) ?? []
+      group.push({ entry, data })
+      photos.set(entry.placeId, group)
     }
-    group.push({ entry, data })
-    photos.set(entry.placeId, group)
+  }
+  for (const group of photos.values()) {
+    group.sort((a, b) => a.entry.order - b.entry.order || compareText(a.entry.photoId, b.entry.photoId))
   }
   return { photos, skipped }
+}
+
+export function planPlacePhotoRestore(photos: readonly PhotoToRestore[], existingIds: ReadonlySet<string>) {
+  const missing = photos.filter(photo => !existingIds.has(photo.entry.photoId))
+  const room = Math.max(0, photoLimit - existingIds.size)
+  const accepted = missing.slice(0, room)
+  return {
+    accepted,
+    skipped: missing.slice(room).map(({ entry }) => ({ entry, reason: '同一地點最多 5 張照片' })),
+    bytes: accepted.reduce((sum, photo) => sum + photo.data.length, 0),
+  }
 }
