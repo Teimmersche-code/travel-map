@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { after, before, beforeEach, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs, getDocsFromCache,
+  arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs, getDocsFromCache, getDocsFromServer,
   query, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { synchronizePhotos } from '../../src/photos/cache.ts'
+import { deletePlaceCascade, deleteTripCascade } from '../../src/firebase/cascade.ts'
 
 const rules = await readFile(new URL('../../firestore.rules', import.meta.url), 'utf8')
 const [owner] = JSON.parse(rules.match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)[1])
@@ -51,6 +52,7 @@ const photos = db => collection(trip(db), 'places/p/photos')
 const photo = (db, id = 'photo') => doc(photos(db), id)
 const invite = (db, token = code) => doc(trip(db), 'invites', token)
 const seed = operation => env.withSecurityRulesDisabled(ctx => operation(ctx.firestore()))
+const seedPhotoPlace = () => seed(db => setDoc(doc(trip(db), 'places/p'), makePlace()))
 const makeTrip = (uid = owner) => ({
   name: '星港散步', startDate: null, endDate: null, timezone: 'Asia/Taipei', ownerUid: uid,
   memberUids: [uid], memberNames: { [uid]: '北辰' }, memberAuth: { [uid]: 'google' },
@@ -136,6 +138,7 @@ test('reads and collection queries require membership, including all nested coll
   }
 })
 test('members can upload photos, edit other members’ caption and order, count, and delete', async () => {
+  await seedPhotoPlace()
   await assertSucceeds(join())
   await assertSucceeds(setDoc(photo(login(owner)), makePhoto()))
   const db = login(guest, 'anonymous')
@@ -147,6 +150,7 @@ test('members can upload photos, edit other members’ caption and order, count,
 })
 
 test('nonmembers cannot read, count, or write photos and archived photo writes are denied', async () => {
+  await seedPhotoPlace()
   const ownerDb = login(owner)
   const outsiderDb = login(outsider)
   await assertSucceeds(setDoc(photo(ownerDb), makePhoto()))
@@ -163,6 +167,7 @@ test('nonmembers cannot read, count, or write photos and archived photo writes a
 })
 
 test('photo Rules accept 900,000 bytes and reject 900,001 bytes', async () => {
+  await seedPhotoPlace()
   const db = login(owner)
   const data = size => Bytes.fromUint8Array(new Uint8Array(size))
   await assertSucceeds(setDoc(photo(db), { ...makePhoto(), data: data(900_000), caption: '字'.repeat(500) }))
@@ -170,6 +175,7 @@ test('photo Rules accept 900,000 bytes and reject 900,001 bytes', async () => {
 })
 
 test('photo Rules require the allowed shape, order, dimensions, writer and server timestamps', async () => {
+  await seedPhotoPlace()
   const ref = photo(login(owner))
   const old = Timestamp.fromMillis(0)
   for (const invalid of [
@@ -183,6 +189,7 @@ test('photo Rules require the allowed shape, order, dimensions, writer and serve
 })
 
 test('photo edits cannot change upload fields and require a new server timestamp', async () => {
+  await seedPhotoPlace()
   const ref = photo(login(owner))
   await assertSucceeds(setDoc(ref, makePhoto()))
   for (const invalid of [
@@ -194,6 +201,7 @@ test('photo edits cannot change upload fields and require a new server timestamp
 })
 
 test('photo reconciliation reuses cached bytes, receives changed photos, and clears deleted photos from cache', async () => {
+  await seedPhotoPlace()
   await assertSucceeds(join())
   const source = login(owner)
   const target = login(guest, 'anonymous')
@@ -217,6 +225,83 @@ test('photo reconciliation reuses cached bytes, receives changed photos, and cle
   assert.deepEqual((await sync(3)).ids.sort(), ['a', 'c'])
   assert.deepEqual((await getDocsFromCache(ref)).docs.map(doc => doc.id).sort(), ['a', 'c'])
   assert.equal((await sync(0)).ids.length, 2)
+})
+
+test('place deletion clears photos and both route directions even when another member adds a photo during the read', async () => {
+  await assertSucceeds(join())
+  await seedPhotoPlace()
+  const db = login(owner)
+  const member = login(guest, 'anonymous')
+  await assertSucceeds(setDoc(photo(db), makePhoto()))
+  await seed(async admin => {
+    const ref = trip(admin)
+    const batch = writeBatch(admin)
+    batch.set(doc(ref, 'places/b'), makePlace())
+    batch.set(doc(ref, 'legs/p_b'), { ...makeLeg(), fromPlaceId: 'p' })
+    batch.set(doc(ref, 'legs/b_p'), { ...makeLeg(), fromPlaceId: 'b', toPlaceId: 'p' })
+    batch.set(doc(ref, 'legOptions/forward'), { ...makeOption(), legId: 'p_b' })
+    batch.set(doc(ref, 'legOptions/reverse'), { ...makeOption(), legId: 'b_p' })
+    await batch.commit()
+  })
+  let added = false
+  await deletePlaceCascade(trip(db), 'p', getDocsFromServer, async () => {
+    const result = await synchronizePhotos(photos(db), { online: true })
+    if (!added) {
+      added = true
+      const batch = writeBatch(member)
+      batch.set(photo(member, 'during-delete'), makePhoto(guest))
+      batch.update(trip(member), { updatedAt: serverTimestamp() })
+      await batch.commit()
+    }
+    return result.ids
+  })
+  await assertFails(setDoc(photo(member, 'after-delete'), makePhoto(guest)))
+  await seed(async admin => {
+    const ref = trip(admin)
+    assert.equal((await getDoc(doc(ref, 'places/p'))).exists(), false)
+    assert.equal((await getDoc(doc(ref, 'places/b'))).exists(), true)
+    for (const path of ['places/p/photos', 'legs', 'legOptions']) {
+      assert.equal((await getDocs(collection(ref, path))).size, 0, path)
+    }
+  })
+})
+
+test('trip deletion is owner-only, retains parents on failure, and retries from remaining documents', async () => {
+  await assertSucceeds(join())
+  await seed(async admin => {
+    const ref = trip(admin)
+    const batch = writeBatch(admin)
+    for (let i = 0; i < 101; i++) batch.set(doc(ref, 'days', `day-${i}`), makeDay())
+    batch.set(invite(admin, otherCode), makeInvite())
+    batch.set(doc(ref, 'places/p'), makePlace())
+    batch.set(photo(admin), makePhoto())
+    batch.set(doc(ref, 'legs/a_b'), makeLeg())
+    batch.set(doc(ref, 'legOptions/option'), makeOption())
+    await batch.commit()
+  })
+  await assert.rejects(deleteTripCascade(trip(login(guest)), guest, () => {}), /擁有者/)
+  const db = login(owner)
+  const ref = trip(db)
+  const counts = []
+  await assert.rejects(deleteTripCascade(ref, owner, count => counts.push(count), (target, path) => {
+    if (path.endsWith('/photos')) return Promise.reject(new Error('simulated connection failure'))
+    return getDocsFromServer(target)
+  }), /connection failure/)
+  assert.ok(counts.length >= 5)
+  assert.equal((await getDoc(ref)).exists(), true)
+  assert.equal((await getDocsFromServer(collection(ref, 'days'))).size, 0)
+  assert.equal((await getDoc(doc(ref, 'places/p'))).exists(), true)
+  assert.equal((await getCountFromServer(photos(db))).data().count, 1)
+  const resumed = []
+  await deleteTripCascade(ref, owner, count => resumed.push(count))
+  assert.deepEqual(resumed, [2])
+  await seed(async admin => {
+    const deleted = trip(admin)
+    assert.equal((await getDoc(deleted)).exists(), false)
+    for (const path of ['invites', 'days', 'legs', 'legOptions', 'places', 'places/p/photos']) {
+      assert.equal((await getDocs(collection(deleted, path))).size, 0, path)
+    }
+  })
 })
 
 test('members can edit trip details and active subcollections', async () => {

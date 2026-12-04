@@ -228,6 +228,7 @@ service cloud.firestore {
       match /places/{placeId}/photos/{photoId} {
         allow read: if member(parentTrip());
         allow create: if member(parentTrip()) && parentTrip().status == 'active'
+          && existsAfter(/databases/$(database)/documents/trips/$(tripId)/places/$(placeId))
           && validPhoto(request.resource.data) && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
         allow update: if member(parentTrip()) && parentTrip().status == 'active'

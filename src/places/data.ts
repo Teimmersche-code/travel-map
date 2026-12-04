@@ -1,9 +1,9 @@
 import { watchQuery } from '../firebase/subscriptions'
 import { observeResult } from '../firebase/operations'
-import { addDoc, collection, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { collection, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import type { Place } from '../model'
-import { tripRef } from '../trips/data'
+import { markTripChildCreated, tripRef } from '../trips/data'
 
 export type PlaceFields = Omit<Place, 'updatedAt' | 'updatedBy'>
 export type PlaceEntry = Place & { id: string }
@@ -11,7 +11,12 @@ export const placesRef = (tripId: string) => collection(tripRef(tripId), 'places
 export const editedBy = (uid: string) => ({ updatedAt: serverTimestamp(), updatedBy: uid })
 
 export async function addPlace(tripId: string, uid: string, data: PlaceFields) {
-  return (await observeResult('寫入', placesRef(tripId).path, addDoc(placesRef(tripId), { ...data, ...editedBy(uid) }), '地點 ' + data.name)).id
+  const ref = doc(placesRef(tripId))
+  const batch = writeBatch(db)
+  batch.set(ref, { ...data, ...editedBy(uid) })
+  markTripChildCreated(batch, tripId)
+  await observeResult('寫入', ref.path, batch.commit(), '地點 ' + data.name)
+  return ref.id
 }
 
 export function watchPlaces(tripId: string, receive: (places: PlaceEntry[], pending: number) => void, status: (retrying: boolean) => void) {

@@ -477,6 +477,8 @@ const firebaseConfig = {
 
 - 2026-12-04：PR 6 階段 D（SPEC §7.3、§7.6、§8.1）完成地點照片列、全螢幕滑動與方向鍵、說明、順序、刪除、5 張上限及離線停用提示。Windows Chrome 和本機 Emulator 使用虛構影像實測 PNG、假 GPS JPEG、剪貼簿、離線編輯與重連同步，以及重新整理後照片下載計數為 0。[PNG](screenshots/pr6/chrome-png-upload.png) · [假 GPS JPEG](screenshots/pr6/chrome-fake-gps-upload.png) · [剪貼簿](screenshots/pr6/chrome-clipboard-upload.png) · [全螢幕](screenshots/pr6/chrome-photo-viewer.png) · [重開快取](screenshots/pr6/chrome-cache-reload.png)。
 
+- 2026-12-04：PR 6 階段 E（SPEC §5、決策 BB）完成連帶刪除。地點、照片、雙向連線與方案同一交易刪除。行程分批刪子資料並顯示筆數，確認子集合皆空才刪行程文件。沿用行程 updatedAt 版本檢查，阻止同時新增的資料被漏掉。Firestore Emulator 35/35 通過，涵蓋刪除時另一成員上傳、刪除後上傳被拒、分批中斷、重試後所有子集合均空。App 81/81 與正式建置通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

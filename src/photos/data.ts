@@ -8,6 +8,7 @@ import { observeResult } from '../firebase/operations'
 import { retryDelay } from '../firebase/reconnect'
 import { watchQuery } from '../firebase/subscriptions'
 import type { Photo } from '../model'
+import { markTripChildCreated } from '../trips/data'
 import { newerPhotos, photoVersion, synchronizePhotos } from './cache'
 import { appendPhotoOrders, photoOrderChanges } from './order'
 import { type ProcessedPhoto } from './process'
@@ -87,6 +88,7 @@ export async function addPhotos(ref: CollectionReference, photos: ProcessedPhoto
   // Concurrent uploads choosing the same slot cannot overwrite its immutable fields.
   const slots = ['0', '1', '2', '3', '4'].filter(id => !existingIds.has(id))
   const batch = writeBatch(ref.firestore)
+  markTripChildCreated(batch, ref.parent!.parent.parent!.id)
   for (const { id, order } of changes) batch.update(doc(ref, id), { order, updatedAt: serverTimestamp() })
   photos.forEach(({ data, width, height }, i) => batch.set(doc(ref, slots[i]), {
     data: Bytes.fromUint8Array(data), width, height, order: orders[i], caption: '',

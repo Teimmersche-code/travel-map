@@ -1,11 +1,13 @@
 import { watchQuery } from '../firebase/subscriptions'
 import { observeResult } from '../firebase/operations'
-import { collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, Timestamp,
-  updateDoc, where, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { collection, doc, getDocsFromServer, serverTimestamp, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase/client'
+import { deletePlaceCascade } from '../firebase/cascade'
 import type { Leg, LegOption, Segment } from '../model'
-import { editedBy, placesRef } from '../places/data'
-import { tripRef } from '../trips/data'
+import { synchronizePhotos } from '../photos/cache'
+import { photosRef } from '../photos/data'
+import { editedBy } from '../places/data'
+import { markTripChildCreated, tripRef } from '../trips/data'
 import { isValidSegments } from './segments'
 import type { Draft } from './transitous'
 
@@ -44,9 +46,13 @@ export function watchOptions(id: string, receive: (options: Options, pending: nu
 }
 
 export function saveLeg(id: string, uid: string, fromPlaceId: string, toPlaceId: string, draft: Draft) {
-  return observeResult('寫入', doc(legsRef(id), legId(fromPlaceId, toPlaceId)).path, setDoc(doc(legsRef(id), legId(fromPlaceId, toPlaceId)), {
+  const ref = doc(legsRef(id), legId(fromPlaceId, toPlaceId))
+  const batch = writeBatch(db)
+  batch.set(ref, {
     fromPlaceId, toPlaceId, ...draft, draftFetchedAt: null, ...editedBy(uid),
-  }, { merge: true }))
+  }, { merge: true })
+  markTripChildCreated(batch, id)
+  return observeResult('寫入', ref.path, batch.commit())
 }
 
 export function updateDraft(id: string, uid: string, connectionId: string, draft: Draft) {
@@ -63,6 +69,7 @@ export function addOption(id: string, uid: string, connectionId: string, input: 
   assertSegments(input.segments)
   const batch = writeBatch(db)
   const option = doc(optionsRef(id))
+  markTripChildCreated(batch, id)
   batch.set(option, {
     manualMode: null, timeSource: 'transitous', ...input, legId: connectionId, routeEdited: false,
     lastDeparture: null, lastDepartureDate: null, fare: '', googleMapsUrl: null, note: '',
@@ -108,19 +115,12 @@ export function deleteLeg(id: string, connectionId: string, options: readonly In
 }
 
 export async function deletePlaceWithRoutes(id: string, placeId: string) {
-  const endpoints = await Promise.all(['fromPlaceId', 'toPlaceId'].map(field =>
-    observeResult('讀取', legsRef(id).path, getDocsFromServer(query(legsRef(id), where(field, '==', placeId))))))
-  const legs = new Map<string, DocumentReference>()
-  for (const items of endpoints) for (const item of items.docs) legs.set(item.id, item.ref)
-  const ids = [...legs.keys()]
-  const reads = []
-  for (let start = 0; start < ids.length; start += 30) {
-    reads.push(observeResult('讀取', optionsRef(id).path, getDocsFromServer(query(optionsRef(id), where('legId', 'in', ids.slice(start, start + 30))))))
-  }
-  const options = await Promise.all(reads)
-  const batch = writeBatch(db)
-  batch.delete(doc(placesRef(id), placeId))
-  for (const ref of legs.values()) batch.delete(ref)
-  for (const items of options) for (const item of items.docs) batch.delete(item.ref)
-  return observeResult('寫入', placesRef(id).path + "/" + placeId, batch.commit())
+  if (!navigator.onLine) throw new Error('此功能需要網路')
+  const trip = tripRef(id)
+  const photos = photosRef(id, placeId)
+  return observeResult('寫入', `${trip.path}/places/${placeId}`, deletePlaceCascade(trip, placeId,
+    (target, path) => observeResult('讀取', path, getDocsFromServer(target)), async () => {
+      const snapshot = await observeResult('讀取', photos.path, synchronizePhotos(photos, { online: true }))
+      return snapshot.ids
+    }))
 }

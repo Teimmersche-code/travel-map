@@ -273,7 +273,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
           location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
           remove={() => networkAction(() => {
-            if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
+            if (window.confirm(`確定刪除「${place.name}」及其照片、連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
           })}>
           <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
             owner={uid === trip.ownerUid} pendingChanged={setPendingPhotos} />

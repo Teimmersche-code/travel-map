@@ -1,15 +1,20 @@
 import { observeResult } from '../firebase/operations'
 import type { User } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer, limit,
-  query, runTransaction, serverTimestamp, Timestamp, updateDoc, writeBatch,
+  addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
+  runTransaction, serverTimestamp, Timestamp, updateDoc, writeBatch, type WriteBatch,
 } from 'firebase/firestore'
-import { db } from '../firebase/client'
+import { auth, db } from '../firebase/client'
+import { deleteTripCascade } from '../firebase/cascade'
 import type { Trip } from '../model'
 import { newCode } from './invite'
 
 export const trips = collection(db, 'trips')
 export const tripRef = (id: string) => doc(trips, id)
+// A deletion transaction retries if a child is added after it reads the trip.
+export function markTripChildCreated(batch: WriteBatch, id: string) {
+  batch.update(tripRef(id), { updatedAt: serverTimestamp() })
+}
 export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone'>
 export type TripEntry = Trip & { id: string }
 declare const __TRIP_CREATORS__: string[]
@@ -69,22 +74,15 @@ export async function createInvite(id: string, uid: string) {
   batch.set(doc(ref, 'invites', code), {
     createdAt, expiresAt: Timestamp.fromMillis(createdAt.toMillis() + 7 * day), createdBy: uid,
   })
-  // The parent version lets concurrent trip deletion detect a newly issued invite.
-  batch.update(ref, { updatedAt: serverTimestamp() })
+  markTripChildCreated(batch, id)
   await observeResult('寫入', ref.path, batch.commit())
   return code
 }
-export async function deleteTrip(id: string) {
+export async function deleteTrip(id: string, progress: (deleted: number) => void) {
+  if (!navigator.onLine) throw new Error('此功能需要網路')
+  const uid = auth.currentUser?.uid
+  if (!uid) throw new Error('請先登入再刪除行程。')
   const ref = tripRef(id)
-  let finished = false
-  while (!finished) {
-    finished = await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
-      await transaction.get(ref)
-      const invites = await observeResult('讀取', ref.path + '/invites', getDocsFromServer(query(collection(ref, 'invites'), limit(100))))
-      invites.forEach(invite => transaction.delete(invite.ref))
-      if (invites.size === 100) return false
-      transaction.delete(ref)
-      return true
-    }))
-  }
+  return observeResult('寫入', ref.path, deleteTripCascade(ref, uid, progress,
+    (target, path) => observeResult('讀取', path, getDocsFromServer(target))))
 }
