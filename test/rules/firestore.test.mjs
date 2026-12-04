@@ -3,9 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { after, before, beforeEach, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs,
+  arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs, getDocsFromCache,
   query, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
+import { synchronizePhotos } from '../../src/photos/cache.ts'
 
 const rules = await readFile(new URL('../../firestore.rules', import.meta.url), 'utf8')
 const [owner] = JSON.parse(rules.match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)[1])
@@ -190,6 +191,32 @@ test('photo edits cannot change upload fields and require a new server timestamp
     { updatedAt: Timestamp.fromMillis(0) },
   ]) await assertFails(updateDoc(ref, { updatedAt: serverTimestamp(), ...invalid }))
   await assertFails(updateDoc(ref, { caption: '新入口' }))
+})
+
+test('photo reconciliation reuses cached bytes, receives changed photos, and clears deleted photos from cache', async () => {
+  await assertSucceeds(join())
+  const source = login(owner)
+  const target = login(guest, 'anonymous')
+  const ref = photos(target)
+  const sync = async expected => {
+    let received = 0
+    const result = await synchronizePhotos(ref, { online: true, received: count => { received += count } })
+    assert.equal(received, expected)
+    return result
+  }
+  await setDoc(photo(source, 'a'), makePhoto())
+  await setDoc(photo(source, 'b'), makePhoto())
+  assert.equal((await sync(2)).ids.length, 2)
+  assert.equal((await sync(0)).ids.length, 2)
+  await updateDoc(photo(source, 'a'), { caption: '入口在側門', updatedAt: serverTimestamp() })
+  assert.equal((await sync(1)).ids.length, 2)
+  assert.equal((await getDocsFromCache(ref)).docs.find(doc => doc.id === 'a').get('caption'), '入口在側門')
+  const batch = writeBatch(source)
+  batch.delete(photo(source, 'b')).set(photo(source, 'c'), makePhoto())
+  await batch.commit()
+  assert.deepEqual((await sync(3)).ids.sort(), ['a', 'c'])
+  assert.deepEqual((await getDocsFromCache(ref)).docs.map(doc => doc.id).sort(), ['a', 'c'])
+  assert.equal((await sync(0)).ids.length, 2)
 })
 
 test('members can edit trip details and active subcollections', async () => {
