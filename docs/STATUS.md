@@ -530,6 +530,8 @@ const firebaseConfig = {
 - 2026-12-05：PR 7a 修正 1（SPEC v5.2 §7.1、決策 BG）完成。還原可一次選多個 zip，先檢查整批格式，再依備份時間排序，按地點及照片 ID 保留第一個有效副本。用量檢查只計將新增的照片；還原中斷可重試同一批檔案。每輪顯示還原張數與略過項目，按「完成還原」才清除 `photosPurged`。刪除旁顯示網路與留在 App 的提示，重做備份時提醒保留所有 zip。型別檢查、正式建置、App 100/100、Firestore Emulator 37/37 通過。Windows Chrome 搭配 Emulator 驗證刪除第一批後模擬中斷、重開產生第二份 zip、分次與一次多選還原結果一致、損壞 zip 整批拒絕、還原續作及離線時無法完成；核對原地點、文件 ID、JPEG、說明與順序。[Windows Chrome 截圖](screenshots/pr7a/fix1/)。
   - `firebase use` 確認為 `travel-map-ba5ce`；本機建置已放回正式站清單與先前核對過 SHA-256 的兩份離線地圖。等待擁有者核准部署。
 
+- 2026-12-05：經擁有者核准，將 PR 7a（含修正 1，`pr7a-trips` 的 `7d851bc`）部署至 `travel-map-ba5ce` 的 Firebase Hosting 與 Firestore Rules。部署前以 `firebase use`、專案清單複核目標，正式建置、App 100/100、Firestore Emulator 37/37、Worker 20/20 通過。以 `firebase hosting:channel:list` 確認正式頻道版本為 `03e71d96b3c493b6`。部署前後皆以完整 HTTPS GET 下載 `/tiles/manifest.json`、`salzburg.pmtiles`（10,086,006 bytes）及 `berchtesgaden.pmtiles`（4,641,048 bytes）；正式回應均為 HTTP 200，兩份圖磚的長度、PMTiles v3 檔頭及 SHA-256 與部署前一致。首頁、主程式、CSS、照片還原模組與 Service Worker 的 SHA-256 也與建置符合。已開往 `main` 的 PR，待擁有者進行正式站與 iPhone 驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #12](https://github.com/Teimmersche-code/travel-map/pull/12)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
