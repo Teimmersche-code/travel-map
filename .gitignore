@@ -160,6 +160,7 @@ vite.config.ts.timestamp-*
 # ── travel-map 專案專用 ──
 # 行程匯出檔（可能含真實行程資料）
 *.export.json
+*.photos.zip
 # 密鑰
 .env*
 service-account*.json

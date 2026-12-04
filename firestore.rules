@@ -187,6 +187,9 @@ service cloud.firestore {
           && next.updatedAt == request.time
           && ((old.status == 'active' && next.status == 'archived' && next.archivedAt == request.time)
             || (old.status == 'archived' && next.status == 'active' && next.archivedAt == null)))
+        || (owner(old) && changed.hasOnly(['photosPurged', 'updatedAt']) && next.updatedAt == request.time
+          && ((old.status == 'archived' && old.photosPurged == false && next.photosPurged == true)
+            || (old.status == 'active' && old.photosPurged == true && next.photosPurged == false)))
         || removeMember(old, next, changed);
     }
     match /trips/{tripId} {
@@ -238,7 +241,8 @@ service cloud.firestore {
         allow update: if member(parentTrip()) && parentTrip().status == 'active'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'order', 'updatedAt'])
           && validPhoto(request.resource.data);
-        allow delete: if member(parentTrip()) && parentTrip().status == 'active';
+        allow delete: if (member(parentTrip()) && parentTrip().status == 'active')
+          || (owner(parentTrip()) && parentTrip().status == 'archived');
       }
     }
   }

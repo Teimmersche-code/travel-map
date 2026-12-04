@@ -149,7 +149,8 @@ test('members can upload photos, edit other members’ caption and order, count,
   assert.equal((await getCountFromServer(photos(db))).data().count, 0)
 })
 
-test('nonmembers cannot read, count, or write photos and archived photo writes are denied', async () => {
+test('nonmembers cannot read, count, or write photos and only the owner can delete archived photos', async () => {
+  await join()
   await seedPhotoPlace()
   const ownerDb = login(owner)
   const outsiderDb = login(outsider)
@@ -163,7 +164,32 @@ test('nonmembers cannot read, count, or write photos and archived photo writes a
   await assertSucceeds(getDoc(photo(ownerDb)))
   await assertFails(setDoc(photo(ownerDb, 'new'), makePhoto()))
   await assertFails(updateDoc(photo(ownerDb), { caption: '新入口', updatedAt: serverTimestamp() }))
-  await assertFails(deleteDoc(photo(ownerDb)))
+  const guestDb = login(guest, 'anonymous')
+  await assertSucceeds(getDoc(photo(guestDb)))
+  await assertFails(setDoc(photo(guestDb, 'new'), makePhoto(guest)))
+  await assertFails(updateDoc(photo(guestDb), { caption: '新入口', updatedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(photo(guestDb)))
+  await assertSucceeds(deleteDoc(photo(ownerDb)))
+})
+
+test('only the owner can mark archived photos purged or finish an active restore', async () => {
+  await join()
+  const ref = trip(login(owner))
+  const guestRef = trip(login(guest, 'anonymous'))
+  const fields = photosPurged => ({ photosPurged, updatedAt: serverTimestamp() })
+  await assertFails(updateDoc(ref, fields(true)))
+  await assertSucceeds(updateDoc(ref, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assertFails(updateDoc(guestRef, fields(true)))
+  await assertFails(updateDoc(ref, { ...fields(true), name: '改名' }))
+  await assertFails(updateDoc(ref, { ...fields(true), updatedAt: Timestamp.fromMillis(0) }))
+  await assertSucceeds(updateDoc(ref, fields(true)))
+  await assertFails(updateDoc(ref, fields(false)))
+  await assertSucceeds(updateDoc(ref, { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }))
+  assert.equal((await getDoc(ref)).get('photosPurged'), true)
+  await assertFails(updateDoc(guestRef, fields(false)))
+  await assertFails(updateDoc(ref, { ...fields(false), name: '改名' }))
+  await assertSucceeds(updateDoc(ref, fields(false)))
+  assert.equal((await getDoc(ref)).get('photosPurged'), false)
 })
 
 test('photo Rules accept 900,000 bytes and reject 900,001 bytes', async () => {

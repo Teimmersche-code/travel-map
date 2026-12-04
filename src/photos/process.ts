@@ -99,6 +99,16 @@ async function decodePhoto(file: Blob) {
   }
 }
 
+export async function canDecodePhoto(data: Uint8Array<ArrayBuffer>) {
+  try {
+    const decoded = await decodePhoto(new Blob([data], { type: 'image/jpeg' }))
+    decoded.release()
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function processPhoto(file: Blob): Promise<ProcessedPhoto> {
   const decoded = await decodePhoto(file)
   const { width, height } = photoDimensions(decoded.width, decoded.height)

@@ -5,7 +5,7 @@ import { finishMembershipUpgrade } from '../firebase/account'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
@@ -15,6 +15,7 @@ import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
+const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
 
 function lastSeen(time: Timestamp) {
   const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))
@@ -108,6 +109,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
           setEditing(undefined)
         }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
       }}>{editable ? '封存行程' : '取消封存'}</button>
+      <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>
       <button className={online ? 'danger' : 'needs-network'} aria-disabled={!online} disabled={action.busy} onClick={() => {
         if (!online) { action.setError(offlineHint); return }
         if (!window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) return

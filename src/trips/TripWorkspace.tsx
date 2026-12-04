@@ -286,8 +286,9 @@ export function TripWorkspace({ trip, uid, MapView }: {
           location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
           edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
           remove={() => deletePlaceWithRoutes(trip.id, place.id)}>
-          <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
-            owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />
+          {trip.photosPurged ? <section><h3>照片</h3><p>照片已移出，可從 zip 還原</p></section>
+            : <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
+              owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />}
           <PlaceTransport place={place} days={days} routes={routes} editable={editable} open={openConnection} />
         </PlaceDetails>}
         <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
