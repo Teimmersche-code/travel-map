@@ -1,8 +1,8 @@
 import { observeResult } from '../firebase/operations'
 import type { User } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
-  runTransaction, serverTimestamp, Timestamp, updateDoc, writeBatch, type WriteBatch,
+  arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
+  runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type WriteBatch,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase/client'
 import { deleteTripCascade } from '../firebase/cascade'
@@ -21,14 +21,15 @@ export type TripEntry = Trip & { id: string }
 declare const __TRIP_CREATORS__: string[]
 export const canCreate = (user: User) => !user.isAnonymous && __TRIP_CREATORS__.includes(user.uid)
 
-export async function createTrip(user: User, details: Details) {
+export async function createTrip(user: User, details: Details, ref = doc(trips)) {
   const { uid } = user
-  return observeResult('寫入', trips.path, addDoc(trips, {
+  await observeResult('寫入', ref.path, setDoc(ref, {
     ...details, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: (user.displayName?.trim() || '擁有者').slice(0, 60) },
     memberAuth: { [uid]: 'google' }, memberLastSeen: { [uid]: serverTimestamp() },
     lastJoinCode: null, status: 'active', archivedAt: null, photosPurged: false,
     offlineRegions: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   }), '行程 ' + details.name)
+  return ref
 }
 
 export function editTrip(id: string, original: Details, details: Details) {

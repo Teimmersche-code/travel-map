@@ -10,6 +10,7 @@ import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
+import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
@@ -99,6 +100,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
           }}>移除成員</button>}</li>
       })}</ul>
     </section>
+    <TripExport id={trip.id} online={online} action={action} />
     {owner && <>
       {editable && online && <Invites id={trip.id} uid={user.uid} />}
       <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={action.busy} onClick={() => {

@@ -4,9 +4,12 @@ export function backupFilename(name: string, suffix: string, date = new Date()) 
 }
 
 export async function saveBackup(file: File) {
-  if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file] })
-    return
+  if (navigator.share && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return }
+    catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      // A browser may recognize the file type without exposing a share target.
+    }
   }
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')

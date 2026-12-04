@@ -520,6 +520,9 @@ const firebaseConfig = {
 
 - 2026-12-05：PR 7a 階段 E 完成。帳號設定顯示裝置用量；檢查未同步寫入及旅途中確認後才清除 Firestore 本機快取，保留離線地圖。可建立行程的帳號可手動估計 Firestore 用量與各行程占用。型別檢查及 App 93/93 通過。
 
+- 2026-12-05：PR 7a 階段 F 完成。JSON 匯出讀取伺服器資料；匯入先完整驗證、再建立新行程並重建參照。使用原 `createdAt` 決定每條連線的方案寫入順序，實際建立時間由伺服器重設，驗證 A／B／C 與主要方案一致。正式建置、App 97/97、Firestore Emulator 37/37、Worker 20/20 通過。以虛構行程在 Windows Chrome 與 Emulator 驗證階段 A–F，包括旅伴唯讀、ZIP 還原、離線修改後禁止清除、匯入拒絕錯誤版本以及刪除後無孤兒文件。[Windows Chrome 截圖](screenshots/pr7a/)。
+  - `firebase use` 與 `firebase projects:list` 確認目標為 `travel-map-ba5ce`。本機候選部署包保留正式站的 `/tiles/manifest.json` 與 `salzburg.pmtiles`（10,086,006 bytes）、`berchtesgaden.pmtiles`（4,641,048 bytes），兩份地圖的長度、PMTiles v3 檔頭及 SHA-256 已核對。等待擁有者核准部署；正式站與 iPhone 實機驗收待部署後執行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

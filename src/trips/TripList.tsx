@@ -9,6 +9,7 @@ import { listStored, watchArchives, type StoredRegion } from '../offline/storage
 import { canCreate, createTrip, trips, type TripEntry } from './data'
 import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
+import { TripImport } from './TripImport'
 
 export function dateRange(trip: TripEntry) {
   if (trip.startDate && trip.endDate && trip.startDate !== trip.endDate) return trip.startDate + ' 至 ' + trip.endDate
@@ -75,6 +76,7 @@ function MembersTrips({ user }: { user: User }) {
       <TripCards rows={archived} installed={installed} />
     </details>}
     <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程</button>}
+      {canCreate(user) && <TripImport user={user} online={online} />}
       <InviteEntry /></div>
   </>
 }
