@@ -17,6 +17,7 @@ import { PlaceTransport } from '../legs/PlaceTransport'
 import { connectionPoints, routePoints } from '../legs/route-view'
 import { useRoutes } from '../legs/useRoutes'
 import { visibleRoutes } from '../map/route-features'
+import { PlacePhotos } from '../photos/PlacePhotos'
 
 const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
@@ -38,6 +39,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [message, setMessage] = useNetworkMessage()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
+  const [pendingPhotos, setPendingPhotos] = useState(0)
   const [placeError, setPlaceError] = useState('')
   const [placeId, setPlaceId] = useState<string>()
   const [focus, setFocus] = useState<MapFocus>()
@@ -273,6 +275,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
           remove={() => networkAction(() => {
             if (window.confirm(`確定刪除「${place.name}」及其連線與方案？`)) write(deletePlaceWithRoutes(trip.id, place.id), '無法刪除地點，請稍後重試。')
           })}>
+          <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
+            owner={uid === trip.ownerUid} pendingChanged={setPendingPhotos} />
           <PlaceTransport place={place} days={days} routes={routes} editable={editable} open={openConnection} />
         </PlaceDetails>}
         <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
@@ -292,8 +296,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
           if (leg && routes.openId !== id) openConnection(leg)
         }} />
       </Suspense>}
-      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pending + pendingDays + routes.pending ?
-        ` · 有 ${pending + pendingDays + routes.pending} 筆未同步變更` : ''}</span>
+      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pending + pendingDays + routes.pending + pendingPhotos ?
+        ` · 有 ${pending + pendingDays + routes.pending + pendingPhotos} 筆未同步變更` : ''}</span>
     </div>
   </main>
 }

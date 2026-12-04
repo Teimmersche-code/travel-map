@@ -475,6 +475,8 @@ const firebaseConfig = {
 
 - 2026-12-04：PR 6 階段 C（SPEC §7.6、決策 BC）完成照片資料層。畫面有獨立的本機快取監聽。同步用已確認的 updatedAt 做增量查詢，再與伺服器 count 核對。張數不一致時重抓該地點，並逐一核實缺失的快取文件以移除已刪照片。詳情開啟期間持續監聽增量，收到新版本才前移時間界線。照片寫入走共用提示及欄位更新，已加傳輸張數和最近上傳診斷。正式建置、App 81/81、Firestore Emulator 33/33 通過。Emulator 雙用戶端驗證重查收到 0 份、說明更新收到 1 份、替換照片後快取只保留現有文件。
 
+- 2026-12-04：PR 6 階段 D（SPEC §7.3、§7.6、§8.1）完成地點照片列、全螢幕滑動與方向鍵、說明、順序、刪除、5 張上限及離線停用提示。Windows Chrome 和本機 Emulator 使用虛構影像實測 PNG、假 GPS JPEG、剪貼簿、離線編輯與重連同步，以及重新整理後照片下載計數為 0。[PNG](screenshots/pr6/chrome-png-upload.png) · [假 GPS JPEG](screenshots/pr6/chrome-fake-gps-upload.png) · [剪貼簿](screenshots/pr6/chrome-clipboard-upload.png) · [全螢幕](screenshots/pr6/chrome-photo-viewer.png) · [重開快取](screenshots/pr6/chrome-cache-reload.png)。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
