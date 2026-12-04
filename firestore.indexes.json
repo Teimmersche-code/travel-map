@@ -2,6 +2,7 @@
   "indexes": [],
   "fieldOverrides": [
     { "collectionGroup": "legs", "fieldPath": "draftPolyline", "indexes": [] },
-    { "collectionGroup": "legOptions", "fieldPath": "segments", "indexes": [] }
+    { "collectionGroup": "legOptions", "fieldPath": "segments", "indexes": [] },
+    { "collectionGroup": "photos", "fieldPath": "data", "indexes": [] }
   ]
 }

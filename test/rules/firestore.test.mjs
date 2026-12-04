@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { after, before, beforeEach, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs,
+  arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs,
   query, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 
@@ -20,6 +20,10 @@ const makePlace = (uid = owner) => ({
   name: '月光展館', lat: 12, lng: 34, category: 'sight', dayId: null, order: 0,
   plannedTime: null, stayMinutes: null, note: '', hours: '', price: '', links: [],
   checkInDate: null, checkOutDate: null, updatedBy: uid, updatedAt: serverTimestamp(),
+})
+const makePhoto = (uid = owner) => ({
+  data: Bytes.fromUint8Array(Uint8Array.of(0xff, 0xd8)), width: 1280, height: 960,
+  caption: '', order: 0, createdAt: serverTimestamp(), createdBy: uid, updatedAt: serverTimestamp(),
 })
 const makeLeg = (uid = owner) => ({
   fromPlaceId: 'a', toPlaceId: 'b', draftKind: 'pending', draftPolyline: null,
@@ -42,6 +46,8 @@ const login = (uid, provider = 'google.com') => env.authenticatedContext(uid, {
   firebase: { sign_in_provider: provider, identities: {} },
 }).firestore()
 const trip = (db, id = 'fictional-trip') => doc(db, 'trips', id)
+const photos = db => collection(trip(db), 'places/p/photos')
+const photo = (db, id = 'photo') => doc(photos(db), id)
 const invite = (db, token = code) => doc(trip(db), 'invites', token)
 const seed = operation => env.withSecurityRulesDisabled(ctx => operation(ctx.firestore()))
 const makeTrip = (uid = owner) => ({
@@ -128,7 +134,65 @@ test('reads and collection queries require membership, including all nested coll
     await assertSucceeds(getDocs(collection(trip(db), path)))
   }
 })
-test('members can edit trip details and active subcollections, photos remain read-only', async () => {
+test('members can upload photos, edit other members’ caption and order, count, and delete', async () => {
+  await assertSucceeds(join())
+  await assertSucceeds(setDoc(photo(login(owner)), makePhoto()))
+  const db = login(guest, 'anonymous')
+  await assertSucceeds(updateDoc(photo(db), { caption: '入口在側門', order: 4, updatedAt: serverTimestamp() }))
+  assert.equal((await assertSucceeds(getCountFromServer(photos(db)))).data().count, 1)
+  assert.equal((await getDoc(photo(db))).data().createdBy, owner)
+  await assertSucceeds(deleteDoc(photo(db)))
+  assert.equal((await getCountFromServer(photos(db))).data().count, 0)
+})
+
+test('nonmembers cannot read, count, or write photos and archived photo writes are denied', async () => {
+  const ownerDb = login(owner)
+  const outsiderDb = login(outsider)
+  await assertSucceeds(setDoc(photo(ownerDb), makePhoto()))
+  await assertFails(getDocs(photos(outsiderDb)))
+  await assertFails(getCountFromServer(photos(outsiderDb)))
+  await assertFails(setDoc(photo(outsiderDb, 'new'), makePhoto(outsider)))
+  await assertFails(updateDoc(photo(outsiderDb), { caption: '新入口', updatedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(photo(outsiderDb)))
+  await seed(db => updateDoc(trip(db), { status: 'archived' }))
+  await assertSucceeds(getDoc(photo(ownerDb)))
+  await assertFails(setDoc(photo(ownerDb, 'new'), makePhoto()))
+  await assertFails(updateDoc(photo(ownerDb), { caption: '新入口', updatedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(photo(ownerDb)))
+})
+
+test('photo Rules accept 900,000 bytes and reject 900,001 bytes', async () => {
+  const db = login(owner)
+  const data = size => Bytes.fromUint8Array(new Uint8Array(size))
+  await assertSucceeds(setDoc(photo(db), { ...makePhoto(), data: data(900_000), caption: '字'.repeat(500) }))
+  await assertFails(setDoc(photo(db, 'large'), { ...makePhoto(), data: data(900_001) }))
+})
+
+test('photo Rules require the allowed shape, order, dimensions, writer and server timestamps', async () => {
+  const ref = photo(login(owner))
+  const old = Timestamp.fromMillis(0)
+  for (const invalid of [
+    { extra: true }, { data: 'bytes' }, { order: 5 }, { order: -1 }, { order: 1.5 }, { order: '0' },
+    { width: 0 }, { width: 2.5 }, { height: -1 }, { height: '960' },
+    { caption: '字'.repeat(501) }, { caption: null }, { createdBy: guest }, { createdAt: old }, { updatedAt: old },
+  ]) await assertFails(setDoc(ref, { ...makePhoto(), ...invalid }))
+  const missingUpdatedAt = makePhoto()
+  delete missingUpdatedAt.updatedAt
+  await assertFails(setDoc(ref, missingUpdatedAt))
+})
+
+test('photo edits cannot change upload fields and require a new server timestamp', async () => {
+  const ref = photo(login(owner))
+  await assertSucceeds(setDoc(ref, makePhoto()))
+  for (const invalid of [
+    { data: Bytes.fromUint8Array(Uint8Array.of(1)) }, { width: 64 }, { height: 64 },
+    { createdAt: serverTimestamp() }, { createdBy: guest }, { caption: '字'.repeat(501) }, { order: 5 },
+    { updatedAt: Timestamp.fromMillis(0) },
+  ]) await assertFails(updateDoc(ref, { updatedAt: serverTimestamp(), ...invalid }))
+  await assertFails(updateDoc(ref, { caption: '新入口' }))
+})
+
+test('members can edit trip details and active subcollections', async () => {
   await join()
   const db = login(guest, 'anonymous')
   await assertSucceeds(updateDoc(trip(db), { name: '霧港', startDate: '2027-02-03', endDate: '2027-02-04', timezone: 'UTC', updatedAt: serverTimestamp() }))

@@ -73,6 +73,13 @@ service cloud.firestore {
         && textWithin(p.note, 5000) && textWithin(p.hours, 1000) && textWithin(p.price, 500)
         && validStay(p) && validLinks(p.links);
     }
+    function validPhoto(p) {
+      return p.keys().hasOnly(['data', 'width', 'height', 'caption', 'order', 'createdAt', 'createdBy', 'updatedAt'])
+        && p.data is bytes && p.data.size() <= 900000
+        && p.width is int && p.width > 0 && p.height is int && p.height > 0
+        && textWithin(p.caption, 500) && p.order is int && p.order >= 0 && p.order <= 4
+        && p.updatedAt == request.time;
+    }
     function nonnegative(value) {
       return value is number && value >= 0;
     }
@@ -220,6 +227,13 @@ service cloud.firestore {
       }
       match /places/{placeId}/photos/{photoId} {
         allow read: if member(parentTrip());
+        allow create: if member(parentTrip()) && parentTrip().status == 'active'
+          && validPhoto(request.resource.data) && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if member(parentTrip()) && parentTrip().status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'order', 'updatedAt'])
+          && validPhoto(request.resource.data);
+        allow delete: if member(parentTrip()) && parentTrip().status == 'active';
       }
     }
   }
