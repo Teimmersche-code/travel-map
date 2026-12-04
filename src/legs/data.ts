@@ -3,8 +3,9 @@ import { observeResult } from '../firebase/operations'
 import { collection, doc, getDocsFromServer, serverTimestamp, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase/client'
 import { deletePlaceCascade } from '../firebase/cascade'
+import { PlaceTooLargeToDelete } from '../firebase/delete-size'
 import type { Leg, LegOption, Segment } from '../model'
-import { synchronizePhotos } from '../photos/cache'
+import { readPhotosForDeletion } from '../photos/cache'
 import { photosRef } from '../photos/data'
 import { editedBy } from '../places/data'
 import { markTripChildCreated, tripRef } from '../trips/data'
@@ -118,9 +119,12 @@ export async function deletePlaceWithRoutes(id: string, placeId: string) {
   if (!navigator.onLine) throw new Error('此功能需要網路')
   const trip = tripRef(id)
   const photos = photosRef(id, placeId)
-  return observeResult('寫入', `${trip.path}/places/${placeId}`, deletePlaceCascade(trip, placeId,
-    (target, path) => observeResult('讀取', path, getDocsFromServer(target)), async () => {
-      const snapshot = await observeResult('讀取', photos.path, synchronizePhotos(photos, { online: true }))
-      return snapshot.ids
-    }))
+  const result = deletePlaceCascade(trip, placeId,
+    (target, path) => observeResult('讀取', path, getDocsFromServer(target)),
+    () => observeResult('讀取', photos.path, readPhotosForDeletion(photos))).catch(error => {
+    if (error instanceof PlaceTooLargeToDelete) return error
+    throw error
+  })
+  const blocked = await observeResult('寫入', `${trip.path}/places/${placeId}`, result)
+  if (blocked) throw blocked
 }

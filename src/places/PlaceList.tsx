@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
-import { offlineHint } from '../trips/online'
+import { offlineHint, useNetworkMessage } from '../trips/online'
+import { PlaceTooLargeToDelete } from '../firebase/delete-size'
 import { googleLink, type LocationResult } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
@@ -77,13 +78,28 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
 export function PlaceDetails({ place, days, editable, online, location, edit, relocate, move, remove, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
   location?: LocationResult,
-  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => void, close: () => void,
+  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>, close: () => void,
   children?: ReactNode,
 }) {
   const [moving, setMoving] = useState(false)
   const [dayId, setDayId] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const [deleteMessage, setDeleteMessage] = useNetworkMessage()
   const lodging = place.category === 'lodging'
   const alternatives = days.filter(day => day.id !== place.dayId)
+
+  async function removePlace() {
+    if (!navigator.onLine) { setDeleteMessage(offlineHint); return }
+    if (!window.confirm(`確定刪除「${place.name}」及其照片、連線與方案？`)) return
+    setDeleteMessage('')
+    setRemoving(true)
+    try { await remove() }
+    catch (error) {
+      setDeleteMessage(error instanceof PlaceTooLargeToDelete
+        ? `「${place.name}」的照片與路線資料太多，無法一次刪除。請先逐張刪除照片或刪除部分連線，再刪除地點。`
+        : `無法刪除「${place.name}」，請確認網路後再試一次。`)
+    } finally { setRemoving(false) }
+  }
   return <section className="place-detail" aria-label="地點詳情">
     <header><h2>{place.name}</h2><button onClick={close}>關閉詳情</button></header>
     <dl>
@@ -118,8 +134,10 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
       {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
       {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
       <button className={!online ? 'needs-network' : ''} aria-disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
-      <button className={!online ? 'needs-network' : ''} onClick={remove}>刪除地點</button>
+      <button className={!online ? 'needs-network' : ''} disabled={removing} aria-disabled={!online}
+        onClick={() => void removePlace()}>刪除地點</button>
     </div>)}
+    {deleteMessage && <p role="status">{deleteMessage}</p>}
     {children}
   </section>
 }

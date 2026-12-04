@@ -6,7 +6,7 @@ import {
   arrayRemove, arrayUnion, Bytes, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs, getDocsFromCache, getDocsFromServer,
   query, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
-import { synchronizePhotos } from '../../src/photos/cache.ts'
+import { readPhotosForDeletion, synchronizePhotos } from '../../src/photos/cache.ts'
 import { deletePlaceCascade, deleteTripCascade } from '../../src/firebase/cascade.ts'
 
 const rules = await readFile(new URL('../../firestore.rules', import.meta.url), 'utf8')
@@ -245,7 +245,7 @@ test('place deletion clears photos and both route directions even when another m
   })
   let added = false
   await deletePlaceCascade(trip(db), 'p', getDocsFromServer, async () => {
-    const result = await synchronizePhotos(photos(db), { online: true })
+    const result = await readPhotosForDeletion(photos(db))
     if (!added) {
       added = true
       const batch = writeBatch(member)
@@ -253,7 +253,7 @@ test('place deletion clears photos and both route directions even when another m
       batch.update(trip(member), { updatedAt: serverTimestamp() })
       await batch.commit()
     }
-    return result.ids
+    return result
   })
   await assertFails(setDoc(photo(member, 'after-delete'), makePhoto(guest)))
   await seed(async admin => {

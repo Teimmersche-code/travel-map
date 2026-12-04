@@ -484,6 +484,8 @@ const firebaseConfig = {
 - 2026-12-04：PR 6 階段 F（SPEC §8、決策 BC）完成「準備離線」。沿用行程、天數、地點、連線和方案的伺服器確認快照，再逐個地點補齊照片，最後核對離線底圖。可取消並重試失敗地點。Windows Chrome 和本機 Emulator 確認照片 6/6、底圖需下載、取消、待同步提示，以及關閉頁面後離線重新開啟正式建置即可看見先前未查看的照片。[準備離線](screenshots/pr6/chrome-prepare-offline.png) · [離線重開](screenshots/pr6/chrome-offline-reopen.png)。
   - 正式建置、App 83/83、Firestore Emulator 35/35、Worker 20/20 通過。firebase use 與專案清單確認 travel-map-ba5ce。dist/tiles 已放入正式站的 manifest、salzburg.pmtiles（10,086,006 bytes）與 berchtesgaden.pmtiles（4,641,048 bytes）。兩個檔案的 PMTiles v3 檔頭、長度和 SHA-256 已核對。等待擁有者核准 Hosting、Firestore Rules 與索引部署。
 
+- 2026-12-04：PR 6 修正 1（SPEC v4.9 §5、決策 BD）完成。刪除地點前估算地點、照片、連線與方案的文件大小，照片計實際 Bytes。估算超過 8,000,000 bytes 時不送出刪除交易，提示先刪照片或部分連線。一般失敗及離線各顯示對應提示。單元測試確認 7,999,999／8,000,000 bytes 允許、8,000,001 bytes 攔截；Windows Chrome 搭配 Emulator 驗證一般連帶刪除成功、超量沒有送出提交、模擬伺服器拒絕時資料全數保留，並確認離線提示。正式建置、App 88/88、Firestore Emulator 35/35、Worker 20/20 通過。[一般刪除](screenshots/pr6/fix1-delete-normal.png) · [超量提示](screenshots/pr6/fix1-delete-oversize.png) · [失敗提示](screenshots/pr6/fix1-delete-failed.png)。待 Claude 複審及擁有者核准部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

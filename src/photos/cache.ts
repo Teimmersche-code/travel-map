@@ -1,5 +1,5 @@
 import {
-  getCountFromServer, getDocFromServer, getDocsFromCache, getDocsFromServer, query, Timestamp, where,
+  doc, getCountFromServer, getDocFromServer, getDocsFromCache, getDocsFromServer, query, Timestamp, where,
   type CollectionReference, type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { confirmedPhotoIds, latestConfirmedPhoto, needsFullPhotoRefresh, photoQueryPlan } from './sync-plan.ts'
@@ -15,6 +15,18 @@ export function photoVersion(doc: QueryDocumentSnapshot) {
 
 export function newerPhotos(collection: CollectionReference, since: Timestamp) {
   return query(collection, where('updatedAt', '>', since))
+}
+
+export async function readPhotosForDeletion(collection: CollectionReference) {
+  const { ids, serverCount } = await synchronizePhotos(collection, { online: true })
+  // A local pending delete may hide a photo that is still counted by the server.
+  if (ids.length !== serverCount) throw new Error('Photo count changed during deletion')
+  const cached = new Map((await getDocsFromCache(collection)).docs.map(snapshot => [snapshot.id, snapshot]))
+  return Promise.all(ids.map(async id => {
+    const snapshot = cached.get(id) ?? await getDocFromServer(doc(collection, id))
+    if (!snapshot.exists()) throw new Error('Photo changed during deletion')
+    return snapshot
+  }))
 }
 
 export async function synchronizePhotos(collection: CollectionReference, {
@@ -37,7 +49,7 @@ export async function synchronizePhotos(collection: CollectionReference, {
 
   if (plan.kind === 'delta' && !needsFullPhotoRefresh(versions, incomingVersions, count)) {
     const combined = versions.concat(incomingVersions)
-    return { ids: Array.from(new Set(confirmedPhotoIds(combined))), since: latestConfirmedPhoto(combined) }
+    return { ids: Array.from(new Set(confirmedPhotoIds(combined))), since: latestConfirmedPhoto(combined), serverCount: count }
   }
 
   const full = plan.kind === 'delta' || needsFullPhotoRefresh([], incomingVersions, count)
@@ -55,5 +67,5 @@ export async function synchronizePhotos(collection: CollectionReference, {
   signal?.throwIfAborted()
   const ids = confirmedPhotoIds(fullVersions)
   if (ids.length !== count) counted?.(ids.length)
-  return { ids, since: latestConfirmedPhoto(fullVersions) }
+  return { ids, since: latestConfirmedPhoto(fullVersions), serverCount: count }
 }
