@@ -15,7 +15,8 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 7a 修正 2**（新對話：「接續：PR 7a 修正 2 驗收。」）：擁有者驗收電腦 6 步、iPhone 5 步完成，只有 iPhone 第 4 步「清除手機上的離線資料」後未顯示結果提示 🔧。擁有者把 `docs/tasks/pr7a.md`「修正 2」交給 Codex（短指令：「依 docs/tasks/pr7a.md 修正 2 實作，完成後回報」）；Codex 完成後 Claude 審查，擁有者核准部署（只部署 hosting），再於 iPhone 重測第 4 步。通過後合併 PR #12。收尾時另刪除暫時行程「iPhone 暫時」。
+**PR 7a 修正 2 部署與 iPhone 重測**：Claude 程式審查通過（`25b7080`），待擁有者核准 Hosting 部署（只部署 `hosting`，保留 `/tiles/`）；部署後擁有者在 iPhone 主畫面 App 重測第 4 步（清除後應顯示「已清除。請對即將使用的行程重新執行『準備離線』。」）。通過後合併 PR #12，並刪除暫時行程「iPhone 暫時」。
+- PR 7a 修正 2 審查（12/05，`25b7080`）：✅ 結果含時間存 `localStorage`，由 `cache-clear-result.ts` 模組載入時讀取並刪除、保存在模組變數，同頁重新掛載仍顯示，超過 10 分鐘略過，render 中無副作用；✅ 該模組只由帳號設定頁（lazy 載入）引用，不會在其他頁提前被讀走；✅ 清除後 `location.replace('/settings')`；✅ 單元測試涵蓋讀一次、重新掛載、10 分鐘邊界、過期與格式錯誤；✅ 暫時記錄未 commit，Codex 只寫實作紀錄。Claude 重跑型別檢查、App 103/103 通過（雲端無 basemap 資產，正式建置採 Codex 結果）；截圖確認提示出現、Firestore IndexedDB `remoteDocuments` 0 筆。Codex 修正前於 Chrome 正常流程有提示、模擬登入狀態暫時變為無使用者後重新掛載才重現消失，iPhone 原始成因未確認，以實機重測判斷。ℹ️ `saveCacheClearResult` 未包 try，`localStorage` 寫入失敗時不會跳轉（Firestore 已終止，需手動重開 App）；機率低，不擋本 PR。
 - PR 7a 部署（12/05，Codex 回報 `49a1974`）：`travel-map-ba5ce` Hosting `03e71d96b3c493b6`、Firestore Rules 已發布；salzburg、berchtesgaden 兩份離線地圖從正式站下載 HTTP 200，長度、PMTiles v3 檔頭與 SHA-256 與部署前一致；PR #12（`pr7a-trips` → `main`）已開。
 - PR 7a 修正 1 確認（12/05，`0e7e9a7`）：可多選 zip、任一無效整批拒絕並指出檔名；依備份時間排序、同照片取第一個有效副本，選取順序不影響結果；空間檢查同 ID 只計一次；每輪顯示還原張數與略過清單，「再選 zip」／「完成還原」，按完成才清除 `photosPurged`，重新整理後仍可還原；「刪除照片」旁提示網路穩定、重新產生 zip 的提示改為保留所有 zip。Claude 重跑 App 100/100、型別檢查、Vite 建置通過；Rules 未改，採 Codex Emulator 37/37。
 - PR 7a 程式審查（12/05，`c15615e`）：✅ Rules（封存／取消封存限擁有者與指定欄位、伺服器時間；已封存照片只有擁有者可刪；`photosPurged` 轉換條件；已封存子集合寫入被拒，測試已涵蓋）；✅ 刪除已封存行程先取消封存、失敗提示與重跑；✅ zip 備份比對照片 `updatedAt` 才刪、還原用原 ID 重跑不重複、CRC 與 JPEG 檢查；✅ JSON 匯入先完整檢查、ID 重新對應、方案依原 `createdAt` 分輪寫入保留 A／B／C 與主要方案；✅ 清除快取的停用條件、旅途中再確認、保留離線地圖；✅ 已封存行程不主動監聽。Claude 重跑 App 97/97、Worker 20/20、型別檢查與 Vite 建置（雲端無 basemap 資產與 Emulator，Rules 採 Codex 37/37 並審閱測試）。ℹ️ Codex 另把已封存行程的 `memberLastSeen`、`memberAuth` 更新與行程文件刪除改為只限一般狀態，App 已配合（升級身分待取消封存後補寫），符合唯讀原則，接受。❓ 擁有者驗收電腦第 1 步匯出「測試行程」（含 PR 4a 時期資料）時留意是否因舊資料缺欄位被匯入檢查拒絕。🔧 照片 zip 還原一次後即清除 `photosPurged`，刪除中斷後產生的兩個 zip 只能還原一個 → 決策 BG。
@@ -38,7 +39,7 @@
 | 4b | 交通段編修與細節 | **已合併**（PR #9，2026-12-03，`0b62256`）；階段 B–D 與修正 1、2 驗收全部通過（正式站 `78a9ccc`）；階段 E 取消（決策 AU） |
 | 5 | 離線 | **已合併**（PR #10，2026-12-04）；修正 1（自訂 App Check provider）、修正 2（reCAPTCHA 標誌、離線提示、診斷開關）；電腦 4 項、iPhone 第 1–4 項通過（正式站 `0237532`） |
 | 6 | 照片、準備離線 | **已合併**（PR #11，2026-12-05）；Claude 程式審查通過、修正 1（決策 BD，`99227c0`）；正式站 `b57836ae66223b63`；電腦 5 項、兩台裝置、iPhone 4 項全部通過 |
-| 7a | 多行程與資料管理 | **PR #12 已部署**（Hosting `03e71d96b3c493b6`）；程式審查與修正 1（決策 BG）通過；擁有者驗收除 iPhone 第 4 步外全部通過，待修正 2（任務檔 `docs/tasks/pr7a.md`，工作分支 `pr7a-trips`） |
+| 7a | 多行程與資料管理 | **PR #12 已部署**（Hosting `03e71d96b3c493b6`）；程式審查與修正 1（決策 BG）通過；擁有者驗收除 iPhone 第 4 步外全部通過；修正 2（`25b7080`）審查通過，待部署與 iPhone 重測（任務檔 `docs/tasks/pr7a.md`，工作分支 `pr7a-trips`） |
 | 7b | 版面整理（iPhone 底部面板、細節修整、依設計稿） | 未開始（待版面設計稿） |
 
 ### PR 7a 驗收進度（2026-12-05 起，正式站 `03e71d96b3c493b6`）
