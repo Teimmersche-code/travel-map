@@ -4,6 +4,7 @@ import type { TripEntry } from '../trips/data'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayPlaces, deleteDay, saveDay, watchDays } from './data'
 import { dayColors, dayLabel, duplicateDates, occupants, sortedDays, type DayEntry } from './schedule'
+import { FormTopBar, MoreMenu } from '../ui/controls'
 
 export type DayFilter = { kind: 'all' | 'candidates' } | { kind: 'day', id: string }
 
@@ -16,35 +17,42 @@ export function useDays(tripId: string) {
   return { days, error, pending }
 }
 
-export function DayTabs({ days, filter, choose }: {
+export function DayTabs({ days, filter, choose, actions, add }: {
   days: DayEntry[], filter: DayFilter, choose: (filter: DayFilter) => void,
+  actions?: React.ReactNode; add?: React.ReactNode;
 }) {
   const duplicates = duplicateDates(days)
   return <nav className="day-tabs" aria-label="天數切換">
     <button aria-pressed={filter.kind === 'all'} onClick={() => choose({ kind: 'all' })}>全部</button>
-    {days.map(day => <button key={day.id} className={day.date ? '' : 'unscheduled'}
-      style={{ '--day-color': day.color } as CSSProperties}
-      aria-pressed={filter.kind === 'day' && filter.id === day.id} onClick={() => choose({ kind: 'day', id: day.id })}>
-      <span className="day-dot" />{dayLabel(day)}{day.date && duplicates.has(day.date) && <span aria-label="日期重複">⚠️</span>}
-    </button>)}
+    {days.map(day => {
+      const selected = filter.kind === 'day' && filter.id === day.id
+      return <div key={day.id} className="day-tab">
+        <button className={day.date ? '' : 'unscheduled'} style={{ '--day-color': day.color } as CSSProperties}
+          aria-pressed={selected} onClick={() => choose({ kind: 'day', id: day.id })}>
+          <span className="day-dot" />{dayLabel(day)}{day.date && duplicates.has(day.date) && <span aria-label="日期重複">⚠</span>}
+        </button>{selected && actions}
+      </div>
+    })}
     <button aria-pressed={filter.kind === 'candidates'} onClick={() => choose({ kind: 'candidates' })}>候選清單</button>
+    {add}
   </nav>
 }
 
 type Editor = 'new' | 'details' | 'schedule'
-export function DayControls({ trip, uid, days, selected, online, choose }: {
-  trip: TripEntry, uid: string, days: DayEntry[], selected?: DayEntry, online: boolean, choose: (filter: DayFilter) => void,
+export function useDayControls({ trip, uid, days, selected, online, editing, choose, reveal }: {
+  trip: TripEntry, uid: string, days: DayEntry[], selected?: DayEntry, online: boolean, editing: boolean,
+  choose: (filter: DayFilter) => void, reveal: () => void,
 }) {
-  const [editor, setEditor] = useState<Editor>()
+  const [current, setEditor] = useState<{ kind: Editor; dayId?: string }>()
   const [error, setError] = useNetworkMessage()
   const [deleting, setDeleting] = useState(false)
   const [savingNew, setSavingNew] = useState(false)
-  const editable = trip.status === 'active'
-  if (!editable) return null
+  const editor = current?.dayId === selected?.id && editing ? current?.kind : undefined
   const conflict = !!selected?.date && duplicateDates(days).has(selected.date)
   function open(next?: Editor) {
     setError('')
-    setEditor(next)
+    setEditor(next ? { kind: next, dayId: selected?.id } : undefined)
+    if (next) reveal()
   }
   function write(operation: () => Promise<void>) {
     setError('')
@@ -68,9 +76,24 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
     }
   }
 
-  return <section className="day-controls">
-    {conflict && <p className="day-conflict" role="status">兩個天數排到同一天，請把其中一個移回未排日期或改日期</p>}
-    {editor ? <DayEditor key={editor} trip={trip} days={days} mode={editor}
+  const moveToUnscheduled = () => selected && write(() => saveDay(trip.id, { ...selected, date: null }, selected))
+  const add = editing && <button type="button" className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={savingNew} onClick={() => {
+    if (online) open('new'); else { reveal(); setError(offlineHint) }
+  }}>＋ 天數{!online && <small>需要網路</small>}</button>
+  const actions = editing && selected && <MoreMenu inline label="天數操作">
+    <button type="button" onClick={() => open('details')}>編輯天數</button>
+    <button type="button" onClick={() => open('schedule')}>{selected.date ? '改日期' : '排入日期'}</button>
+    {selected.date && <button type="button" onClick={moveToUnscheduled}>移回未排日期</button>}
+    <button type="button" disabled={deleting} aria-disabled={!online} className={'danger' + (!online ? ' needs-network' : '')}
+      onClick={() => { reveal(); void remove(selected) }}>刪除天數{!online && <small>需要網路</small>}</button>
+  </MoreMenu>
+  const content = (conflict || editor || error) && <section className="day-controls">
+    {conflict && <>
+      <p className="day-conflict" role="status">⚠ 兩個天數排到同一天，請把其中一個移回未排日期或改日期</p>
+      {editing && !editor && <div className="buttons"><button onClick={moveToUnscheduled}>移回未排日期</button>
+        <button onClick={() => open('schedule')}>改日期</button></div>}
+    </>}
+    {editor && <DayEditor key={editor} trip={trip} days={days} mode={editor}
       day={editor === 'new' ? undefined : selected} cancel={() => open()}
       save={(value, displaced) => {
         if (editor === 'new' && !online) { setError(offlineHint); return }
@@ -81,20 +104,10 @@ export function DayControls({ trip, uid, days, selected, online, choose }: {
           try { await saveDay(trip.id, value, existing, displaced) }
           finally { if (!existing) setSavingNew(false) }
         })
-      }} /> : <div className="buttons">
-      <button type="button" className={!online ? 'needs-network' : ''} disabled={savingNew} onClick={() => {
-        if (online) open('new'); else setError(offlineHint)
-      }}>新增天數</button>
-      {selected && <>
-        <button type="button" onClick={() => open('details')}>編輯天數</button>
-        <button type="button" onClick={() => open('schedule')}>{selected.date ? '改日期' : '排入日期'}</button>
-        {selected.date && <button type="button" onClick={() => write(() =>
-          saveDay(trip.id, { ...selected, date: null }, selected))}>移回未排日期</button>}
-        <button type="button" disabled={deleting} className={!online ? 'needs-network' : ''} onClick={() => void remove(selected)}>刪除天數</button>
-      </>}
-    </div>}
+      }} />}
     {error && <p role="alert">{error}</p>}
   </section>
+  return { add, actions, content, reset: () => open() }
 }
 
 function DayEditor({ trip, days, day, mode, save, cancel }: {
@@ -128,6 +141,9 @@ function DayEditor({ trip, days, day, mode, save, cancel }: {
     <div className="buttons"><button type="button" onClick={() => setSwap(false)}>取消</button><button className="primary">對調</button></div>
   </form>
   return <form onSubmit={submit}>
+    <FormTopBar title={mode === 'new' ? '新增天數' : mode === 'schedule' ? day?.date ? '改日期' : '排入日期' : '編輯天數'}
+      cancel={cancel} submit={mode === 'new' ? '新增' : '儲存'} disabled={mode !== 'schedule' && !title.trim() ||
+        !!displaced && (matching.length > 1 || oldDateOccupied)} />
     {mode !== 'schedule' && <>
       <label>標題<input required maxLength={100} value={title} onChange={event => setTitle(event.target.value)} /></label>
       <fieldset className="day-palette"><legend>代表色</legend>{dayColors.map((option, index) => <button
@@ -138,8 +154,5 @@ function DayEditor({ trip, days, day, mode, save, cancel }: {
       min={trip.startDate ?? undefined} max={trip.endDate ?? undefined} value={date}
       onChange={event => { setDate(event.target.value); setSwap(false) }} /></label>}
     {displaced && (matching.length > 1 || oldDateOccupied) && <p role="alert">日期有重複的天數。請選另一個日期，或先移回未排日期。</p>}
-    <div className="buttons"><button type="button" onClick={cancel}>取消</button>
-      <button className="primary" disabled={mode !== 'schedule' && !title.trim() ||
-        !!displaced && (matching.length > 1 || oldDateOccupied)}>{mode === 'new' ? '新增天數' : '儲存變更'}</button></div>
   </form>
 }

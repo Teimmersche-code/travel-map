@@ -14,6 +14,7 @@ import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
+import { PageDiagnostics } from '../firebase/DiagnosticsPanel'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
@@ -44,7 +45,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setMessage('請選取上方的完整連結手動複製。')
     }
   }
-  return <section><h2>邀請旅伴</h2><p>邀請連結有效七天。每個連結只能讓一個人加入，只傳給要邀請的人。</p>
+  return <section id="invite-traveler"><h2>邀請旅伴</h2><p>邀請連結有效七天。每個連結只能讓一個人加入，只傳給要邀請的人。</p>
     <button disabled={action.busy} onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
     }, '無法建立邀請，請確認網路與裝置時間後重試。')}>產生邀請連結</button>
@@ -75,6 +76,9 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const online = useOnline()
   const owner = trip.ownerUid === user.uid
   const editable = trip.status === 'active'
+  useEffect(() => {
+    if (location.hash === '#invite-traveler' && owner && editable && online) document.getElementById('invite-traveler')?.scrollIntoView()
+  }, [owner, editable, online])
   return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
     <h1>{trip.name}</h1>
     {!editable && <p role="status">已封存（唯讀）</p>}
@@ -130,6 +134,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
       }}>刪除行程</button>
       {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</>}
     {action.error && <p role="alert">{action.error}</p>}
+    <PageDiagnostics />
   </main>
 }
 
@@ -168,14 +173,17 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
     return () => { active = false; stop() }
   }, [id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
-    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}</main>
-  return <>{(retrying || visitError) && <div className="visit-error" role="status">{retrying ? '正在重新連線…' : '最後上線時間尚未同步。'}</div>}
-    {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} />}
+    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}
+    <PageDiagnostics /></main>
+  const notice = retrying ? '正在重新連線…' : visitError ? '最後上線時間尚未同步。' : undefined
+  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} /></> :
+    <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} />}
   </>
 }
 export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
   return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} /> : <main className="sheet">
     <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
     <AccountFooter />
+    <PageDiagnostics />
   </main>
 }

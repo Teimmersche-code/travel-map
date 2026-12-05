@@ -14,6 +14,8 @@
   --text-body: 16px;
   --text-small: 13px;
   --marker-text-size: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--paper);
   color: var(--ink);
   font: var(--text-body)/1.5 var(--font-family);
@@ -56,8 +58,8 @@ small { font-size: var(--text-small); }
 .ui-more > summary { display: flex; list-style: none; }
 .ui-more > summary::-webkit-details-marker { display: none; }
 .ui-menu {
-  z-index: 5; position: absolute; inset-block-start: 100%; inset-inline-end: 0;
-  display: grid; min-width: max-content; max-width: min(18rem, 85vw); padding: .25rem;
+  z-index: 5; position: fixed; visibility: hidden; inset: 0 auto auto 0;
+  display: grid; min-width: max-content; max-width: min(18rem, 85vw); max-height: calc(100dvh - 16px); overflow: auto; padding: .25rem;
   border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 5px 20px var(--shadow); background: var(--surface);
 }
 .ui-more-inline .ui-menu { min-width: 10rem; }

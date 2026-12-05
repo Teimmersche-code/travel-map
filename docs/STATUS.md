@@ -565,6 +565,14 @@ const firebaseConfig = {
 
 - 2026-12-05：PR 7b 階段 A（design §1、SPEC §7.9）完成。加入共用中性色、字級與介面元件；字級啟動時套用，測試涵蓋預設、讀寫、無效值與儲存失敗。地點編號與路線時間的小／標準／大字級分別為 12／14／17 px 與 10／12／15 px。更新 GuideMap 名稱與米白主題色，保留 `black-translucent` 狀態列設定。暫用定位針圖示已轉出 [192 px](../public/icon-192.png) 與 [512 px](../public/icon-512.png)。正式建置與 App 單元測試 106/106 通過。
 
+- 2026-12-06：PR 7b 階段 B（design §1.5、§1.6、§2.2、§3、§5，SPEC §7.2、§7.9）完成，停在 B-9 檢查點。行程外框改為行動版三段面板與電腦 340 px 側欄。清單、地點詳情、連線與查詢結果一次顯示一層。檢視／編輯模式保存在裝置，封存畫面強制唯讀。地點詳情與交通面板的內部版面沿用既有內容，留到階段 C。
+  - 面板高度：收合 88 px 加底部安全區域，半開 44% 動態視窗高度，全開扣除 220 px 與頂部安全區域（短視窗時限制在可用範圍）。在 390 × 844、模擬頂端 47 px／底端 34 px 的安全區域，量到 122／371／577 px。清單初次開啟、地點詳情、連線與查詢結果預設半開。電腦及 iPad 橫放切換門檻維持 900 px 且為橫向。
+  - 狀態用語：正常時隱藏；「離線 · 離線地圖 N/M 可用」、「離線 · 無可用離線地圖」、「有 N 筆未同步變更」、「⚠ 同步失敗 · 〈項目〉未儲存（〈原因〉）」。離線地圖檢查中或檢查失敗時分別顯示「正在檢查離線地圖」、「無法檢查離線地圖」。診斷開啟時顯示圖示，清單與設定等頁面放在頁尾。
+  - iPhone 狀態列：保留 `black-translucent`，在安全區域加墨黑漸層。Apple 文件確認網頁會延伸到狀態列下方。Chrome 截圖用 47 px 安全區域及模擬的白色系統圖示核對可讀性，iPhone 主畫面 App 待實機確認。名稱與圖示應以新加入的主畫面 App 驗收；移除舊 App 再加入會重建本機資料，包含 Firestore 快取、離線地圖、照片快取及邀請碼身分。公開文件未確認既有安裝重新載入狀態列 meta 的時機。[Apple 狀態列文件](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html) · [WebKit 安裝說明](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) · [WebKit 儲存說明](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)
+  - Windows Chrome 搭配 Auth／Firestore Emulator，以虛構行程驗證拖曳三段、天數列拖曳、清單與地圖手勢不誤觸、模式重新載入、封存狀態、連線返回順序、檢視模式的「現在出發」有結果且無儲存按鈕，以及離線寫入排隊與伺服器拒絕時顯示原因。字級大時標題 22 px、地點編號 17 px、輸入框 16 px。正式建置、App 108/108、Firestore Rules 37/37、Worker 20/20 通過。
+  - 檢查點截圖（iPhone 390 × 844、DPR 3／電腦 1440 × 900）：全部／半開 `b-view-all`、單日 `b-view-day`、編輯 `b-edit`、路線開啟 `b-routes-on`、離線 `b-offline`、離線地圖可用 `b-offline-map`、診斷入口 `b-diagnostics-icon`、展開診斷 `b-diagnostics-open`、封存 `b-archived`、字級大 `b-large`。iPhone 另有收合 `b-panel-collapsed`、全開 `b-panel-full`、排隊同步 `b-pending`、同步失敗 `b-sync-failure`、狀態列模擬 `b-status-bar-simulation`。路線標籤避讓對照以 `b-labels-before` 與 `b-view-day` 為準。[截圖目錄](screenshots/pr7b/)
+  - 等待擁有者回覆「繼續」，再開始階段 C。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

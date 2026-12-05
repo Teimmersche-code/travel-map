@@ -1,7 +1,7 @@
-import { listStored, watchArchives } from '../offline/storage'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { listStored, readBlob, watchArchives } from '../offline/storage'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import type { Map } from 'maplibre-gl'
-import { DayControls, DayTabs, useDays, type DayFilter } from '../days/Days'
+import { DayTabs, useDayControls, useDays, type DayFilter } from '../days/Days'
 import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { registerWriteNames } from '../firebase/write-notices'
 import type { TripEntry } from './data'
@@ -19,6 +19,11 @@ import { useRoutes } from '../legs/useRoutes'
 import { visibleRoutes } from '../map/route-features'
 import { PlacePhotos } from '../photos/PlacePhotos'
 import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
+import { isRegionList } from '../offline/regions'
+import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
+import { readEditMode, saveEditMode } from './edit-mode'
+import { TripPanel, type PanelHeight } from './TripPanel'
+import { TripStatus } from './TripStatus'
 
 const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
@@ -27,8 +32,9 @@ const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ de
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
 const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
 
-export function TripWorkspace({ trip, uid, MapView }: {
+export function TripWorkspace({ trip, uid, MapView, notice }: {
   trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
+  notice?: string,
 }) {
   const { days, error, pending: pendingDays } = useDays(trip.id)
   const [filter, setFilter] = useState<DayFilter>({ kind: 'all' })
@@ -46,21 +52,34 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const [placeError, setPlaceError] = useState('')
   const [placeId, setPlaceId] = useState<string>()
   const [focus, setFocus] = useState<MapFocus>()
-  const [expanded, setExpanded] = useState(true)
+  const [panelHeight, setPanelHeight] = useState<PanelHeight>('half')
+  const [editMode, setEditMode] = useState(readEditMode)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
-  const [mapCount, setMapCount] = useState<number>()
+  const online = useOnline()
+  const [archives, setArchives] = useState<Set<string> | null>()
   useEffect(() => {
-    let current = true
-    const refresh = () => { void listStored().then(items => { if (current) setMapCount(items.length) }).catch(() => {}) }
+    let request = 0
+    const refresh = () => {
+      const version = ++request
+      void listStored().then(async items => {
+        const files = await Promise.all(items.map(item => online ? item.region.file :
+          readBlob(item).then(() => item.region.file, () => undefined)))
+        if (request === version) setArchives(new Set(files.filter(file => file !== undefined)))
+      }).catch(() => { if (request === version) setArchives(null) })
+    }
     refresh()
     const stop = watchArchives(refresh)
-    return () => { current = false; stop() }
-  }, [])
+    return () => { request++; stop() }
+  }, [online])
   const [mapsOpen, setMapsOpen] = useState(false)
   const [prepareOpen, setPrepareOpen] = useState(false)
-  const online = useOnline()
   const editable = trip.status === 'active'
+  const canEdit = editable && editMode
+  const regions = isRegionList(trip.offlineRegions) ? trip.offlineRegions : []
+  const mapCount = regions.filter(region => archives?.has(region.file)).length
+  const offlineMaps = archives === undefined ? '正在檢查離線地圖' : archives === null ? '無法檢查離線地圖'
+    : !mapCount ? '無可用離線地圖' : `離線地圖 ${mapCount}/${regions.length} 可用`
   const routes = useRoutes(trip.id, uid, trip.timezone, places)
   const pendingPhotos = new Set(cachedPendingPhotos)
   for (const path of writingPhotos) if (path.startsWith(`${uid}/trips/${trip.id}/`)) pendingPhotos.add(path.slice(uid.length + 1))
@@ -80,7 +99,7 @@ export function TripWorkspace({ trip, uid, MapView }: {
       if (leg) return '方案 ' + routes.placeById.get(leg.fromPlaceId)?.name + ' → ' + routes.placeById.get(leg.toPlaceId)?.name + '（' + id + '）'
     }
   }), [trip, days, routes])
-  const sketchLeg = sketch?.legId === routes.openLeg?.id && editable ? routes.openLeg : undefined
+  const sketchLeg = sketch?.legId === routes.openLeg?.id && canEdit ? routes.openLeg : undefined
   const editing = !!mode || !!sketchLeg
   const startId = routes.start?.id
   const chooseDestination = routes.choose
@@ -93,7 +112,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
   const place = mode === 'edit' || mode === 'relocate' ? places?.find(item => item.id === placeId) :
     groups.flatMap(group => group.rows).find(row => row.place.id === placeId)?.place
   const visibleIds = useMemo(() => new Set(groups.flatMap(group => group.rows.map(row => row.place.id))), [groups])
-  const mapRoutes = editing ? [] : visibleRoutes(routes.connections, visibleIds, kind === 'day' || showAllRoutes, place?.id)
+  const mapRoutes = editing ? [] : visibleRoutes(routes.connections, visibleIds, kind === 'day' || showAllRoutes,
+    place?.id ?? routes.openLeg?.fromPlaceId)
     .map(leg => ({
       leg, from: routes.placeById.get(leg.fromPlaceId)!, to: routes.placeById.get(leg.toPlaceId)!,
       options: routes.optionsFor(leg.id), expanded: leg.id === routes.openId,
@@ -108,9 +128,8 @@ export function TripWorkspace({ trip, uid, MapView }: {
     const leg = routes.openLeg
     if (!leg) return
     if (!visibleIds.has(leg.fromPlaceId) || !visibleIds.has(leg.toPlaceId)) setFilter({ kind: 'all' })
-    if (placeId !== leg.fromPlaceId && placeId !== leg.toPlaceId) setPlaceId(leg.fromPlaceId)
+    setPanelHeight('half')
     frameConnection(leg)
-    panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' })
   })
   useEffect(() => {
     if (openLegId) revealConnection()
@@ -128,24 +147,15 @@ export function TripWorkspace({ trip, uid, MapView }: {
     if (resultsFetchedAt) frameResults()
   }, [resultsFetchedAt, resultsExpanded, variantsExpanded])
   useEffect(() => {
-    if (resultsFetchedAt) panel.current?.querySelector('.route-results h3')?.scrollIntoView({ block: 'nearest' })
+    if (resultsFetchedAt) setPanelHeight('half')
   }, [resultsFetchedAt])
-  const selectMarker = useCallback((item: PlaceEntry) => {
+  const selectPlace = useCallback((item: PlaceEntry) => {
     if (startId) { chooseDestination(item); return }
     openRoute(undefined)
-    setExpanded(true)
+    setPanelHeight('half')
     setPlaceId(item.id)
-    requestAnimationFrame(() => panel.current?.querySelector(`[data-place-id="${CSS.escape(item.id)}"]`)
-      ?.scrollIntoView({ block: 'nearest' }))
     setFocus({ place: item })
   }, [startId, chooseDestination, openRoute])
-  function selectRow(item: PlaceEntry) {
-    if (startId) { chooseDestination(item); return }
-    openRoute(undefined)
-    setPlaceId(item.id)
-    setFocus({ place: item })
-    requestAnimationFrame(() => panel.current?.querySelector('.place-detail')?.scrollIntoView({ block: 'nearest' }))
-  }
   function frameConnection(leg: LegEntry, extra: ReturnType<typeof routePoints> = []) {
     const from = routes.placeById.get(leg.fromPlaceId)
     const to = routes.placeById.get(leg.toPlaceId)
@@ -155,8 +165,6 @@ export function TripWorkspace({ trip, uid, MapView }: {
   function openConnection(leg: LegEntry) {
     if (routes.openId === leg.id) frameConnection(leg)
     routes.open(leg.id)
-    setExpanded(true)
-    requestAnimationFrame(() => panel.current?.querySelector('.route-panel')?.scrollIntoView({ block: 'nearest' }))
   }
   function closeEditor() { setMode(undefined); setLocation(undefined) }
   function saveRelocation(place: PlaceEntry, point: LocationResult, reverseAddress: boolean) {
@@ -175,11 +183,14 @@ export function TripWorkspace({ trip, uid, MapView }: {
     }).catch(() => {})
   }
   function chooseDay(next: DayFilter) {
+    dayControls.reset()
     if (!startId) openRoute(undefined)
     setFilter(next)
     setPlaceId(undefined)
-    setExpanded(true)
+    setFocus(undefined)
   }
+  const dayControls = useDayControls({ trip, uid, days: days ?? [], selected, online, editing: canEdit && !startId, choose: chooseDay,
+    reveal: () => setPanelHeight(height => height === 'collapsed' ? 'half' : height) })
   function write(operation: Promise<void>, failure = '無法儲存地點，請確認行程權限後重試。') {
     setMessage('')
     void operation.catch(() => setMessage(failure))
@@ -214,31 +225,88 @@ export function TripWorkspace({ trip, uid, MapView }: {
     write(updatePlace(trip.id, place.id, uid, patch))
     closeEditor()
   }
-  return <main className={'trip-workspace' + (expanded ? '' : ' panel-collapsed')}>
-    <aside ref={panel} className="trip-panel" aria-label="行程安排">
-      <header><a href="/">我的行程</a><h1>{trip.name}</h1><a href={'/trips/' + trip.id + '/settings'}>行程設定</a>
-        <button className="panel-toggle" aria-expanded={expanded} aria-controls="trip-panel-content"
-          onClick={() => setExpanded(value => !value)}>{expanded ? '收合' : '展開'}</button>
-      </header>
-      {!editable && <p role="status">已封存（唯讀）</p>}
-      {error && <p role="alert">{error}</p>}
-      {placeError && <p role="alert">{placeError}</p>}
-      {routes.error && <p role="alert">{routes.error}</p>}
-      <div className="buttons">
-        <button onClick={() => setMapsOpen(value => !value)} aria-expanded={mapsOpen}>離線地圖</button>
-        <button className={!online ? 'needs-network' : ''} aria-disabled={!online} aria-expanded={prepareOpen}
-          onClick={() => networkAction(() => setPrepareOpen(true))}>準備離線</button>
-      </div>
-      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
-      {prepareOpen && <Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
-        owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense>}
+  const leg = routes.openLeg
+  const from = leg && routes.placeById.get(leg.fromPlaceId)
+  const to = leg && routes.placeById.get(leg.toPlaceId)
+  const layer = mapsOpen ? 'maps' : prepareOpen ? 'prepare' : editing ? 'editor' : startId ? 'destination'
+    : routes.results ? 'results' : leg ? 'connection' : place ? 'place' : 'list'
+  const mapTool = !!sketchLeg || mode === 'relocate' || mode === 'add' && !location
+  const listView = layer === 'list'
+  useLayoutEffect(() => {
+    const body = panel.current?.querySelector('.trip-panel-scroll')
+    if (body) body.scrollTop = 0
+  }, [layer, placeId, openLegId, kind, selected?.id])
+
+  const closePlace = () => { setPlaceId(undefined); setFocus(undefined); setPanelHeight('half') }
+  const closeConnection = () => { openRoute(undefined); setFocus(place && { place }); setPanelHeight('half') }
+  const closeResults = () => {
+    if (!leg) return
+    openRoute(leg.id)
+    frameConnection(leg)
+    setPanelHeight('half')
+  }
+  function toggleEdit() {
+    const next = !canEdit
+    saveEditMode(next)
+    setEditMode(next)
+    if (!next) {
+      dayControls.reset()
+      closeEditor()
+      setSketch(undefined)
+      if (startId) closeConnection()
+    }
+  }
+  function showPanel(action: () => void) {
+    setPanelHeight(height => height === 'collapsed' ? 'half' : height)
+    action()
+  }
+  const tripSettings = '/trips/' + trip.id + '/settings'
+  function networkLink(label: string, href: string) {
+    return online ? <a href={href}>{label}</a> : <button className="needs-network" aria-disabled="true"
+      onClick={() => showPanel(() => networkAction(() => {}))}>{label}<small>需要網路</small></button>
+  }
+  const date = [trip.startDate, trip.endDate !== trip.startDate ? trip.endDate : null].filter(day => day !== null)
+  const subpanel = layer === 'place' ? { title: place!.name, close: closePlace, back: '返回地點清單' }
+    : layer === 'connection' ? { title: `${from!.name} → ${to!.name}`, close: closeConnection, back: place ? '返回地點詳情' : '返回地點清單' }
+    : layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
+    : undefined
+  return <main className="trip-workspace" data-panel-height={panelHeight} data-map-tool={mapTool || undefined}>
+    <TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
+      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
+      title={<h1 title={trip.name}>{trip.name}</h1>} subtitle={(date.length > 0 || !editable || canEdit) && <>
+        {date.length > 0 && <span className="trip-date"><time dateTime={date[0]}>{date[0]}</time>
+          {date[1] && <> ～ <time dateTime={date[1]}>{date[1]}</time></>}</span>}
+        {!editable ? <strong>已封存 · 唯讀</strong> : canEdit && <strong>編輯中</strong>}
+      </>}
+      actions={<div className="trip-header-actions">
+        {editable && (canEdit ? <ActionButton className="trip-mode-done" onClick={toggleEdit}>完成</ActionButton> :
+          <ActionButton variant="icon" aria-label="編輯行程內容" onClick={toggleEdit}><Icon name="pencil" /></ActionButton>)}
+        <MoreMenu label="行程選單">
+          {networkLink('行程設定', tripSettings)}
+          <button onClick={() => showPanel(() => setMapsOpen(true))}>離線地圖</button>
+          <button className={!online ? 'needs-network' : ''} aria-disabled={!online}
+            onClick={() => showPanel(() => networkAction(() => setPrepareOpen(true)))}>準備離線{!online && <small>需要網路</small>}</button>
+          {editable && uid === trip.ownerUid && networkLink('邀請旅伴', tripSettings + '#invite-traveler')}
+        </MoreMenu>
+      </div>} />
+    <TripPanel panel={panel} height={panelHeight} change={setPanelHeight} layer={layer}
+      top={listView && days ? <DayTabs days={days} filter={activeFilter} choose={chooseDay}
+        actions={dayControls.actions} add={dayControls.add} /> : subpanel &&
+        <TopBar className="trip-panel-bar" leading={<ActionButton variant="icon" aria-label={subpanel.back} onClick={subpanel.close}>
+          <Icon name="back" /></ActionButton>} title={<h2>{subpanel.title}</h2>} />}
+      footer={listView && canEdit && days && places && <ActionButton variant="primary"
+        className={!online ? 'needs-network' : ''} aria-disabled={!online}
+        onClick={() => networkAction(() => { dayControls.reset(); setPanelHeight('half'); setMode('add') })}>
+        新增地點{!online && <small>需要網路</small>}
+      </ActionButton>}>
+      {notice && <p role="status">{notice}</p>}
+      {[error, placeError, routes.error].filter(Boolean).map(text => <p role="alert" key={text}>{text}</p>)}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
-      {days && !editing && <DayTabs days={days} filter={activeFilter} choose={chooseDay} />}
-      <div id="trip-panel-content">
-      {days && places && !editing && kind !== 'day' && <label className="all-routes-toggle">
-        <input type="checkbox" checked={showAllRoutes} onChange={event => setShowAllRoutes(event.target.checked)} />顯示所有路線
-      </label>}
+      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
+      {prepareOpen && <div hidden={mapsOpen}><Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
+        owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense></div>}
+      {!mapsOpen && !prepareOpen && <>
       {sketchLeg && <Suspense fallback={<p>正在開啟描線…</p>}>
         <RouteSketch map={map} from={routes.placeById.get(sketchLeg.fromPlaceId)!}
           to={routes.placeById.get(sketchLeg.toPlaceId)!} option={sketch?.option} cancel={() => setSketch(undefined)}
@@ -264,9 +332,6 @@ export function TripWorkspace({ trip, uid, MapView }: {
           }} cancel={closeEditor} />
         </Suspense>}
       </> : <>
-        <DayControls key={selected?.id ?? 'all'} trip={trip} uid={uid} days={days} selected={selected} online={online} choose={chooseDay} />
-        {editable && <button className={online ? 'primary add-place' : 'needs-network add-place'}
-          onClick={() => networkAction(() => setMode('add'))}>新增地點</button>}
         {startId && <section className="place-detail route-picker" aria-label="選擇目的地">
           <header><h2>選擇目的地</h2><button onClick={() => openRoute(undefined)}>取消</button></header>
           <p>從 {routes.start?.name} 出發</p>
@@ -278,38 +343,40 @@ export function TripWorkspace({ trip, uid, MapView }: {
             {places.filter(item => item.id !== startId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
         </section>}
-        {routes.openLeg && !startId && <ConnectionPanel key={routes.openLeg.id} routes={routes} leg={routes.openLeg}
-          from={routes.placeById.get(routes.openLeg.fromPlaceId)!} to={routes.placeById.get(routes.openLeg.toPlaceId)!}
-          fallbackTimezone={trip.timezone} editable={editable} online={online}
-          sketch={option => setSketch({ legId: routes.openLeg!.id, option })} />}
-        {place && !startId && <PlaceDetails key={place.id} place={place} days={days} editable={editable} online={online} move={move}
+        {leg && from && to && !startId && <ConnectionPanel key={leg.id} routes={routes} leg={leg}
+          from={from} to={to} fallbackTimezone={trip.timezone} editable={canEdit} online={online}
+          sketch={option => { setPanelHeight('half'); setSketch({ legId: leg.id, option }) }} />}
+        {layer === 'place' && place && <PlaceDetails key={place.id} place={place} days={days} editable={canEdit} online={online} move={move}
           location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
-          edit={() => setMode('edit')} relocate={() => networkAction(() => setMode('relocate'))} close={() => setPlaceId(undefined)}
+          edit={() => setMode('edit')} relocate={() => networkAction(() => { setPanelHeight('half'); setMode('relocate') })}
           remove={() => deletePlaceWithRoutes(trip.id, place.id)}>
           {trip.photosPurged ? <section><h3>照片</h3><p>照片已移出，可從 zip 還原</p></section>
-            : <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={editable} online={online}
+            : <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={canEdit} online={online}
               owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />}
-          <PlaceTransport place={place} days={days} routes={routes} editable={editable} open={openConnection} />
+          <PlaceTransport place={place} days={days} routes={routes} editable={canEdit} open={openConnection} />
         </PlaceDetails>}
-        <PlaceList groups={groups} editable={editable && !startId} selected={placeId} select={selectRow}
+        {(listView || startId) && <>{listView && dayControls.content}<PlaceList groups={groups} editable={canEdit && !startId}
+          grouped={kind !== 'day' && !startId} select={selectPlace}
           reorder={(rows, from, to) => {
             const changes = reorderGroup(rows, from, to)
             if (changes.length) write(reorderPlaces(trip.id, uid, changes), '無法調整地點順序，請稍後重試。')
-          }} />
+          }} /></>}
       </>)}
-      </div>
-    </aside>
+      </>}
+    </TripPanel>
     <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} itinerary /></Suspense>
       {map && days && places && <Suspense fallback={null}>
         <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
-          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={selectMarker} />
-        <TripRoutes map={map} routes={mapRoutes} disabled={editing || !!startId} select={id => {
+          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={selectPlace}
+          panel={panel} panelHeight={panelHeight} />
+        <TripRoutes map={map} routes={mapRoutes} groups={groups} disabled={editing || !!startId} select={id => {
           const leg = routes.connections.find(item => item.id === id)
           if (leg && routes.openId !== id) openConnection(leg)
         }} />
       </Suspense>}
-      <span className="trip-network" role="status">{online ? '線上' : '離線'} · 離線地圖：{mapCount === undefined ? '讀取中' : mapCount ? '已下載 ' + mapCount + ' 張' : '未下載'}{pendingChanges ?
-        ` · 有 ${pendingChanges} 筆未同步變更` : ''}</span>
     </div>
+    {days && places && !editing && kind !== 'day' && <ActionButton variant="icon" className="trip-route-toggle"
+      aria-label="所有路線" title="所有路線" aria-pressed={showAllRoutes} onClick={() => setShowAllRoutes(value => !value)}><Icon name="routes" /></ActionButton>}
+    <TripStatus uid={uid} online={online} queued={pendingChanges} offlineMaps={offlineMaps} />
   </main>
 }

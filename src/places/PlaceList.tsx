@@ -6,9 +6,10 @@ import { PlaceTooLargeToDelete } from '../firebase/delete-size'
 import { googleLink, type LocationResult } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
+import { Icon } from '../ui/controls'
 
-export function PlaceList({ groups, editable, selected, select, reorder }: {
-  groups: PlaceGroup[], editable: boolean, selected?: string,
+export function PlaceList({ groups, editable, grouped, select, reorder }: {
+  groups: PlaceGroup[], editable: boolean, grouped: boolean,
   select: (place: PlaceEntry) => void, reorder: (rows: PlaceRow[], from: string, to: string) => void,
 }) {
   const drag = useRef<{ from: string, over: string, y: number, rows: PlaceRow[], group: HTMLElement } | null>(null)
@@ -28,7 +29,7 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
       current.over = target.dataset.sortablePlace
       setOver(current.over)
     }
-    const panel = current.group.closest('.trip-panel')
+    const panel = current.group.closest('.trip-panel-scroll')
     const bounds = panel?.getBoundingClientRect()
     if (panel && bounds) {
       if (event.clientY < bounds.top + 34) panel.scrollTop -= 14
@@ -48,24 +49,26 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
     {groups.filter(group => group.rows.length).map(group => {
       const ordered = group.rows.filter(row => row.number !== undefined)
       return <section key={group.day?.id ?? group.kind} className="place-group">
-        <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選清單' : '住宿'}</h2>
+        {grouped && <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選清單' : '住宿'}</h2>}
         <ul>{group.rows.map(row => {
           const { place, number, stay } = row
           const index = number === undefined ? -1 : number - 1
           return <li key={place.id} data-place-id={place.id} data-sortable-place={index >= 0 ? place.id : undefined}
             className={over === place.id ? 'place-drop' : undefined}>
-            <button className="place-row" aria-pressed={selected === place.id} onClick={() => select(place)}>
+            <button className="place-row" onClick={() => select(place)}>
               {number !== undefined && <span aria-hidden="true" className="place-number" style={{ background: group.day?.color }}>{number}</span>}
-              <span><strong>{place.name}</strong>
-                <small>{[stay ?? categoryLabels[place.category], place.plannedTime].filter(Boolean).join(' · ')}</small></span>
+              {place.category === 'lodging' && <span className="place-lodging"><Icon name="house" /></span>}
+              {number === undefined && place.category !== 'lodging' && <span className="place-candidate" aria-hidden="true" />}
+              <span className="place-row-name">{place.name}</span>
+              {(stay || place.category !== 'lodging' && place.plannedTime) && <small>{stay ?? place.plannedTime}</small>}
             </button>
             {editable && index >= 0 && ordered.length > 1 && <div className="place-reorder">
               <button className="drag-place" aria-label={`拖曳排序 ${place.name}`} onPointerDown={event => start(event, row, group)}
                 onPointerMove={move} onPointerUp={() => finish(true)} onPointerCancel={() => finish(false)}
-                onLostPointerCapture={() => finish(false)}>⠿</button>
-              <button disabled={index === 0} aria-label={`上移 ${place.name}`}
+                onLostPointerCapture={() => finish(false)}><Icon name="grip" /></button>
+              <button className="keyboard-reorder" disabled={index === 0} aria-label={`上移 ${place.name}`}
                 onClick={() => reorder(group.rows, place.id, ordered[index - 1].place.id)}>↑</button>
-              <button disabled={index === ordered.length - 1} aria-label={`下移 ${place.name}`}
+              <button className="keyboard-reorder" disabled={index === ordered.length - 1} aria-label={`下移 ${place.name}`}
                 onClick={() => reorder(group.rows, place.id, ordered[index + 1].place.id)}>↓</button>
             </div>}
           </li>
@@ -75,10 +78,10 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
   </div>
 }
 
-export function PlaceDetails({ place, days, editable, online, location, edit, relocate, move, remove, close, children }: {
+export function PlaceDetails({ place, days, editable, online, location, edit, relocate, move, remove, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
   location?: LocationResult,
-  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>, close: () => void,
+  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>,
   children?: ReactNode,
 }) {
   const [moving, setMoving] = useState(false)
@@ -101,7 +104,6 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
     } finally { setRemoving(false) }
   }
   return <section className="place-detail" aria-label="地點詳情">
-    <header><h2>{place.name}</h2><button onClick={close}>關閉詳情</button></header>
     <dl>
       <dt>分類</dt><dd>{categoryLabels[place.category]}</dd>
       {location && <><dt>位置</dt><dd>
