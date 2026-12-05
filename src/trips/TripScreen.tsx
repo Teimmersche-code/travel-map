@@ -38,7 +38,7 @@ function Invites({ id, uid }: { id: string, uid: string }) {
   const link = inviteLink({ tripId: id, code: selected })
   async function shareLink() {
     try {
-      if (navigator.share) await navigator.share({ title: '旅遊地圖行程邀請', url: link })
+      if (navigator.share) await navigator.share({ title: 'GuideMap 行程邀請', url: link })
       else { await navigator.clipboard.writeText(link); setMessage('已複製邀請連結。') }
     } catch (reason) {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setMessage('請選取上方的完整連結手動複製。')

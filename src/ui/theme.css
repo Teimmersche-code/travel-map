@@ -1,0 +1,83 @@
+:root {
+  --ink: #24231f;
+  --muted: #6b675e;
+  --paper: #f4f3ef;
+  --surface: #ffffff;
+  --sand: #efe0bd;
+  --sand-strong: #d9b46a;
+  --danger: #8b291b;
+  --line: color-mix(in srgb, var(--muted) 24%, var(--surface));
+  --shadow: color-mix(in srgb, var(--ink) 18%, transparent);
+  --scrim: color-mix(in srgb, var(--ink) 52%, transparent);
+  --font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --text-title: 20px;
+  --text-body: 16px;
+  --text-small: 13px;
+  --marker-text-size: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-body)/1.5 var(--font-family);
+  accent-color: var(--ink);
+}
+:root[data-font-size="small"] { --text-title: 18px; --text-body: 15px; --text-small: 12px; }
+:root[data-font-size="large"] { --text-title: 22px; --text-body: 18px; --text-small: 15px; }
+
+:is(h1, h2) { font-size: var(--text-title); }
+:is(h3, button) { font: inherit; }
+h3 { font-weight: 700; }
+small { font-size: var(--text-small); }
+:is(input, textarea, select) { font: 16px/1.4 var(--font-family); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.ui-button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  min-block-size: 44px; min-inline-size: 44px; gap: .35rem; padding: .45rem .8rem;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--ink); border-radius: 8px;
+  font: inherit; text-decoration: none; cursor: pointer;
+}
+.ui-button.ui-primary { color: var(--surface); background: var(--ink); border-color: var(--ink); font-weight: 700; }
+.ui-button.ui-small { padding: .2rem .55rem; font-size: var(--text-small); }
+.ui-button.ui-icon-button { flex: 0 0 auto; padding: 0; border-color: transparent; background: transparent; }
+.ui-button:disabled { opacity: .55; cursor: default; }
+.ui-icon { display: block; flex: none; width: 20px; height: 20px; }
+.ui-top-bar {
+  display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+  justify-items: start; align-items: center; gap: .35rem;
+}
+.ui-top-bar-title { grid-column: 2; grid-row: 1; text-align: center; min-width: 0; overflow-wrap: anywhere; }
+.ui-top-bar-title :is(h1, h2) { margin: 0; font-size: var(--text-title); line-height: 1.2; }
+.ui-top-bar > :first-child:not(.ui-top-bar-title) { grid-column: 1; grid-row: 1; }
+.ui-top-bar > :last-child:not(.ui-top-bar-title) { grid-column: 3; grid-row: 1; justify-self: end; }
+.ui-fine-print, .ui-group > h2 { color: var(--muted); font-size: var(--text-small); }
+.ui-group > h2 { margin: 0 .75rem .3rem; }
+.ui-group > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .75rem; }
+.ui-warning { color: var(--danger); }
+.ui-more { position: relative; flex: none; }
+.ui-more > summary { display: flex; list-style: none; }
+.ui-more > summary::-webkit-details-marker { display: none; }
+.ui-menu {
+  z-index: 5; position: absolute; inset-block-start: 100%; inset-inline-end: 0;
+  display: grid; min-width: max-content; max-width: min(18rem, 85vw); padding: .25rem;
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 5px 20px var(--shadow); background: var(--surface);
+}
+.ui-more-inline .ui-menu { min-width: 10rem; }
+.ui-menu > :is(button, a) {
+  min-height: 44px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--ink); font: inherit; padding: .45rem .75rem; text-align: start; text-decoration: none; align-content: center;
+}
+.ui-menu > .danger { color: var(--danger); }
+.ui-menu > :is(button, a):is(:hover, :focus-visible) { background: var(--paper); }
+.ui-sheet {
+  box-sizing: border-box; width: min(100%, 560px); max-width: none; max-height: 80dvh; margin: auto auto 0;
+  padding: .5rem 1rem max(1rem, env(safe-area-inset-bottom)); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 20px 20px 0 0; overscroll-behavior: contain;
+}
+.ui-sheet[open] { animation: sheet-rise .18s ease-out; }
+.ui-sheet::backdrop { background: var(--scrim); }
+.ui-sheet .ui-top-bar { position: sticky; z-index: 1; top: -.5rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ui-sheet-content { overflow-wrap: anywhere; }
+@keyframes sheet-rise { from { transform: translateY(32px); opacity: .75; } }
+@media (min-width: 900px) and (orientation: landscape) {
+  .ui-sheet { margin: auto; border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .ui-sheet[open] { animation: none; } }

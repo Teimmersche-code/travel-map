@@ -82,7 +82,7 @@ export default function AccountStorage({ user }: { user: User }) {
       {!!pending && <p role="status">還有 {pending} 筆變更未同步，請連網同步後再清除</p>}
       {clearing && <p role="status">正在清除手機上的離線資料…</p>}
       {cacheClearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
-      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的旅遊地圖頁面，再試一次。</p>}
+      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的 GuideMap 頁面，再試一次。</p>}
     </section>
     {canCreate(user) && <section><h2>Firestore 儲存用量估計</h2>
       <button {...networkProps} disabled={action.busy} onClick={calculate}>計算用量</button>

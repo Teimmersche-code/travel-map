@@ -39,7 +39,7 @@ export function InviteEntry() {
   </section>
 }
 
-const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟旅遊地圖。'
+const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟 GuideMap。'
 export function Join({ invitation, user }: { invitation: Invitation, user: User | null }) {
   const online = useOnline()
   const standalone = isStandalone()

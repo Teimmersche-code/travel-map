@@ -33,5 +33,5 @@ export default function TravelMap({ onReady, itinerary = false }: { onReady?: (m
   }, [onReady, itinerary])
 
   const Element = itinerary ? 'section' : 'main'
-  return <Element ref={container} className="map" aria-label="旅遊地圖" aria-busy="true" />
+  return <Element ref={container} className="map" aria-label="GuideMap" aria-busy="true" />
 }

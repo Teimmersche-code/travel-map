@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { authError, googleAccount, restoreAccount } from './firebase/account'
 import { auth } from './firebase/client'
 import { diagnosticsEnabled } from './firebase/diagnostics'
+import { FinePrint } from './ui/controls'
 
 export function useAccount() {
   const [user, setUser] = useState<User | null>()
@@ -19,7 +20,7 @@ export function useAccount() {
 export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnosticSwitch?: boolean }) {
   return <footer className="account-footer">
     {showDiagnosticSwitch && <a href={diagnosticsEnabled ? '/?diag=0' : '/?diag=1'}>{diagnosticsEnabled ? '關閉同步診斷' : '開啟同步診斷'}</a>}
-    <p>本 App 受 reCAPTCHA 保護</p>
+    <FinePrint>本 App 受 reCAPTCHA 保護</FinePrint>
   </footer>
 }
 

@@ -1,12 +1,18 @@
-import { useEffect, useEffectEvent, useMemo } from 'react'
+import { useEffect, useEffectEvent, useMemo, useSyncExternalStore } from 'react'
 import type { GeoJSONSource, LayerSpecification, Map, MapMouseEvent } from 'maplibre-gl'
 import { modeIcons } from '../legs/route-view'
 import { routeFeatures, type RouteMapEntry } from './route-features'
 import { ROUTE_NAME_MIN_ZOOM } from './style-config'
+import { getRouteTextSize, subscribeFontSize } from '../ui/font-size'
 
 const sourceId = 'trip-routes'
-const labelPaint = { 'text-color': '#17243b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.7 }
+const labelPaint = { 'text-color': '#24231f', 'text-halo-color': '#ffffff', 'text-halo-width': 1.7 }
 const interactive = ['trip-route-hit', 'trip-route-time', 'trip-route-time-icon', 'trip-route-name']
+const timeLayers = ['trip-route-time', 'trip-route-time-icon']
+
+function scaleTimeLabels(map: Map, textSize: number) {
+  for (const layer of timeLayers) if (map.getLayer(layer)) map.setLayoutProperty(layer, 'text-size', textSize)
+}
 
 const layers: LayerSpecification[] = [
   {
@@ -77,11 +83,13 @@ export function TripRoutes({ map, routes, disabled, select }: {
   map: Map; routes: RouteMapEntry[]; disabled: boolean; select: (id: string) => void;
 }) {
   const features = useMemo(() => routeFeatures(routes), [routes])
+  const textSize = useSyncExternalStore(subscribeFontSize, getRouteTextSize)
   const install = useEffectEvent(() => {
     if (map.getSource(sourceId)) return
     addModeImages(map)
     map.addSource(sourceId, { type: 'geojson', data: features })
     for (const layer of layers) map.addLayer(layer)
+    scaleTimeLabels(map, textSize)
   })
   const handleClick = useEffectEvent((event: MapMouseEvent) => {
     if (disabled || !map.getLayer(interactive[0])) return
@@ -102,5 +110,6 @@ export function TripRoutes({ map, routes, disabled, select }: {
     }
   }, [map])
   useEffect(() => { map.getSource<GeoJSONSource>(sourceId)?.setData(features) }, [map, features])
+  useEffect(() => { scaleTimeLabels(map, textSize) }, [map, textSize])
   return null
 }

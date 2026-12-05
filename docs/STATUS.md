@@ -563,6 +563,8 @@ const firebaseConfig = {
 - 2026-12-05 11:48:52（臺北時間）：經擁有者核准，PR 7a 修正 2（`25b7080`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。部署前確認 `firebase use` 為 `travel-map-ba5ce`，正式建置與 App 103/103 通過。以 `firebase hosting:channel:list --json` 核對正式頻道版本為 `f00ba3f529c3e33e`。
   - 完整下載部署前後的 `/tiles/manifest.json` 與兩份地圖，均回 HTTP 200，清單長度與 SHA-256 一致，兩份地圖長度、PMTiles v3 檔頭及 SHA-256 亦一致。`salzburg.pmtiles` 為 10,086,006 bytes，SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。`berchtesgaden.pmtiles` 為 4,641,048 bytes，SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。首頁、主程式、帳號設定模組及 Service Worker 也與本機建置的 SHA-256 相符。iPhone 主畫面 App 待重測驗收第 4 步。[正式站](https://travel-map-ba5ce.web.app/) · [離線地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
 
+- 2026-12-05：PR 7b 階段 A（design §1、SPEC §7.9）完成。加入共用中性色、字級與介面元件；字級啟動時套用，測試涵蓋預設、讀寫、無效值與儲存失敗。地點編號與路線時間的小／標準／大字級分別為 12／14／17 px 與 10／12／15 px。更新 GuideMap 名稱與米白主題色，保留 `black-translucent` 狀態列設定。暫用定位針圖示已轉出 [192 px](../public/icon-192.png) 與 [512 px](../public/icon-512.png)。正式建置與 App 單元測試 106/106 通過。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

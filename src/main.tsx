@@ -10,6 +10,7 @@ import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
 import { TravelMap, TripScreen } from './trips/TripScreen'
 import { ShellHeader } from './trips/ui'
+import { initFontSize } from './ui/font-size'
 import './app.css'
 
 const AccountStorage = lazy(() => import('./AccountStorage'))
@@ -47,8 +48,9 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
 } else {
+  initFontSize()
   void navigator.storage?.persist?.().catch(() => {})
   const iosTab = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  createRoot(document.getElementById('root')!).render(<><App />{iosTab && !isStandalone() && <aside className="install-hint">請加入主畫面後使用，以免離線資料被清除</aside>}{diagnosticsEnabled && <DiagnosticsPanel />}</>)
+  createRoot(document.getElementById('root')!).render(<><App />{iosTab && !isStandalone() && <aside className="install-hint">請將 GuideMap 加入主畫面後使用，以免離線資料被清除</aside>}{diagnosticsEnabled && <DiagnosticsPanel />}</>)
 }
