@@ -554,6 +554,9 @@ const firebaseConfig = {
   - 修正後在相同環境確認成功提示出現，再重新整理一次後消失。開發者工具的 Application → IndexedDB 顯示 Firestore 快取文件由 1 筆降至 0 筆，Emulator 的虛構行程和本機 OPFS 離線地圖測試檔均保留。型別檢查、正式建置及 App 單元測試 103/103 通過。[成功提示](screenshots/pr7a/fix2/01-cache-cleared.png) · [IndexedDB 清空](screenshots/pr7a/fix2/02-indexeddb-cleared.png) · [再次整理](screenshots/pr7a/fix2/03-next-reload.png)。
   - `firebase use` 確認為 `travel-map-ba5ce`。本機 `dist/tiles/` 已放回上次發布留存的清單與兩份離線地圖，並核對 SHA-256。待擁有者核准 Hosting 部署，之後在 iPhone 主畫面 App 重測驗收第 4 步。
 
+- 2026-12-05 11:48:52（臺北時間）：經擁有者核准，PR 7a 修正 2（`25b7080`）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。部署前確認 `firebase use` 為 `travel-map-ba5ce`，正式建置與 App 103/103 通過。以 `firebase hosting:channel:list --json` 核對正式頻道版本為 `f00ba3f529c3e33e`。
+  - 完整下載部署前後的 `/tiles/manifest.json` 與兩份地圖，均回 HTTP 200，清單長度與 SHA-256 一致，兩份地圖長度、PMTiles v3 檔頭及 SHA-256 亦一致。`salzburg.pmtiles` 為 10,086,006 bytes，SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。`berchtesgaden.pmtiles` 為 4,641,048 bytes，SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。首頁、主程式、帳號設定模組及 Service Worker 也與本機建置的 SHA-256 相符。iPhone 主畫面 App 待重測驗收第 4 步。[正式站](https://travel-map-ba5ce.web.app/) · [離線地圖清單](https://travel-map-ba5ce.web.app/tiles/manifest.json)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
