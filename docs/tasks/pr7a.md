@@ -173,3 +173,21 @@ Claude 程式審查（`c15615e`）其餘項目通過，只有下列一項需修�
 **不變**：Rules、`photosPurged` 的轉換條件、釋放照片空間的其他流程。
 
 **完成後**：型別檢查、`npm test`、`npm run test:rules`、正式建置全部通過；Windows Chrome（Emulator）以兩個 zip 驗證：①釋放中途中斷（例如刪除一批後切離線）→ 重新產生第二個 zip → 完成釋放；②取消封存後只選第二個 zip 還原 → 按鈕仍在 → 再選第一個 zip → 「完成還原」→ 照片全數回到原地點、說明與順序相同；③兩個 zip 一次選取還原結果相同。附截圖，只在「實作紀錄」記錄結果。commit、push 到 `pr7a-trips`。**部署仍等擁有者核准**（確認 `firebase use` 為 `travel-map-ba5ce`，部署 `hosting,firestore:rules`，保留 `/tiles/`）。
+
+## 修正 2（2026-12-05，擁有者驗收 iPhone 第 4 步）
+擁有者驗收其餘項目全部通過，只有下列一項需修正。規格依據：SPEC §7.1「清除手機快取」最後一條「清除後提示對即將使用的行程重新執行『準備離線』」。
+
+**問題**：iPhone 12 Pro、iOS 27.2.1 主畫面 App（正式站 `03e71d96b3c493b6`）在「帳號設定」按「清除手機上的離線資料」並確認後，畫面閃一下（重新載入）、停在帳號設定頁，但**「已清除。請對即將使用的行程重新執行『準備離線』。」與失敗提示都沒有出現**，無法判斷清除成功或失敗。清除後離線地圖仍在（列表「離線地圖 2/2」）、先前未同步的修改已同步，這兩項正常。
+
+**推定原因（未確認，先重現）**：`AccountStorage.tsx` 以 `useState(takeClearResult)` 在 render 階段讀取並立即刪除 `sessionStorage` 的結果；元件若在載入過程中被重新建立（例如 `user` 暫時為 null 後恢復、Suspense 重新掛載），第一次讀到的結果被丟棄、第二次讀不到。另一可能是 iOS 主畫面 App 在 `location.reload()` 後未保留 `sessionStorage`。
+
+**修改**（`src/firebase/clear-cache.ts`、`src/AccountStorage.tsx`）：
+1. 先在 Windows Chrome（正式建置＋Emulator）重現：清除後提示是否出現；在 `useAccount` 的 `user` 變化與 `AccountStorage` 掛載次數加暫時記錄確認是否重複掛載。結果寫在實作紀錄，暫時記錄不要 commit。
+2. 結果改存 `localStorage`（鍵沿用 `travel-map:cache-clear-result`，值含結果與時間，例如 `{"result":"cleared","at":1733...}`），不再依賴 `sessionStorage`。
+3. 讀取改在模組載入時執行一次（`AccountStorage.tsx` 模組頂層或獨立小函式＋模組變數），讀到即刪除，但結果保存在模組變數中，元件重新掛載仍顯示；超過 10 分鐘的結果忽略。不可在 render 或 `useState` 初始化函式中有刪除等副作用。
+4. 清除完成後改用 `location.replace('/settings')`，確保回到帳號設定頁。
+5. 單元測試：結果寫入後讀取一次可得、元件模擬重新掛載仍可得、過期結果忽略、讀取後儲存區已清除。
+
+**不變**：清除的條件（未同步變更、離線、旅途中再確認）、確認文字、保留離線地圖。
+
+**完成後**：型別檢查、`npm test`、正式建置通過；Windows Chrome（Emulator）清除後確認提示出現、重新整理一次後提示消失，並確認 Firestore 的 IndexedDB 已清空（開發者工具 Application → IndexedDB）。附截圖，只在「實作紀錄」記錄結果。commit、push 到 `pr7a-trips`。**部署等擁有者核准**（確認 `firebase use` 為 `travel-map-ba5ce`，只部署 `hosting`，保留 `/tiles/`）。部署後擁有者在 iPhone 重測第 4 步。
