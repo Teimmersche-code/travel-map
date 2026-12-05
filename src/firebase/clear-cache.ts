@@ -3,9 +3,8 @@ import {
 } from 'firebase/firestore'
 import { getPendingPhotoPaths } from '../photos/data'
 import { trips } from '../trips/data'
+import { saveCacheClearResult, type CacheClearResult } from './cache-clear-result'
 import { db } from './client'
-
-export const cacheClearResult = 'travel-map:cache-clear-result'
 
 export async function pendingCacheChanges(waiting: Promise<void>, uid: string) {
   let synced = false
@@ -32,10 +31,12 @@ export const waitForCacheWrites = () => waitForPendingWrites(db)
 
 export async function clearTripCache() {
   await terminate(db)
+  let result: CacheClearResult = 'cleared'
   try {
     await clearIndexedDbPersistence(db)
-    sessionStorage.setItem(cacheClearResult, 'cleared')
   } catch {
-    sessionStorage.setItem(cacheClearResult, 'failed')
-  } finally { location.reload() }
+    result = 'failed'
+  }
+  saveCacheClearResult(result)
+  location.replace('/settings')
 }

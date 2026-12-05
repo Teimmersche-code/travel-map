@@ -1,7 +1,8 @@
 import type { User } from 'firebase/auth'
 import { query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { cacheClearResult, clearTripCache, pendingCacheChanges, waitForCacheWrites } from './firebase/clear-cache'
+import { cacheClearResult } from './firebase/cache-clear-result'
+import { clearTripCache, pendingCacheChanges, waitForCacheWrites } from './firebase/clear-cache'
 import { estimateUsage } from './firebase/usage'
 import { firestoreStorageLimit } from './firebase/usage-estimate'
 import { formatMB } from './offline/catalog'
@@ -10,16 +11,9 @@ import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
 
-function takeClearResult() {
-  const result = sessionStorage.getItem(cacheClearResult)
-  sessionStorage.removeItem(cacheClearResult)
-  return result
-}
-
 export default function AccountStorage({ user }: { user: User }) {
   const online = useOnline()
   const action = useAction()
-  const [clearResult] = useState(takeClearResult)
   const [used, setUsed] = useState<number>()
   const [pending, setPending] = useState<number>()
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof estimateUsage>>>()
@@ -87,8 +81,8 @@ export default function AccountStorage({ user }: { user: User }) {
       {pending === undefined && <p role="status">正在確認未同步的變更…</p>}
       {!!pending && <p role="status">還有 {pending} 筆變更未同步，請連網同步後再清除</p>}
       {clearing && <p role="status">正在清除手機上的離線資料…</p>}
-      {clearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
-      {clearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的旅遊地圖頁面，再試一次。</p>}
+      {cacheClearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
+      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的旅遊地圖頁面，再試一次。</p>}
     </section>
     {canCreate(user) && <section><h2>Firestore 儲存用量估計</h2>
       <button {...networkProps} disabled={action.busy} onClick={calculate}>計算用量</button>

@@ -548,6 +548,11 @@ const firebaseConfig = {
 
 - 2026-12-05：經擁有者核准，將 PR 7a（含修正 1，`pr7a-trips` 的 `7d851bc`）部署至 `travel-map-ba5ce` 的 Firebase Hosting 與 Firestore Rules。部署前以 `firebase use`、專案清單複核目標，正式建置、App 100/100、Firestore Emulator 37/37、Worker 20/20 通過。以 `firebase hosting:channel:list` 確認正式頻道版本為 `03e71d96b3c493b6`。部署前後皆以完整 HTTPS GET 下載 `/tiles/manifest.json`、`salzburg.pmtiles`（10,086,006 bytes）及 `berchtesgaden.pmtiles`（4,641,048 bytes）；正式回應均為 HTTP 200，兩份圖磚的長度、PMTiles v3 檔頭及 SHA-256 與部署前一致。首頁、主程式、CSS、照片還原模組與 Service Worker 的 SHA-256 也與建置符合。已開往 `main` 的 PR，待擁有者進行正式站與 iPhone 驗收。[正式站](https://travel-map-ba5ce.web.app/) · [PR #12](https://github.com/Teimmersche-code/travel-map/pull/12)
 
+- 2026-12-05：PR 7a 修正 2（SPEC §7.1「清除手機快取」）完成。結果含時間寫入 `localStorage`，由帳號設定模組載入時取出並刪除，保留給同頁重新掛載，超過 10 分鐘即略過。清除後回到 `/settings`。
+  - 修正前以正式建置在 Windows Chrome 搭配 Emulator 測試。清除後顯示成功提示，登入狀態由載入中轉為已登入，設定區塊掛載一次。模擬同頁登入狀態暫時變成無使用者再恢復時，第二次掛載的提示消失。iPhone 原始成因仍待實機確認。暫時記錄已移除。
+  - 修正後在相同環境確認成功提示出現，再重新整理一次後消失。開發者工具的 Application → IndexedDB 顯示 Firestore 快取文件由 1 筆降至 0 筆，Emulator 的虛構行程和本機 OPFS 離線地圖測試檔均保留。型別檢查、正式建置及 App 單元測試 103/103 通過。[成功提示](screenshots/pr7a/fix2/01-cache-cleared.png) · [IndexedDB 清空](screenshots/pr7a/fix2/02-indexeddb-cleared.png) · [再次整理](screenshots/pr7a/fix2/03-next-reload.png)。
+  - `firebase use` 確認為 `travel-map-ba5ce`。本機 `dist/tiles/` 已放回上次發布留存的清單與兩份離線地圖，並核對 SHA-256。待擁有者核准 Hosting 部署，之後在 iPhone 主畫面 App 重測驗收第 4 步。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
