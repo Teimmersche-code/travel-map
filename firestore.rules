@@ -173,16 +173,23 @@ service cloud.firestore {
     }
     function editMemberTrip(old, next, changed) {
       let uid = request.auth.uid;
-      return (changed.hasOnly(['memberLastSeen'])
+      return (old.status == 'active' && changed.hasOnly(['memberLastSeen'])
           && next.memberLastSeen.diff(old.memberLastSeen).affectedKeys().hasOnly([uid])
           && next.memberLastSeen[uid] == request.time)
-        || (changed.hasOnly(['memberAuth']) && provider() == 'google.com'
+        || (old.status == 'active' && changed.hasOnly(['memberAuth']) && provider() == 'google.com'
           && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
           && old.memberAuth[uid] == 'code' && next.memberAuth[uid] == 'google')
         || (old.status == 'active' && changed.hasOnly(['name', 'startDate', 'endDate', 'timezone', 'updatedAt'])
           && validDetails(next) && next.updatedAt == request.time)
         || (owner(old) && old.status == 'active' && changed.hasOnly(['offlineRegions', 'updatedAt'])
           && next.updatedAt == request.time && next.offlineRegions is list && next.offlineRegions.size() <= 10)
+        || (owner(old) && changed.hasOnly(['status', 'archivedAt', 'updatedAt'])
+          && next.updatedAt == request.time
+          && ((old.status == 'active' && next.status == 'archived' && next.archivedAt == request.time)
+            || (old.status == 'archived' && next.status == 'active' && next.archivedAt == null)))
+        || (owner(old) && changed.hasOnly(['photosPurged', 'updatedAt']) && next.updatedAt == request.time
+          && ((old.status == 'archived' && old.photosPurged == false && next.photosPurged == true)
+            || (old.status == 'active' && old.photosPurged == true && next.photosPurged == false)))
         || removeMember(old, next, changed);
     }
     match /trips/{tripId} {
@@ -195,7 +202,7 @@ service cloud.firestore {
       allow update: if request.auth != null && (member(resource.data)
         ? editMemberTrip(resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
         : join(tripId, resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys()));
-      allow delete: if owner(resource.data);
+      allow delete: if owner(resource.data) && resource.data.status == 'active';
       match /invites/{code} {
         function usedToJoin() {
           let after = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
@@ -234,7 +241,8 @@ service cloud.firestore {
         allow update: if member(parentTrip()) && parentTrip().status == 'active'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'order', 'updatedAt'])
           && validPhoto(request.resource.data);
-        allow delete: if member(parentTrip()) && parentTrip().status == 'active';
+        allow delete: if (member(parentTrip()) && parentTrip().status == 'active')
+          || (owner(parentTrip()) && parentTrip().status == 'archived');
       }
     }
   }

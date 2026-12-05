@@ -1,13 +1,14 @@
 import { observeResult } from '../firebase/operations'
 import type { User } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
-  runTransaction, serverTimestamp, Timestamp, updateDoc, writeBatch, type WriteBatch,
+  arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
+  runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type WriteBatch,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase/client'
 import { deleteTripCascade } from '../firebase/cascade'
 import type { Trip } from '../model'
 import { newCode } from './invite'
+import { offlineHint } from './online'
 
 export const trips = collection(db, 'trips')
 export const tripRef = (id: string) => doc(trips, id)
@@ -20,20 +21,32 @@ export type TripEntry = Trip & { id: string }
 declare const __TRIP_CREATORS__: string[]
 export const canCreate = (user: User) => !user.isAnonymous && __TRIP_CREATORS__.includes(user.uid)
 
-export async function createTrip(user: User, details: Details) {
+export async function createTrip(user: User, details: Details, ref = doc(trips)) {
   const { uid } = user
-  return observeResult('寫入', trips.path, addDoc(trips, {
+  await observeResult('寫入', ref.path, setDoc(ref, {
     ...details, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: (user.displayName?.trim() || '擁有者').slice(0, 60) },
     memberAuth: { [uid]: 'google' }, memberLastSeen: { [uid]: serverTimestamp() },
     lastJoinCode: null, status: 'active', archivedAt: null, photosPurged: false,
     offlineRegions: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   }), '行程 ' + details.name)
+  return ref
 }
 
 export function editTrip(id: string, original: Details, details: Details) {
   const fields = Object.fromEntries(Object.entries(details).filter(([key, value]) => original[key as keyof Details] !== value))
   if (!Object.keys(fields).length) return Promise.resolve()
   return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...fields, updatedAt: serverTimestamp() }), '行程 ' + details.name)
+}
+
+export async function setTripArchived(trip: TripEntry, archived: boolean) {
+  if (!navigator.onLine) throw new Error(offlineHint)
+  const ref = tripRef(trip.id)
+  await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
+    const status = (await transaction.get(ref)).get('status')
+    const next = archived ? 'archived' : 'active'
+    if (status === next) return
+    transaction.update(ref, { status: next, archivedAt: archived ? serverTimestamp() : null, updatedAt: serverTimestamp() })
+  }), '行程 ' + trip.name)
 }
 
 export function joinTrip(id: string, code: string, user: User, name: string) {
@@ -55,12 +68,13 @@ export function removeMember(id: string, uid: string) {
 
 const day = 86400000
 export async function recordVisit(trip: TripEntry, uid: string) {
-  if (!navigator.onLine || Date.now() - trip.memberLastSeen[uid].toMillis() <= day) return
+  if (trip.status !== 'active' || !navigator.onLine || Date.now() - trip.memberLastSeen[uid].toMillis() <= day) return
   // Transactions require a live server and retry against a fresh read on concurrent visits.
   const ref = tripRef(trip.id)
   await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
-    const seen = (await transaction.get(ref)).get(new FieldPath('memberLastSeen', uid)) as Timestamp | undefined
-    if (navigator.onLine && seen && Date.now() - seen.toMillis() > day) {
+    const current = await transaction.get(ref)
+    const seen = current.get(new FieldPath('memberLastSeen', uid)) as Timestamp | undefined
+    if (navigator.onLine && current.get('status') === 'active' && seen && Date.now() - seen.toMillis() > day) {
       transaction.update(ref, new FieldPath('memberLastSeen', uid), serverTimestamp())
     }
   }))

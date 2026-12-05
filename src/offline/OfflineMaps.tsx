@@ -90,7 +90,8 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
       const names = [trip, ...otherTrips].filter(t => isRegionList(t.offlineRegions) && t.offlineRegions.some(item => item.file === region.file))
       return <li key={region.file}><strong>{region.name}</strong> · {update ? '有新版本' : saved ? '已下載' : '未下載'}
         <p>{formatMB(region.sizeBytes)} · 打包於 {new Date(region.builtAt).toLocaleString('zh-TW')}</p>
-        {saved && <p>使用行程：{names.map(t => t.name).join('、') || '無'}</p>}
+        {saved && <p>使用行程：{names.map(t => t.name).join('、') || '無'}
+          {names.length > 0 && names.every(t => t.status === 'archived') && ' · 可刪除'}</p>}
         <div className="buttons">
           {owner && <button className={!online ? 'needs-network' : ''} disabled={!!busy || !listValid || (!included && (!downloadable && online || selected.length >= regionLimit))}
             onClick={() => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }}>{included ? '移出行程' : '加入行程'}</button>}

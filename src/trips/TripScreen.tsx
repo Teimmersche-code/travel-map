@@ -1,19 +1,22 @@
 import { offlineHint, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { ensureAppCheck, receivedServerSnapshot } from '../firebase/client'
+import { finishMembershipUpgrade } from '../firebase/account'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
-import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, tripRef, trips, type TripEntry } from './data'
+import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
+import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
+const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
 
 function lastSeen(time: Timestamp) {
   const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))
@@ -70,17 +73,17 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   const [deleted, setDeleted] = useState<number>()
   const action = useAction()
   const online = useOnline()
-  if (!online) return <main className="sheet"><ShellHeader /><h1>行程設定</h1><p role="status">{offlineHint}</p>
-    <a href={'/trips/' + trip.id}>返回行程地圖</a></main>
   const owner = trip.ownerUid === user.uid
+  const editable = trip.status === 'active'
   return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
     <h1>{trip.name}</h1>
-    {editing ? <TripForm initial={editing} cancel={() => setEditing(undefined)} save={async details => {
+    {!editable && <p role="status">已封存（唯讀）</p>}
+    {editing && editable && online ? <TripForm initial={editing} cancel={() => setEditing(undefined)} save={async details => {
       await editTrip(trip.id, editing, details); setEditing(undefined)
     }} /> : <section><h2>行程設定</h2>
       <dl><dt>出發日期</dt><dd>{trip.startDate ?? '未定'}</dd><dt>結束日期</dt><dd>{trip.endDate ?? '未定'}</dd>
         <dt>備用時區</dt><dd>{trip.timezone}<br /><small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small></dd></dl>
-      <button onClick={() => setEditing(trip)}>編輯行程</button>
+      {editable && online && <button onClick={() => setEditing(trip)}>編輯行程</button>}
     </section>}
     <section><h2>成員（{trip.memberUids.length}／3）</h2>
       <ul className="members">{trip.memberUids.map(uid => {
@@ -90,23 +93,41 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
         return <li key={uid}><div><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
           <small>{uid === trip.ownerUid ? '擁有者 · ' : ''}{trip.memberAuth[uid] === 'google' ? 'Google' : '邀請碼'}
           {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div>
-          {owner && uid !== user.uid && <button disabled={action.busy} onClick={() => {
+          {owner && editable && online && uid !== user.uid && <button disabled={action.busy} onClick={() => {
             if (window.confirm('確定移除「' + name + identifier + '」？')) {
               void action.run(() => removeMember(trip.id, uid), '移除失敗，請重新確認成員名單。')
             }
           }}>移除成員</button>}</li>
       })}</ul>
     </section>
-    {owner && <><Invites id={trip.id} uid={user.uid} />
-      {trip.status === 'active' && <button className="danger" disabled={action.busy} onClick={() => {
-        if (window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) {
+    <TripExport id={trip.id} online={online} action={action} />
+    {owner && <>
+      {editable && online && <Invites id={trip.id} uid={user.uid} />}
+      <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={action.busy} onClick={() => {
+        if (!online) { action.setError(offlineHint); return }
+        if (editable && !window.confirm('封存後行程變為唯讀，所有成員都無法修改，並移到列表底部的「已封存」。照片照常保留。之後可取消封存。')) return
+        void action.run(async () => {
+          await setTripArchived(trip, editable)
+          setEditing(undefined)
+        }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
+      }}>{editable ? '封存行程' : '取消封存'}</button>
+      <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>
+      <button className={online ? 'danger' : 'needs-network'} aria-disabled={!online} disabled={action.busy} onClick={() => {
+        if (!online) { action.setError(offlineHint); return }
+        if (!window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) return
+        let unarchived = false
+        void action.run(async () => {
           setDeleted(0)
-          void action.run(async () => {
-            try { await deleteTrip(trip.id, setDeleted); location.replace('/') }
-            finally { setDeleted(undefined) }
-          }, '刪除未完成，請連網後再次刪除剩下的資料。')
-        }
-      }}>刪除行程</button>}
+          try {
+            if (!editable) { await setTripArchived(trip, false); unarchived = true }
+            await deleteTrip(trip.id, setDeleted)
+            location.replace('/')
+          } finally { setDeleted(undefined) }
+        }, () => unarchived
+          ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
+          : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
+            : '無法取消封存，請確認網路後再試一次。')
+      }}>刪除行程</button>
       {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</>}
     {action.error && <p role="alert">{action.error}</p>}
   </main>
@@ -126,9 +147,10 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
       if (!data?.memberUids.includes(user.uid)) return
       const entry = { ...data, id }
       setTrip(entry)
-      if (!visited && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+      if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
         void recordVisit(entry, user.uid).catch(() => { if (active && navigator.onLine) setVisitError(true) })
+        void finishMembershipUpgrade(user).catch(() => {})
       }
     }, setRetrying, {
       missing: snap => !snap.get('memberUids')?.includes(user.uid),
@@ -148,7 +170,7 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}</main>
   return <>{(retrying || visitError) && <div className="visit-error" role="status">{retrying ? '正在重新連線…' : '最後上線時間尚未同步。'}</div>}
-    {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id} trip={trip} uid={user.uid} MapView={TravelMap} />}
+    {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} />}
   </>
 }
 export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {

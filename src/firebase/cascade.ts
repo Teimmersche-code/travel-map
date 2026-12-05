@@ -7,8 +7,8 @@ import { estimateDeletionBytes, placeDeleteByteLimit, PlaceTooLargeToDelete } fr
 type ReadChildren = (target: Query, path: string) => Promise<QuerySnapshot>
 const tripChildren = ['legOptions', 'legs', 'invites', 'days', 'places']
 const batchSize = 100
-const optionBatchSize = 8 // Route segment payloads can approach the document size limit.
-const photoBatchSize = 5
+export const optionBatchSize = 8 // Route segment payloads can approach the document size limit.
+export const photoBatchSize = 5
 
 export function queuePlaceDeletes(transaction: Pick<Transaction, 'delete'>, documents: readonly QueryDocumentSnapshot[]) {
   const estimatedBytes = estimateDeletionBytes(documents.map(snapshot => ({

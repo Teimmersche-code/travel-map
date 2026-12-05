@@ -149,7 +149,8 @@ test('members can upload photos, edit other members’ caption and order, count,
   assert.equal((await getCountFromServer(photos(db))).data().count, 0)
 })
 
-test('nonmembers cannot read, count, or write photos and archived photo writes are denied', async () => {
+test('nonmembers cannot read, count, or write photos and only the owner can delete archived photos', async () => {
+  await join()
   await seedPhotoPlace()
   const ownerDb = login(owner)
   const outsiderDb = login(outsider)
@@ -163,7 +164,32 @@ test('nonmembers cannot read, count, or write photos and archived photo writes a
   await assertSucceeds(getDoc(photo(ownerDb)))
   await assertFails(setDoc(photo(ownerDb, 'new'), makePhoto()))
   await assertFails(updateDoc(photo(ownerDb), { caption: '新入口', updatedAt: serverTimestamp() }))
-  await assertFails(deleteDoc(photo(ownerDb)))
+  const guestDb = login(guest, 'anonymous')
+  await assertSucceeds(getDoc(photo(guestDb)))
+  await assertFails(setDoc(photo(guestDb, 'new'), makePhoto(guest)))
+  await assertFails(updateDoc(photo(guestDb), { caption: '新入口', updatedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(photo(guestDb)))
+  await assertSucceeds(deleteDoc(photo(ownerDb)))
+})
+
+test('only the owner can mark archived photos purged or finish an active restore', async () => {
+  await join()
+  const ref = trip(login(owner))
+  const guestRef = trip(login(guest, 'anonymous'))
+  const fields = photosPurged => ({ photosPurged, updatedAt: serverTimestamp() })
+  await assertFails(updateDoc(ref, fields(true)))
+  await assertSucceeds(updateDoc(ref, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assertFails(updateDoc(guestRef, fields(true)))
+  await assertFails(updateDoc(ref, { ...fields(true), name: '改名' }))
+  await assertFails(updateDoc(ref, { ...fields(true), updatedAt: Timestamp.fromMillis(0) }))
+  await assertSucceeds(updateDoc(ref, fields(true)))
+  await assertFails(updateDoc(ref, fields(false)))
+  await assertSucceeds(updateDoc(ref, { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }))
+  assert.equal((await getDoc(ref)).get('photosPurged'), true)
+  await assertFails(updateDoc(guestRef, fields(false)))
+  await assertFails(updateDoc(ref, { ...fields(false), name: '改名' }))
+  await assertSucceeds(updateDoc(ref, fields(false)))
+  assert.equal((await getDoc(ref)).get('photosPurged'), false)
 })
 
 test('photo Rules accept 900,000 bytes and reject 900,001 bytes', async () => {
@@ -282,6 +308,9 @@ test('trip deletion is owner-only, retains parents on failure, and retries from 
   await assert.rejects(deleteTripCascade(trip(login(guest)), guest, () => {}), /擁有者/)
   const db = login(owner)
   const ref = trip(db)
+  await assertSucceeds(updateDoc(ref, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assert.rejects(deleteTripCascade(ref, owner, () => {}), /未封存/)
+  await assertSucceeds(updateDoc(ref, { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }))
   const counts = []
   await assert.rejects(deleteTripCascade(ref, owner, count => counts.push(count), (target, path) => {
     if (path.endsWith('/photos')) return Promise.reject(new Error('simulated connection failure'))
@@ -289,6 +318,7 @@ test('trip deletion is owner-only, retains parents on failure, and retries from 
   }), /connection failure/)
   assert.ok(counts.length >= 5)
   assert.equal((await getDoc(ref)).exists(), true)
+  assert.equal((await getDoc(ref)).get('status'), 'active')
   assert.equal((await getDocsFromServer(collection(ref, 'days'))).size, 0)
   assert.equal((await getDoc(doc(ref, 'places/p'))).exists(), true)
   assert.equal((await getCountFromServer(photos(db))).data().count, 1)
@@ -333,6 +363,33 @@ test('members can edit trip details and active subcollections', async () => {
   await assertFails(setDoc(invite(login(owner), thirdCode), makeInvite()))
   await assertFails(join(outsider, otherCode))
 })
+test('only the owner may archive or unarchive a trip with the required timestamps', async () => {
+  await join()
+  const ref = trip(login(owner))
+  const memberRef = trip(login(guest))
+  const archive = { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }
+  const unarchive = { status: 'active', archivedAt: null, updatedAt: serverTimestamp() }
+  await assertFails(updateDoc(memberRef, archive))
+  await assertFails(updateDoc(ref, { ...archive, name: '改名' }))
+  await assertFails(updateDoc(ref, { ...archive, photosPurged: true }))
+  await assertFails(updateDoc(ref, { ...archive, archivedAt: Timestamp.fromMillis(0) }))
+  await assertFails(updateDoc(ref, { ...archive, updatedAt: Timestamp.fromMillis(0) }))
+  await assertSucceeds(updateDoc(ref, archive))
+  const archived = (await getDoc(memberRef)).data()
+  assert.equal(archived.status, 'archived')
+  assert(archived.archivedAt.isEqual(archived.updatedAt))
+  await assertFails(updateDoc(ref, archive))
+  await assertFails(deleteDoc(ref))
+  await assertFails(updateDoc(memberRef, { ['memberLastSeen.' + guest]: serverTimestamp() }))
+  await assertFails(updateDoc(memberRef, { ['memberAuth.' + guest]: 'google' }))
+  await assertFails(updateDoc(memberRef, unarchive))
+  await assertFails(updateDoc(ref, { ...unarchive, archivedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ref, { ...unarchive, name: '改名' }))
+  await assertSucceeds(updateDoc(ref, unarchive))
+  assert.equal((await getDoc(memberRef)).get('archivedAt'), null)
+  await assertSucceeds(updateDoc(memberRef, { ['memberAuth.' + guest]: 'google' }))
+})
+
 test('only the active owner may change up to ten offline regions with a server timestamp', async () => {
   await join()
   await issue(otherCode)
