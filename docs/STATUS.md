@@ -594,6 +594,10 @@ const firebaseConfig = {
   - 兩種尺寸截圖以 g- 開頭，涵蓋 empty-owner、empty-companion、empty-trip、empty-trip-offline、empty-day、tip-edit、tip-connection、tip-companion、large-search；另有 `g-install-hint-iphone.png`。[截圖目錄](screenshots/pr7b/)
   - `firebase use`、`firebase projects:list` 確認目標為 `travel-map-ba5ce`。部署待擁有者核准。部署時先完整下載正式站的 `/tiles/manifest.json` 及兩份 PMTiles，記錄長度和 SHA-256，將原檔保留在發布包 `dist/tiles/`；Hosting 更新後再完整下載核對 HTTP 200、長度、檔頭與 SHA-256。正式站與 iPhone 實機驗收待部署後進行。
 
+- 2026-12-06：PR 7b 修正 1（`e8d3d5a`，PR #13）。電腦 340 px 側欄的描線標題列保留單行「取消」，過長的起訖名稱以省略號截斷。第一次開啟連線的小卡移到標題列與方案清單之間。「已更新位置」只在剛更新的地點詳情顯示，離開詳情時清除。帳號設定的截圖腳本等「手機上的資料」和「雲端用量」都出現後才拍攝。
+  - `npm run build`、App 113/113、Worker 20/20 通過。Chrome 以電腦與 iPhone 尺寸搭配本機 Emulator 驗證，重新定位仍送出 0 次反查請求。Firestore Rules 測試依本次修正範圍未重跑。
+  - 重拍：`c-sketch-desktop.png`、`c-sketch-option-desktop.png`、`g-tip-connection-iphone.png`、`g-tip-connection-desktop.png`、`c-place-form-iphone.png`、`c-place-form-desktop.png`、`e-account-iphone.png`、`e-account-desktop.png`。[截圖目錄](screenshots/pr7b/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
