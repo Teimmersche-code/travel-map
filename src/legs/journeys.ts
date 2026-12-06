@@ -144,9 +144,9 @@ export function formatWeekdayQuery(date: string, timezone: string) {
   return `依 ${date.slice(5).replace('-', '/')}（${weekday}）平日 10:00–12:00 · ${timezone}`
 }
 
-export function formatNowDepartures(window: QueryWindow, departures: readonly number[]) {
+export function formatNowDepartures(window: QueryWindow, departures: readonly number[], includeQuery = true) {
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: window.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  return `${formatNowQuery(window.start, window.timezone)} · 接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
+  return `${includeQuery ? formatNowQuery(window.start, window.timezone) + ' · ' : ''}接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
 }
 
 export function noTransitResults(window: QueryWindow) {

@@ -574,6 +574,10 @@ const firebaseConfig = {
   - 檢查點截圖（iPhone 390 × 844、DPR 3／電腦 1440 × 900）：全部／半開 `b-view-all`、單日 `b-view-day`、編輯 `b-edit`、路線開啟 `b-routes-on`、離線 `b-offline`、離線地圖可用 `b-offline-map`、診斷入口 `b-diagnostics-icon`、展開診斷 `b-diagnostics-open`、封存 `b-archived`、字級大 `b-large`。iPhone 另有收合 `b-panel-collapsed`、全開 `b-panel-full`、排隊同步 `b-pending`、同步失敗 `b-sync-failure`、狀態列模擬 `b-status-bar-simulation`。路線標籤避讓對照以 `b-labels-before` 與 `b-view-day` 為準。[截圖目錄](screenshots/pr7b/)
   - 等待擁有者回覆「繼續」，再開始階段 C。
 
+- 2026-12-06：PR 7b 階段 C（design §2.3–§2.10，SPEC §7.3–§7.6、決策 BJ）完成。整理地點詳情、搜尋與位置確認、地點表單、連線與查詢結果、手動描線與照片全螢幕。地點表單按分類顯示範例文字，住宿保留既有時間資料。連線與查詢結果共用一次資料來源。檢視模式的「現在出發」保留查詢結果供閱讀。
+  - 正式建置與 App 108/108 通過。Windows Chrome 搭配 Auth／Firestore Emulator 與虛構資料，驗證既有地點重新定位實際寫入並顯示「已更新位置」，反查 0 次；新增地點微調後維持反查 1 次。也驗證檢視／編輯照片、查詢結果、手動方案返回、搜尋建議及正式結果。iPhone 照片手勢、軟鍵盤與位置微調待實機確認。
+  - 兩種尺寸的截圖以 c- 開頭，涵蓋 place-view、place-edit、photo-view、photo-edit、connection-plan-view、connection-plan-edit、connection-draft-view、connection-draft-edit、now-view、transit-results、sketch、sketch-option、relocate-adjust、place-form、lodging-form、search-empty、search-suggestions、search-results、location-confirm、place-add-form。[截圖目錄](screenshots/pr7b/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

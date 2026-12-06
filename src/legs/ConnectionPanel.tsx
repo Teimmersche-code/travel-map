@@ -6,35 +6,34 @@ import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, f
   formatWeekdayQuery, noTransitResults,
   type TransitOption, type TransitVariant } from './journeys'
 import { placeTimezone } from './place-timezone'
-import { OptionDetailsEditor } from './OptionDetailsEditor'
+import { OptionDetails, OptionDetailsEditor, type OptionEditorKind } from './OptionDetailsEditor'
 import { replacementPrompt, type ReplacementChoice } from './route-replacement'
-import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionLetter, optionMetrics, optionMode, primaryOption,
+import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionLetter, optionMode, primaryOption,
   relocationHint, routeDuration, routeMetrics, routeNeedsRefresh, segmentEndpoints } from './route-view'
 import type { Routes } from './useRoutes'
+import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 
 function segmentSummary(segment: Segment) {
   return [segment.line || modeLabels[segment.mode], segment.headsign && '往 ' + segment.headsign,
     routeDuration(segment.durationMin)].filter(Boolean).join(' ')
 }
 
-function RouteSources() {
-  return <footer className="route-sources">
+export function RouteSources() {
+  return <div className="route-sources">
     <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">路線：Transitous</a>
-    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
     <a href="https://github.com/Teimmersche-code/travel-map" target="_blank" rel="noreferrer">原始碼與聯絡方式</a>
-  </footer>
+    <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
+    <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+  </div>
 }
 
-function OptionNote({ option, editable, save }: { option: OptionEntry; editable: boolean; save: (note: string) => void }) {
-  const [edit, setEdit] = useState<string>()
-  if (edit !== undefined) return <form onSubmit={event => { event.preventDefault(); save(edit); setEdit(undefined) }}>
+function OptionNote({ option, close, save }: { option: OptionEntry; close: () => void; save: (note: string) => void }) {
+  const [edit, setEdit] = useState(option.note)
+  return <form onSubmit={event => { event.preventDefault(); save(edit); close() }}>
     <label>方案備註<textarea rows={3} maxLength={5000} value={edit} onChange={event => setEdit(event.target.value)} /></label>
-    <div className="buttons"><button type="button" onClick={() => setEdit(undefined)}>取消</button><button>儲存備註</button></div>
+    <div className="buttons"><button type="button" onClick={close}>取消</button><button>儲存備註</button></div>
   </form>
-  return <div className="route-note">
-    {option.note && <p className="place-note">{option.note}</p>}
-    {editable && <button onClick={() => setEdit(option.note)}>編輯備註</button>}
-  </div>
 }
 
 function ReplaceMetricsDialog({ labels, choose, cancel }: {
@@ -67,27 +66,26 @@ function TransitResults({ results, replacing, editable, toggle, toggleVariants, 
   const [candidate, setCandidate] = useState<{ option: TransitOption; variant: TransitVariant }>()
   const labels = candidate && replacing && replacementPrompt(replacing, candidate.variant)
   function saveButton(option: TransitOption, variant: TransitVariant) {
-    return editable && <button className="primary" disabled={!!results.replaceId && !replacing} onClick={() => {
+    return editable && <ActionButton variant="small" disabled={!!results.replaceId && !replacing} onClick={() => {
       if (replacing && replacementPrompt(replacing, variant)) setCandidate({ option, variant })
       else save(option, variant)
     }}>
-      {results.replaceId ? '取代方案' : '儲存為方案'}</button>
+      {results.replaceId ? '取代方案' : '儲存'}</ActionButton>
   }
 
   function row({ option, showVariants, slowerThanWalkMinutes }: typeof results.visibleOptions[number], index: number) {
     const { representative, variants } = option
     const variantId = `${resultId}-variants-${index}`
+    const main = representative.segments[representative.mainSegmentIndex]
     return <li key={option.key}>
-      <strong>{routeMetrics(representative.durationMin, representative.distanceM)} · 轉乘 {representative.transfers} 次</strong>
-      {slowerThanWalkMinutes !== null && <p className="route-warning">比步行（{slowerThanWalkMinutes} 分）慢</p>}
-      <p>{representative.segments.map(segmentSummary).join(' → ')}</p>
-      {results.window.basis === 'now' ?
-        <p className="route-meta">{formatNowDepartures(results.window, representative.departures)}</p> : <>
-          <p className="route-meta">{formatWeekdayQuery(results.window.date, results.window.timezone)}</p>
-          <p className="route-meta">{formatWeekdayHeadway(option.departuresInWindow)}</p>
-        </>}
+      <div className="inline-item"><strong>{main?.line || (main && modeLabels[main.mode])} · {routeDuration(representative.durationMin)}</strong>
+        {saveButton(option, representative)}</div>
+      <p className="route-meta">轉乘 {representative.transfers} 次 · {routeMetrics(null, representative.distanceM)}
+        {slowerThanWalkMinutes !== null && <span className="route-slower">比步行（{slowerThanWalkMinutes} 分）慢</span>}</p>
+      <p className="route-meta">{results.window.basis === 'now' ? representative.segments.map(segmentSummary).join(' → ') :
+        formatWeekdayHeadway(option.departuresInWindow)}</p>
+      {results.window.basis === 'now' && <p className="route-departures">{formatNowDepartures(results.window, representative.departures, false)}</p>}
       <div className="buttons">
-        {saveButton(option, representative)}
         {variants.length > 0 && <button aria-expanded={showVariants} aria-controls={variantId} onClick={() => toggleVariants(option.key)}>
           {showVariants ? '收合其他接駁方式' : `其他接駁方式 ${variants.length} 種`}
         </button>}
@@ -96,13 +94,15 @@ function TransitResults({ results, replacing, editable, toggle, toggleVariants, 
         {showVariants && variants.map((variant, index) => <li key={index}>
           <strong>{routeDuration(variant.durationMin)}</strong>
           <p>{variant.segments.map(segmentSummary).join(' → ')}</p>
-          {results.window.basis === 'now' && <p className="route-meta">{formatNowDepartures(results.window, variant.departures)}</p>}
+          {results.window.basis === 'now' && <p className="route-departures">{formatNowDepartures(results.window, variant.departures, false)}</p>}
           {saveButton(option, variant)}
         </li>)}
       </ol>}
     </li>
   }
   return <section className="route-results" aria-label="大眾運輸查詢結果">
+    {results.visibleOptions.length > 0 && <p className="route-meta">{results.window.basis === 'now'
+      ? formatNowQuery(results.window.start, results.window.timezone) : formatWeekdayQuery(results.window.date, results.window.timezone)}</p>}
     {results.visibleOptions.length ? <>
       <ol className="route-options">{results.visibleOptions.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS).map(row)}</ol>
       {results.otherCount > 0 && <>
@@ -119,19 +119,21 @@ function TransitResults({ results, replacing, editable, toggle, toggleVariants, 
     </div>}
     {editable && candidate && labels && <ReplaceMetricsDialog labels={labels} cancel={() => setCandidate(undefined)}
       choose={choice => { setCandidate(undefined); save(candidate.option, candidate.variant, choice) }} />}
-    <RouteSources />
   </section>
 }
 
-export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online, sketch }: {
+export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online, sketch, close, backLabel }: {
   routes: Routes; leg: LegEntry; from: PlaceEntry; to: PlaceEntry; fallbackTimezone: string; editable: boolean; online: boolean;
   sketch: (option?: OptionEntry) => void;
+  close: () => void; backLabel: string;
 }) {
   const options = routes.optionsFor(leg.id)
   const invalid = routes.invalidFor(leg.id)
   const primary = primaryOption(leg, options)
   const returnExists = routes.connections.some(item => item.id === legId(to.id, from.id))
   const results = routes.results
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [editor, setEditor] = useState<{ id: string; kind: OptionEditorKind | 'note' }>()
   const { lat, lng } = from
   const needsTimezone = options.some(option => option.queryBasis !== null)
   const [zone, setZone] = useState<{ lat: number; lng: number; fallback: string; timezone: string }>()
@@ -146,8 +148,8 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
   const timezone = zone?.lat === lat && zone.lng === lng && zone.fallback === fallbackTimezone ? zone.timezone : undefined
   const showDraft = !options.length || leg.draftKind !== 'straight'
   function queryButton(label: string, action: () => void) {
-    return <button className={online ? undefined : 'needs-network'} disabled={routes.busy} aria-disabled={!online}
-      onClick={action}>{routes.busy ? '查詢中' : label}{!online && <small>需要網路</small>}</button>
+    return <ActionButton variant={label === '查詢大眾運輸' ? 'primary' : 'secondary'} className={online ? undefined : 'needs-network'}
+      disabled={routes.busy} aria-disabled={!online} onClick={action}>{routes.busy ? '查詢中' : label}{!online && <small>需要網路</small>}</ActionButton>
   }
 
   if (results) return <TransitResults key={results.fetchedAt.toMillis()} results={results} editable={editable}
@@ -155,34 +157,53 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
     save={(option, variant, choice) => routes.saveResult(leg, option, variant, choice)} />
 
   return <section className="place-detail route-panel" aria-label="連線面板">
-    {routeNeedsRefresh(leg, options, from, to) && <p className="route-warning">{relocationHint}</p>}
-    {showDraft && <div className="buttons">
+    <TopBar leading={<ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
+      title={<h2>{from.name} → {to.name}</h2>} actions={editable && <MoreMenu label="連線操作">
+        {!returnExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>建立回程</button>}
+        {queryButton('重新查詢步行', () => routes.queryDraft(leg))}
+        <button className="danger" onClick={() => {
+          if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
+        }}>刪除連線</button>
+      </MoreMenu>} />
+    {routeNeedsRefresh(leg, options, from, to) && <WarningLine>{relocationHint}</WarningLine>}
+    {showDraft && <div className="inline-item route-meta">
       <span>{leg.draftKind === 'walk' && '🚶 '}{draftLabel(leg, from, to)}
         {leg.draftDistanceM !== null && ' · ' + routeMetrics(null, leg.draftDistanceM)}</span>
       {editable && <>
         {leg.draftKind === 'walk' && !options.some(option => option.kind === 'walk') &&
           <button onClick={() => routes.confirmWalk(leg)}>確認步行</button>}
-        {queryButton(leg.draftKind === 'pending' ? '查詢' : '重新查詢步行', () => routes.queryDraft(leg))}
+        {leg.draftKind === 'pending' && queryButton('查詢', () => routes.queryDraft(leg))}
       </>}
     </div>}
-    <div className="buttons">
-      {editable && !showDraft && queryButton('重新查詢步行', () => routes.queryDraft(leg))}
-      {editable && queryButton('查詢大眾運輸', () => routes.query(leg, 'weekdayDaytime'))}
-      {queryButton('現在出發', () => routes.query(leg, 'now'))}
-      {editable && <button onClick={() => sketch()}>手動描線</button>}
-      {editable && !returnExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>
-        {routes.busy ? '查詢中' : '建立回程'}</button>}
-    </div>
     {!!options.length && <ol className="route-options">
       {options.map((option, index) => {
         const mode = optionMode(option)
         const selected = primary?.id === option.id
+        const isOpen = expanded[option.id] ?? selected
         const basis = option.queryBasis
+        const openEditor = (kind: OptionEditorKind | 'note') => {
+          setExpanded(current => ({ ...current, [option.id]: true }))
+          setEditor({ id: option.id, kind })
+        }
         return <li key={option.id}>
-          <h3>{optionLetter(index)} <span aria-hidden="true">{modeIcons[mode]}</span> {modeLabels[mode]}
-            {' '}{optionMetrics(option)}{selected && <small>主要方案</small>}</h3>
-          {option.kind !== 'manual' && option.timeSource === 'manual' && <p className="route-meta">手動修正</p>}
-          {option.kind === 'manual' && option.timeSource !== 'manual' && <p className="route-meta">手動方案</p>}
+          <div className="inline-item"><button className="route-option-toggle" aria-expanded={isOpen}
+            onClick={() => setExpanded(current => ({ ...current, [option.id]: !isOpen }))}>
+            <span aria-label={modeLabels[mode]}>{modeIcons[mode]}</span> {routeMetrics(option.durationMin, option.distanceM)}
+            {option.timeSource !== 'transitous' && <small>{option.timeSource === 'google' ? 'Google' : '手動'}</small>}
+            {selected && <small className="route-primary-badge">主要</small>}
+          </button>{editable && <MoreMenu label={`方案 ${optionLetter(index)} 操作`} inline>
+            {!selected && <button onClick={() => { setExpanded(current => ({ ...current, [option.id]: true })); routes.choosePrimary(leg, option) }}>設為主要</button>}
+            {option.kind !== 'transit' && <button onClick={() => sketch(option)}>修改路線</button>}
+            {basis && queryButton('重新查詢', () => routes.query(leg, basis, option.id))}
+            <button onClick={() => openEditor('manual')}>手動修正</button>
+            <button onClick={() => openEditor('google')}>Google 數值</button>
+            <button onClick={() => openEditor('details')}>票價與連結</button>
+            <button onClick={() => openEditor('note')}>備註</button>
+            <button className="danger" onClick={() => {
+              if (window.confirm(`確定刪除方案 ${optionLetter(index)}？`)) routes.removeOptions(leg, [option.id])
+            }}>刪除方案</button>
+          </MoreMenu>}</div>
+          {isOpen && <>
           {option.kind === 'walk' && option.routeEdited && <p className="route-meta">手動修改</p>}
           {timezone && basis === 'weekdayDaytime' && option.queryDate &&
             <p className="route-meta">{formatWeekdayQuery(option.queryDate, timezone)}</p>}
@@ -201,16 +222,13 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
               </li>
             })}
           </ol>
-          <OptionNote option={option} editable={editable} save={note => routes.saveDetails(option, { note })} />
-          <OptionDetailsEditor option={option} editable={editable} save={fields => routes.saveDetails(option, fields)} />
-          {editable && <div className="buttons">
-            {!selected && <button onClick={() => routes.choosePrimary(leg, option)}>設為主要方案</button>}
-            {basis && queryButton('重新查詢', () => routes.query(leg, basis, option.id))}
-            {option.kind !== 'transit' && <button onClick={() => sketch(option)}>修改路線</button>}
-            <button onClick={() => {
-              if (window.confirm(`確定刪除方案 ${optionLetter(index)}？`)) routes.removeOptions(leg, [option.id])
-            }}>刪除方案</button>
-          </div>}
+          {option.note && <p className="place-note">{option.note}</p>}
+          <OptionDetails option={option} />
+          {editable && editor?.id === option.id && (editor.kind === 'note' ?
+            <OptionNote option={option} close={() => setEditor(undefined)} save={note => routes.saveDetails(option, { note })} /> :
+            <OptionDetailsEditor key={editor.kind} option={option} kind={editor.kind} close={() => setEditor(undefined)}
+              save={fields => routes.saveDetails(option, fields)} />)}
+          </>}
         </li>
       })}
     </ol>}
@@ -220,9 +238,10 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
         if (window.confirm(`確定刪除這 ${invalid.length} 個格式錯誤的方案？`)) routes.removeOptions(leg, invalid.map(item => item.id))
       }}>刪除格式錯誤的方案</button>}
     </div>}
-    {editable && <button className="route-delete" onClick={() => {
-      if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
-    }}>刪除連線</button>}
-    <RouteSources />
+    <div className="buttons route-actions">
+      {editable && queryButton('查詢大眾運輸', () => routes.query(leg, 'weekdayDaytime'))}
+      {queryButton('現在出發', () => routes.query(leg, 'now'))}
+      {editable && <button onClick={() => sketch()}>手動描線</button>}
+    </div>
   </section>
 }

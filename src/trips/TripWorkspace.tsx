@@ -9,9 +9,10 @@ import { addPlace, reorderPlaces, updatePlace, watchPlaces, type PlaceEntry, typ
 import { PlaceForm } from '../places/PlaceForm'
 import { PlaceDetails, PlaceList } from '../places/PlaceList'
 import { nextPlaceOrder, placeGroups, reorderGroup } from '../places/itinerary'
-import { reversePlace, type LocationResult } from '../places/search'
+import type { LocationResult } from '../places/search'
+import type { PickerStage } from '../places/LocationPicker'
 import type { MapFocus } from '../map/TripMarkers'
-import { ConnectionPanel } from '../legs/ConnectionPanel'
+import { ConnectionPanel, RouteSources } from '../legs/ConnectionPanel'
 import { deletePlaceWithRoutes, type LegEntry, type OptionEntry } from '../legs/data'
 import { PlaceTransport } from '../legs/PlaceTransport'
 import { connectionPoints, routePoints } from '../legs/route-view'
@@ -42,8 +43,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const [mode, setMode] = useState<'add' | 'edit' | 'relocate'>()
   const [location, setLocation] = useState<LocationResult>()
   const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
-  const [relocated, setRelocated] = useState<{ id: string; point: LocationResult }>()
-  const reverseRequest = useRef<AbortController>(null)
+  const [pickerStage, setPickerStage] = useState<PickerStage>('search')
   const [message, setMessage] = useNetworkMessage()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
@@ -122,7 +122,6 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
 
   useEffect(() => watchPlaces(trip.id, (items, queued) => { setPlaces(items); setPending(queued) },
     retrying => setPlaceError(retrying ? '地點正在重新連線…' : '')), [trip.id])
-  useEffect(() => () => reverseRequest.current?.abort(), [trip.id])
   const openLegId = routes.openLeg?.id
   const revealConnection = useEffectEvent(() => {
     const leg = routes.openLeg
@@ -166,21 +165,14 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
     if (routes.openId === leg.id) frameConnection(leg)
     routes.open(leg.id)
   }
-  function closeEditor() { setMode(undefined); setLocation(undefined) }
-  function saveRelocation(place: PlaceEntry, point: LocationResult, reverseAddress: boolean) {
+  function closeEditor() { setMode(undefined); setLocation(undefined); setPickerStage('search') }
+  function saveRelocation(place: PlaceEntry, point: LocationResult) {
     if (!navigator.onLine) { setMessage(offlineHint); return }
-    write(updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }))
-    const updated = { id: place.id, point }
-    setRelocated(updated)
+    void updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }).then(() => {
+      setMessage('已更新位置')
+    }, () => setMessage('無法儲存地點，請確認行程權限後重試。'))
     setFocus({ place: point })
     closeEditor()
-    reverseRequest.current?.abort()
-    if (!reverseAddress) return
-    const controller = new AbortController()
-    reverseRequest.current = controller
-    void reversePlace(point, controller.signal).then(address => {
-      if (!controller.signal.aborted) setRelocated(current => current === updated ? { ...updated, point: { ...point, address } } : current)
-    }).catch(() => {})
   }
   function chooseDay(next: DayFilter) {
     dayControls.reset()
@@ -230,7 +222,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const to = leg && routes.placeById.get(leg.toPlaceId)
   const layer = mapsOpen ? 'maps' : prepareOpen ? 'prepare' : editing ? 'editor' : startId ? 'destination'
     : routes.results ? 'results' : leg ? 'connection' : place ? 'place' : 'list'
-  const mapTool = !!sketchLeg || mode === 'relocate' || mode === 'add' && !location
+  const tool = sketchLeg ? 'sketch' : mode === 'edit' || mode === 'add' && location ? 'form' : mode ? pickerStage : undefined
   const listView = layer === 'list'
   useLayoutEffect(() => {
     const body = panel.current?.querySelector('.trip-panel-scroll')
@@ -266,11 +258,11 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
       onClick={() => showPanel(() => networkAction(() => {}))}>{label}<small>需要網路</small></button>
   }
   const date = [trip.startDate, trip.endDate !== trip.startDate ? trip.endDate : null].filter(day => day !== null)
-  const subpanel = layer === 'place' ? { title: place!.name, close: closePlace, back: '返回地點清單' }
-    : layer === 'connection' ? { title: `${from!.name} → ${to!.name}`, close: closeConnection, back: place ? '返回地點詳情' : '返回地點清單' }
-    : layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
+  const subpanel = layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
     : undefined
-  return <main className="trip-workspace" data-panel-height={panelHeight} data-map-tool={mapTool || undefined}>
+  const hasRouteSources = layer === 'connection' || layer === 'results'
+  return <main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
+    data-map-tool={tool === 'confirm' || tool === 'adjust' || undefined}>
     <TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
       title={<h1 title={trip.name}>{trip.name}</h1>} subtitle={(date.length > 0 || !editable || canEdit) && <>
@@ -289,12 +281,12 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
           {editable && uid === trip.ownerUid && networkLink('邀請旅伴', tripSettings + '#invite-traveler')}
         </MoreMenu>
       </div>} />
-    <TripPanel panel={panel} height={panelHeight} change={setPanelHeight} layer={layer}
+    <TripPanel panel={panel} height={panelHeight} change={setPanelHeight} layer={layer} fixed={!!tool}
       top={listView && days ? <DayTabs days={days} filter={activeFilter} choose={chooseDay}
         actions={dayControls.actions} add={dayControls.add} /> : subpanel &&
         <TopBar className="trip-panel-bar" leading={<ActionButton variant="icon" aria-label={subpanel.back} onClick={subpanel.close}>
           <Icon name="back" /></ActionButton>} title={<h2>{subpanel.title}</h2>} />}
-      footer={listView && canEdit && days && places && <ActionButton variant="primary"
+      footer={hasRouteSources ? <RouteSources /> : listView && canEdit && days && places && <ActionButton variant="primary"
         className={!online ? 'needs-network' : ''} aria-disabled={!online}
         onClick={() => networkAction(() => { dayControls.reset(); setPanelHeight('half'); setMode('add') })}>
         新增地點{!online && <small>需要網路</small>}
@@ -317,7 +309,6 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
           }} />
       </Suspense>}
       {days && places && !sketchLeg && (mode ? <>
-        <h2>{mode === 'edit' ? '編輯地點' : mode === 'relocate' ? '重新定位' : '新增地點'}</h2>
         {mode === 'edit' && place ? <PlaceForm key={place.id} days={days}
           initial={place} save={saveEdit} cancel={closeEditor} editing /> : location && mode === 'add' ? <PlaceForm days={days} initial={{
           name: [location.chinese !== location.name ? location.chinese : '', location.name].filter(Boolean).join(' ').slice(0, 200),
@@ -326,9 +317,9 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
           links: [], checkInDate: null, checkOutDate: null,
         }} save={saveNew} cancel={closeEditor} /> : mode !== 'add' && !place ?
           <button onClick={closeEditor}>返回地點清單</button> : <Suspense fallback={<p>正在開啟地點搜尋…</p>}>
-          <LocationPicker map={map} online={online} relocate={mode === 'relocate' ? place : undefined} confirm={(point, reverseAddress = false) => {
+          <LocationPicker map={map} online={online} stageChanged={setPickerStage} relocate={mode === 'relocate' ? place : undefined} confirm={point => {
             if (mode !== 'relocate' || !place) { setLocation(point); return }
-            saveRelocation(place, point, reverseAddress)
+            saveRelocation(place, point)
           }} cancel={closeEditor} />
         </Suspense>}
       </> : <>
@@ -345,15 +336,16 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
         </section>}
         {leg && from && to && !startId && <ConnectionPanel key={leg.id} routes={routes} leg={leg}
           from={from} to={to} fallbackTimezone={trip.timezone} editable={canEdit} online={online}
+          close={closeConnection} backLabel={place ? '返回地點詳情' : '返回地點清單'}
           sketch={option => { setPanelHeight('half'); setSketch({ legId: leg.id, option }) }} />}
         {layer === 'place' && place && <PlaceDetails key={place.id} place={place} days={days} editable={canEdit} online={online} move={move}
-          location={relocated?.id === place.id && relocated.point.lat === place.lat && relocated.point.lng === place.lng ? relocated.point : undefined}
-          edit={() => setMode('edit')} relocate={() => networkAction(() => { setPanelHeight('half'); setMode('relocate') })}
+          edit={() => setMode('edit')} relocate={() => networkAction(() => { setPickerStage('adjust'); setMode('relocate') })}
+          depart={() => routes.begin(place)} departDisabled={!routes.ready || routes.busy} close={closePlace}
           remove={() => deletePlaceWithRoutes(trip.id, place.id)}>
           {trip.photosPurged ? <section><h3>照片</h3><p>照片已移出，可從 zip 還原</p></section>
             : <PlacePhotos tripId={trip.id} placeId={place.id} place={place.name} editable={canEdit} online={online}
               owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />}
-          <PlaceTransport place={place} days={days} routes={routes} editable={canEdit} open={openConnection} />
+          <PlaceTransport place={place} days={days} routes={routes} open={openConnection} />
         </PlaceDetails>}
         {(listView || startId) && <>{listView && dayControls.content}<PlaceList groups={groups} editable={canEdit && !startId}
           grouped={kind !== 'day' && !startId} select={selectPlace}

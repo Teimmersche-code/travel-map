@@ -5,9 +5,9 @@ const heights: PanelHeight[] = ['collapsed', 'half', 'full']
 const names = { collapsed: '收合', half: '半開', full: '全開' }
 const desktop = '(min-width: 900px) and (orientation: landscape)'
 
-export function TripPanel({ panel, height, change, top, children, footer, layer }: {
+export function TripPanel({ panel, height, change, top, children, footer, layer, fixed }: {
   panel: RefObject<HTMLElement | null>; height: PanelHeight; change: (height: PanelHeight) => void;
-  top?: ReactNode; children: ReactNode; footer?: ReactNode; layer: string
+  top?: ReactNode; children: ReactNode; footer?: ReactNode; layer: string; fixed?: boolean
 }) {
   const drag = useRef<{
     id: number; x: number; y: number; sizes: number[]; origin: number; position: number; time: number;
@@ -68,7 +68,7 @@ export function TripPanel({ panel, height, change, top, children, footer, layer 
 
   return <aside ref={panel} className="trip-panel" aria-label="行程安排" data-layer={layer}>
     {heights.map(name => <div key={name} className="panel-measure" data-measure={name} aria-hidden="true" />)}
-    <div className="trip-panel-top" onPointerDown={start} onPointerMove={move} onPointerUp={event => finish(event, true)}
+    {!fixed && <div className="trip-panel-top" onPointerDown={start} onPointerMove={move} onPointerUp={event => finish(event, true)}
       onPointerCancel={event => finish(event, false)} onLostPointerCapture={event => {
         if (event.target === event.currentTarget) finish(event, false)
       }} onPointerLeave={event => {
@@ -86,7 +86,7 @@ export function TripPanel({ panel, height, change, top, children, footer, layer 
           change(heights[Math.max(0, Math.min(heights.length - 1, heights.indexOf(height) + step))])
         }}><span aria-hidden="true" /></button>
       {top}
-    </div>
+    </div>}
     <div id="trip-panel-content" className="trip-panel-scroll">{children}</div>
     {footer && <footer className="trip-panel-footer">{footer}</footer>}
   </aside>

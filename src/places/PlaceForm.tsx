@@ -1,11 +1,21 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import type { Place } from '../model'
 import type { PlaceFields } from './data'
+import { ActionButton, BottomSheet, FormTopBar, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
 
 export const categoryLabels: Record<Place['category'], string> = {
   sight: '景點', food: '餐廳', cafe: '咖啡廳', shop: '購物', lodging: '住宿', station: '車站', other: '其他',
+}
+const examples: Record<Place['category'], [string, string, string]> = {
+  sight: ['10:00–17:00，週一休館', '成人 €12', '預約導覽'],
+  food: ['午餐 11:30–14:00', '套餐約 €20', '預約及過敏資訊'],
+  cafe: ['08:00–16:00', '咖啡約 €4', '戶外座位'],
+  shop: ['週六 09:00–13:00', '紀念品約 €10', '購物清單'],
+  lodging: ['櫃台 07:00–22:00', '每晚約 €90', '入住方式或行李寄放'],
+  station: ['售票處 06:00–20:00', '單程約 €3', '入口或月台'],
+  other: ['開放時段', '費用或免費入場', '要記得的事'],
 }
 
 export function PlaceForm({ initial, days, save, cancel, editing = false }: {
@@ -19,11 +29,16 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
   const [fields, setFields] = useState(original)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useNetworkMessage()
+  const [linkEditor, setLinkEditor] = useState<{ index: number; link: PlaceFields['links'][number] }>()
   const lodging = fields.category === 'lodging'
+  const currentDay = days.find(day => day.id === fields.dayId)
+  const [hoursExample, priceExample, noteExample] = examples[fields.category]
+  const nights = fields.checkInDate && fields.checkOutDate ?
+    (Date.parse(fields.checkOutDate) - Date.parse(fields.checkInDate)) / 86400000 : null
   function change<K extends keyof PlaceFields>(key: K, value: PlaceFields[K]) {
     setFields(current => ({ ...current, [key]: value }))
   }
-  return <form className="place-form" onSubmit={async event => {
+  return <><form className="place-form" onSubmit={async event => {
     event.preventDefault()
     if (saving || !fields.name.trim()) return
     if (fields.links.some(link => !/^https?:\/\/[^\s]+$/.test(link.url))) {
@@ -42,40 +57,67 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
       setSaving(false)
     }
   }}>
+    <FormTopBar title={editing ? '編輯地點' : '新增地點'} cancel={() => { if (!saving) cancel() }}
+      submit={editing ? '儲存' : '新增'} disabled={saving || !fields.name.trim()} />
     <label>名稱<input required maxLength={200} value={fields.name} onChange={event => change('name', event.target.value)} /></label>
-    <div className="place-field-grid">
-      <label>分類<select value={fields.category} onChange={event => change('category', event.target.value as Place['category'])}>
-        {Object.entries(categoryLabels).map(([value, text]) => <option value={value} key={value}>{text}</option>)}
-      </select></label>
-      {!lodging && <label>天數<select value={fields.dayId ?? ''} onChange={event => change('dayId', event.target.value || null)}>
-        <option value="">候選清單</option>{days.map(day => <option value={day.id} key={day.id}>{dayLabel(day)}</option>)}
-      </select></label>}
-      {lodging && <>
+    <div className="choice-tags" role="group" aria-label="分類">{(Object.keys(categoryLabels) as Place['category'][]).map(value =>
+      <ActionButton key={value} aria-pressed={fields.category === value} onClick={() => change('category', value)}>{categoryLabels[value]}</ActionButton>)}</div>
+    <GroupCard>
+      {!lodging && <label>天數<span className="place-day-select">
+        <span aria-hidden="true" className={currentDay ? 'day-dot' : 'candidate-dot'}
+          style={currentDay && { '--day-color': currentDay.color } as CSSProperties} />
+        <select value={currentDay?.id ?? ''} onChange={event => change('dayId', event.target.value || null)}>
+          <option value="">候選清單</option>{days.map(day => <option value={day.id} key={day.id}>{dayLabel(day)}</option>)}
+        </select>
+      </span></label>}
+      <div className="place-field-grid">{lodging ? <>
         <label>入住日期<input type="date" value={fields.checkInDate ?? ''} max={fields.checkOutDate ?? undefined}
           onChange={event => change('checkInDate', event.target.value || null)} /></label>
         <label>退房日期<input type="date" value={fields.checkOutDate ?? ''} min={fields.checkInDate ?? undefined}
           onChange={event => change('checkOutDate', event.target.value || null)} /></label>
-      </>}
-      <label>預計時間<input type="time" value={fields.plannedTime ?? ''} onChange={event => change('plannedTime', event.target.value || null)} /></label>
-      <label>停留時間（分鐘）<input type="number" min="0" step="any" inputMode="numeric" value={fields.stayMinutes ?? ''}
-        onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /></label>
-    </div>
-    <label>營業時間<input maxLength={1000} value={fields.hours} onChange={event => change('hours', event.target.value)} /></label>
-    <label>票價<input maxLength={500} value={fields.price} onChange={event => change('price', event.target.value)} /></label>
-    <label>備註<textarea rows={3} maxLength={5000} value={fields.note} onChange={event => change('note', event.target.value)} /></label>
-    <fieldset><legend>連結</legend>
-      {fields.links.map((link, index) => <div className="place-link" key={index}>
-        <label>連結名稱<input maxLength={100} value={link.label}
-          onChange={event => change('links', fields.links.map((item, i) => i === index ? { ...link, label: event.target.value } : item))} /></label>
-        <label>網址<input type="url" required maxLength={2048} value={link.url}
-          onChange={event => change('links', fields.links.map((item, i) => i === index ? { ...link, url: event.target.value } : item))} /></label>
-        <button type="button" onClick={() => change('links', fields.links.filter((_, i) => i !== index))}>移除連結</button>
+      </> : <>
+        <label>預計時間<input type="time" value={fields.plannedTime ?? ''} onChange={event => change('plannedTime', event.target.value || null)} /></label>
+        <label>停留（分鐘）<input type="number" min="0" step="any" inputMode="numeric" value={fields.stayMinutes ?? ''}
+          onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /></label>
+      </>}</div>
+      {lodging && nights !== null && nights >= 0 && <small className="ui-fine-print">共 {nights} 晚 · 起訖日每天顯示</small>}
+    </GroupCard>
+    <GroupCard title="資訊">
+      <label>營業時間<input maxLength={1000} placeholder={hoursExample} value={fields.hours} onChange={event => change('hours', event.target.value)} /></label>
+      <label>票價<input maxLength={500} placeholder={priceExample} value={fields.price} onChange={event => change('price', event.target.value)} /></label>
+      <label>備註<textarea rows={3} maxLength={5000} placeholder={noteExample} value={fields.note} onChange={event => change('note', event.target.value)} /></label>
+    </GroupCard>
+    <GroupCard title="連結">
+      {fields.links.map((link, index) => <div className="inline-item" key={index}>
+        <div>{link.label || '連結'}<div className="ui-fine-print link-summary">{link.url}</div></div>
+        <MoreMenu label={`連結 ${index + 1} 操作`} inline>
+          <button type="button" onClick={() => setLinkEditor({ index, link })}>修改</button>
+          <button type="button" className="danger" onClick={() => change('links', fields.links.filter((_, i) => i !== index))}>移除連結</button>
+        </MoreMenu>
       </div>)}
-      <button type="button" disabled={fields.links.length === 20}
-        onClick={() => change('links', [...fields.links, { label: '', url: '' }])}>新增連結</button>
-    </fieldset>
-    {error && <p role="alert">{error}</p>}
-    <div className="buttons"><button type="button" disabled={saving} onClick={cancel}>取消</button>
-      <button className="primary" disabled={saving || !fields.name.trim()}>{editing ? '儲存變更' : '新增地點'}</button></div>
+      {fields.links.length < 20 && <ActionButton onClick={() => setLinkEditor({ index: fields.links.length, link: { label: '', url: '' } })}>＋ 新增連結</ActionButton>}
+    </GroupCard>
+    {error && <WarningLine>{error}</WarningLine>}
   </form>
+    {linkEditor && <BottomSheet title={linkEditor.index === fields.links.length ? '新增連結' : '修改連結'} close={() => setLinkEditor(undefined)}>
+      <form className="place-form" onSubmit={event => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        const url = String(form.get('url')).trim()
+        if (!/^https?:\/\/[^\s]+$/.test(url)) {
+          const input = event.currentTarget.elements.namedItem('url') as HTMLInputElement
+          input.setCustomValidity('請輸入 http:// 或 https:// 網址。'); input.reportValidity(); return
+        }
+        const links = fields.links.slice()
+        links[linkEditor.index] = { label: String(form.get('label')).trim(), url }
+        change('links', links)
+        setLinkEditor(undefined)
+      }}>
+        <label>連結名稱<input name="label" maxLength={100} defaultValue={linkEditor.link.label} /></label>
+        <label>網址<input name="url" type="url" maxLength={2048} required defaultValue={linkEditor.link.url}
+          onInput={event => event.currentTarget.setCustomValidity('')} /></label>
+        <ActionButton variant="primary" type="submit">儲存連結</ActionButton>
+      </form>
+    </BottomSheet>}
+  </>
 }

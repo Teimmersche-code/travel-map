@@ -62,7 +62,7 @@
 .panel-measure[data-measure=collapsed] { height: var(--panel-collapsed); }
 .panel-measure[data-measure=half] { height: var(--panel-half); }
 .panel-measure[data-measure=full] { height: var(--panel-full); }
-.trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) :is(.trip-panel-scroll, .trip-panel-footer) { display: none; }
+.trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel], [data-tool]) :is(.trip-panel-scroll, .trip-panel-footer) { display: none; }
 .trip-route-toggle.ui-button, .trip-status .diagnostics-button.ui-button {
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 12px var(--shadow);
 }
@@ -121,6 +121,72 @@ body:has(.install-hint) .trip-workspace { --route-top: calc(var(--safe-top) + 12
   .trip-panel .panel-grip { display: none; }
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-scroll { display: block; }
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-footer { display: block; }
+}
+.trip-workspace[data-tool] > .trip-header:not(.sketch-top) { display: none; }
+.trip-workspace[data-tool] .trip-panel-scroll { padding-block: .65rem; }
+.trip-workspace[data-route-sources]:not([data-panel-height=collapsed]) .maplibregl-ctrl-attrib { visibility: hidden; }
+.trip-panel-footer .route-sources { margin: 0; }
+.trip-workspace .place-detail[aria-label="地點詳情"], .trip-workspace .route-panel {
+  padding: 0; margin: 0; border: 0;
+}
+.place-detail .place-metrics { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; }
+.place-metrics dt { font-size: var(--text-small); }
+.place-detail-actions { display: grid; gap: .4rem; margin-block: .8rem .2rem; }
+.ui-button.text-action { border-color: transparent; }
+.trip-panel button.danger { color: var(--danger); }
+.inline-item { display: flex; justify-content: space-between; align-items: center; gap: .45rem; min-width: 0; }
+.inline-item > div:first-child { min-width: 0; }
+.link-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candidate-dot { width: .75rem; height: .75rem; border-radius: 50%; border: 1px dashed var(--muted); }
+.place-day-select { display: flex; gap: .5rem; align-items: center; }
+.place-day-select > span { flex: none; }
+.place-form, .place-form .ui-group > div { display: grid; gap: .65rem; min-width: 0; }
+.place-form .ui-group > div { padding: .65rem; }
+.choice-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+.choice-tags .ui-button { border-radius: 99px; padding-inline: .65rem; }
+.choice-tags [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.location-examples { list-style: none; padding: 0; margin: 1rem 0; }
+.location-attribution { margin-top: auto; padding: .8rem 0 .25rem; }
+.trip-panel .location-search-bar { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .35rem; }
+.trip-panel [data-tool] .place-search { padding-block: .5rem; }
+.trip-workspace[data-tool=search] .place-search { display: flex; min-height: 100%; flex-direction: column; }
+.coordinates-entry { margin-block-start: auto; }
+.trip-workspace[data-tool=search] .place-search .coordinates-entry { margin-block-start: auto; padding-block-start: .65rem; }
+.place-search .location-attribution { margin-block-start: 0; }
+.trip-workspace[data-tool=confirm] .place-search .ui-top-bar-title h2 { margin: 0; }
+.trip-workspace[data-tool=adjust] .place-search > p:first-child { color: var(--muted); font-size: var(--text-small); }
+.trip-workspace .adjustment-origin { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.trip-panel button.route-option-toggle { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; border: 0; padding-inline: 0; text-align: start; }
+.route-primary-badge, .route-slower { background: var(--sand); color: var(--ink); border-radius: .4rem; padding: .12rem .4rem; }
+.route-slower { margin-inline-start: .35rem; background: var(--paper); color: var(--muted); }
+.route-results { border: 0; margin: 0; }
+.route-results p { margin-block: .22rem; }
+.route-departures { color: var(--ink); font-size: var(--text-body); }
+.route-actions { margin-block: .8rem .2rem; }
+.sketch-turn[aria-pressed=true]::before { width: 16px; height: 16px; background: var(--sand); }
+.photo-viewer .ui-top-bar .ui-fine-print, .photo-viewer .ui-icon-button { color: var(--surface); }
+.photo-viewer .ui-menu .danger { color: var(--danger); }
+.photo-viewer :focus-visible { outline-color: var(--sand-strong); }
+.photo-dots { display: flex; justify-content: center; gap: .45rem; padding: .35rem; }
+.photo-dots span { height: 6px; width: 6px; border-radius: 50%; background: var(--muted); }
+.photo-dots [data-current=true] { background: var(--surface); }
+.photo-step.ui-button { position: absolute; top: calc(50% - 22px); color: var(--surface); background: var(--scrim); }
+.photo-step.previous { left: 0; }
+.photo-step.next { right: 0; transform: rotate(180deg); }
+.photo-add small { display: block; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .trip-workspace[data-route-sources] .maplibregl-ctrl-attrib { visibility: hidden; }
+  .trip-workspace[data-tool] .trip-panel { grid-row: 1 / 3; }
+  .trip-workspace[data-tool=sketch] .trip-panel { grid-row: 2; }
+}
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  .trip-workspace:is([data-tool=search], [data-tool=form]) { --panel-height: 100dvh; }
+  [data-standalone] .trip-workspace:is([data-tool=search], [data-tool=form])::before { z-index: 4; }
+  .trip-workspace:is([data-tool=search], [data-tool=form]) .trip-panel { padding-top: var(--safe-top); border-radius: 0; }
+  .trip-workspace[data-map-tool] { --panel-height: min(calc(316px + var(--safe-bottom)), 46dvh); }
+  .trip-workspace[data-tool=sketch] { --panel-height: min(calc(188px + var(--safe-bottom)), 38dvh); }
+  .trip-workspace .sketch-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .photo-step.ui-button { display: none; }
 }
 @media (max-height: 440px) and (max-width: 899px) and (orientation: landscape) {
   .trip-status { right: auto; left: max(10px, env(safe-area-inset-left)); }

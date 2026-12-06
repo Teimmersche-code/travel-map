@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { FileSource, PMTiles } from 'pmtiles'
 import { preview } from 'vite'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { Bytes, doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { encodePolyline } from '../src/legs/polyline.ts'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
@@ -17,7 +17,8 @@ const tripId = `pr7b-${randomUUID()}`
 const archiveId = `${tripId}-archive`
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
 const bytes = await readFile(process.argv[2] || 'dist-tiles/salzburg.pmtiles')
-const baselineRoot = process.argv[3]
+const baselineRoot = process.argv[3]?.startsWith('--') ? undefined : process.argv[3]
+const stage = process.argv.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
 const basemap = new PMTiles(new FileSource(new File([bytes], 'pr7b-fixture.pmtiles')))
@@ -64,6 +65,9 @@ async function seed() {
       })
       batch.set(doc(db, `${path}/legs/a_b`), { fromPlaceId: 'a', toPlaceId: 'b', draftKind: 'straight', draftPolyline: null,
         draftDurationMin: null, draftDistanceM: 1500, draftFetchedAt: null, primaryOptionId: 'bus', ...updated })
+      if (stage === 'c') batch.set(doc(db, `${path}/legs/a_marker`), { fromPlaceId: 'a', toPlaceId: 'marker', draftKind: 'walk',
+        draftPolyline: encodePolyline([points[0], { lat: 47.8, lng: 13.045 }]), draftDurationMin: 11, draftDistanceM: 900,
+        draftFetchedAt: stamp, primaryOptionId: null, ...updated })
       batch.set(doc(db, `${path}/legOptions/bus`), { legId: 'a_b', kind: 'transit', mode: 'bus', routeEdited: false, manualMode: null,
         segments: [segment], durationMin: 12, distanceM: 1800, timeSource: 'transitous', queryBasis: 'weekdayDaytime',
         queryDate: trip.startDate, departuresInWindow: 3, fetchedAt: stamp, lastDeparture: null, lastDepartureDate: null,
@@ -101,6 +105,137 @@ async function swipe(cdp, x, y, endY) {
   await dispatch('touchEnd', [])
 }
 
+async function verifyPlaces(page, context, screenshot, iphone) {
+  let reverseCalls = 0
+  const jsonHeaders = { 'access-control-allow-origin': '*' }
+  const point = { lat: '47.8002', lon: '13.0462', name: 'Sternenhalle', display_name: '星港測試街 12', category: 'tourism', type: 'museum' }
+  await context.route('**/nominatim/search?**', route => route.fulfill({ headers: jsonHeaders, json: [point] }))
+  await context.route('**/nominatim/reverse?**', route => {
+    reverseCalls++
+    return route.fulfill({ headers: jsonHeaders, json: point })
+  })
+  await context.route('https://photon.komoot.io/api/**', route => route.fulfill({ headers: jsonHeaders,
+    json: { features: [{ geometry: { coordinates: [+point.lon, +point.lat] }, properties: { name: point.name, 'name:zh-Hant': '星光展館' } }] } }))
+  const photos = await page.evaluate(() => ['#efe0bd', '#d1e2e7'].map((sky, index) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640; canvas.height = 480
+    const context = canvas.getContext('2d')
+    context.fillStyle = sky; context.fillRect(0, 0, 640, 480)
+    context.fillStyle = '#6b675e'; context.beginPath()
+    context.moveTo(0, 335); context.lineTo(150, 160); context.lineTo(250, 310); context.lineTo(400, 100 + index * 60)
+    context.lineTo(640, 350); context.lineTo(640, 480); context.lineTo(0, 480); context.fill()
+    return canvas.toDataURL('image/jpeg', .85).split(',')[1]
+  }))
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore()
+    const batch = writeBatch(db)
+    for (const [order, data] of photos.entries()) batch.set(doc(db, `trips/${tripId}/places/a/photos/${order}`), {
+      data: Bytes.fromBase64String(data), width: 640, height: 480, caption: '虛構照片示意', order,
+      createdAt: Timestamp.now(), updatedAt: Timestamp.now(), createdBy: uid,
+    })
+    await batch.commit()
+  })
+  const openPlace = () => page.locator('.place-row').filter({ hasText: '流光書屋' }).click()
+  const fillPanel = async () => {
+    if (iphone && await page.locator('.trip-workspace').getAttribute('data-panel-height') === 'half') await page.locator('.panel-grip').click()
+  }
+  const choose = name => page.getByRole('button', { name, exact: true })
+  await openPlace()
+  await fillPanel()
+  await page.locator('.photo-strip img').first().waitFor()
+  await screenshot('place-view')
+  await page.getByRole('button', { name: /開啟照片 1/ }).click()
+  const viewer = page.getByRole('dialog', { name: '照片全螢幕檢視' })
+  await viewer.locator('img').waitFor()
+  await screenshot('photo-view')
+  if (!iphone) { await viewer.press('ArrowRight'); await viewer.getByText('第 2 張 / 共 2 張').waitFor() }
+  await choose('關閉照片').click()
+  await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()
+  await fillPanel()
+  await screenshot('connection-plan-view')
+  await choose('現在出發').click()
+  await page.locator('.route-results li').first().waitFor()
+  assert.equal(await page.locator('.route-results button').filter({ hasText: '儲存' }).count(), 0)
+  await fillPanel()
+  await screenshot('now-view')
+  await choose('返回連線').click()
+  await choose('返回地點詳情').click()
+  await page.locator('.transport-open').filter({ hasText: '小星咖啡' }).click()
+  await fillPanel()
+  await screenshot('connection-draft-view')
+  await choose('返回地點詳情').click()
+  await choose('編輯行程內容').click()
+  await fillPanel()
+  await screenshot('place-edit')
+  await page.getByRole('button', { name: /開啟照片 1/ }).click()
+  await viewer.locator('textarea').waitFor()
+  await screenshot('photo-edit')
+  await choose('關閉照片').click()
+  await page.locator('.transport-open').filter({ hasText: '小星咖啡' }).click()
+  await fillPanel()
+  await screenshot('connection-draft-edit')
+  await choose('返回地點詳情').click()
+  await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()
+  await fillPanel()
+  await screenshot('connection-plan-edit')
+  await choose('查詢大眾運輸').click()
+  await page.locator('.route-results').getByRole('button', { name: '儲存' }).waitFor()
+  await fillPanel()
+  await screenshot('transit-results')
+  await choose('返回連線').click()
+  await choose('手動描線').click()
+  await page.locator('.sketch-top').waitFor()
+  await screenshot('sketch')
+  await page.locator('.route-sketch').getByRole('button', { name: '完成', exact: true }).click()
+  await page.getByRole('dialog', { name: '新增手動方案' }).waitFor()
+  await screenshot('sketch-option')
+  await choose('返回描線').click()
+  await page.locator('.sketch-top').getByRole('button', { name: '取消' }).click()
+  await choose('返回地點詳情').click()
+  await page.getByLabel('地點選單').click()
+  await choose('重新定位').click()
+  await page.locator('.map-crosshair').waitFor({ state: 'attached' })
+  const map = await page.locator('.trip-map').boundingBox()
+  await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(map.x + map.width / 2 + 40, map.y + map.height / 2 + 15, { steps: 6 })
+  await page.mouse.up()
+  await screenshot('relocate-adjust')
+  await page.locator('.place-search').getByRole('button', { name: '完成', exact: true }).click()
+  await page.getByText('已更新位置', { exact: true }).waitFor()
+  assert.equal(reverseCalls, 0, 'Direct relocation must save without reverse geocoding')
+  await page.getByRole('button', { name: /編輯資訊/ }).click()
+  await page.getByLabel('名稱', { exact: true }).waitFor()
+  await screenshot('place-form')
+  await choose('住宿').click()
+  assert.equal(await page.getByLabel('預計時間').count(), 0)
+  await screenshot('lodging-form')
+  await choose('取消').click()
+  await choose('返回地點清單').click()
+  await choose('新增地點').click()
+  const search = page.getByRole('searchbox')
+  await search.waitFor()
+  assert.ok(await search.evaluate(input => input === document.activeElement))
+  await screenshot('search-empty')
+  await search.fill('Stern')
+  await page.getByText('星光展館', { exact: true }).waitFor()
+  await screenshot('search-suggestions')
+  await choose('沒看到？看完整搜尋結果').click()
+  await page.locator('.search-results').getByText(point.display_name).waitFor()
+  await screenshot('search-results')
+  await page.locator('.search-results button').first().click()
+  await choose('確認位置').waitFor()
+  await screenshot('location-confirm')
+  await choose('微調位置').click()
+  await page.locator('.map-crosshair').waitFor({ state: 'attached' })
+  await page.locator('.place-search').getByRole('button', { name: '完成', exact: true }).click()
+  await page.getByText(point.display_name, { exact: true }).waitFor()
+  assert.equal(reverseCalls, 1, 'Adding a place still reverse geocodes after adjustment')
+  await choose('確認位置').click()
+  await page.getByLabel('名稱', { exact: true }).waitFor()
+  await screenshot('place-add-form')
+}
+
 async function verify(browser, serverOrigin, device) {
   const iphone = device === 'iphone'
   const context = await browser.newContext({
@@ -108,9 +243,10 @@ async function verify(browser, serverOrigin, device) {
     deviceScaleFactor: iphone ? 3 : 1, isMobile: iphone, hasTouch: iphone, reducedMotion: 'reduce', serviceWorkers: 'block',
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(12_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  const screenshot = name => page.screenshot({ path: `${output}b-${name}-${device}.png` })
+  const screenshot = name => page.screenshot({ path: `${output}${stage}-${name}-${device}.png` })
   let transitCalls = 0
   try {
     if (iphone) await context.addInitScript(() => {
@@ -166,6 +302,12 @@ async function verify(browser, serverOrigin, device) {
       await choose(/河岸/).click()
       await page.waitForTimeout(550)
       await screenshot('labels-before')
+      return
+    }
+    if (stage === 'c') {
+      await verifyPlaces(page, context, screenshot, iphone)
+      assert.deepEqual(errors, [])
+      console.log(device, 'place and connection flows passed')
       return
     }
     await edit.waitFor()

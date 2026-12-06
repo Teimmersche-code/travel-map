@@ -4,6 +4,8 @@ const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
   pencil: 'm14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z',
   close: 'm6 6 12 12M18 6 6 18',
+  search: 'M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  undo: 'M9 5 3 11l6 6M3 11h12a5 5 0 0 1 0 10',
   routes: 'M7 8h9a3 3 0 1 1 0 6h-8a3 3 0 1 0 0 6h6 M3 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M14 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   house: 'm3 11 9-8 9 8M5 10v10h5v-5h4v5h5V10',
   offline: 'm3 3 18 18M4 9a12 12 0 0 1 2-1m4-2a13 13 0 0 1 10 3m-14 4a9 9 0 0 1 4-2m4 0a9 9 0 0 1 4 2 M9 17a4 4 0 0 1 6 0m-3 3h.01',
@@ -94,14 +96,15 @@ export function FinePrint({ children }: { children: ReactNode }) {
   return <p className="ui-fine-print">{children}</p>
 }
 
-export function BottomSheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function BottomSheet({ title, close, children, backLabel }: { title: string; close: () => void; children: ReactNode; backLabel?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} className="ui-sheet" aria-label={title} onCancel={event => {
     event.preventDefault()
     close()
   }}>
-    <TopBar title={<h2>{title}</h2>} actions={<ActionButton variant="icon" aria-label="關閉" onClick={close}><Icon name="close" /></ActionButton>} />
+    <TopBar title={<h2>{title}</h2>} leading={backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
+      actions={!backLabel && <ActionButton variant="icon" aria-label="關閉" onClick={close}><Icon name="close" /></ActionButton>} />
     <div className="ui-sheet-content">{children}</div>
   </dialog>
 }
