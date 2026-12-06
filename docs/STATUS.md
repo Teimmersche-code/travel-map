@@ -587,6 +587,11 @@ const firebaseConfig = {
 - 2026-12-06：PR 7b 階段 F（design §3）完成。桌面新增地點的搜尋、位置確認、微調與描線控制均放在 340 px 左側欄，右側保留完整地圖；登入、行程列表及兩種設定頁置中，最寬 560 px。正式建置通過。Windows Chrome 以 820 × 1180、1180 × 820 模擬 iPad 旋轉，地點詳情保持開啟；1440 × 900 驗證搜尋、確認、微調與地圖並列。照片滿版、滑動、桌面箭頭及方向鍵驗證見階段 C。
   - 截圖：`f-ipad-portrait-desktop.png`、`f-ipad-landscape-desktop.png`、`f-search-sidebar-desktop.png`、`f-confirm-sidebar-desktop.png`、`f-adjust-sidebar-desktop.png`。[截圖目錄](screenshots/pr7b/)
 
+- 2026-12-06：PR 7b 階段 G（design §4、§5，SPEC §8、§10.1）完成。新增行程列表、空行程與單日空白引導；空行程可在檢視模式點「新增地點」直接開始編輯，離線時顯示「需要網路」。編輯、連線及旅伴小卡關閉後在該裝置記住。GuideMap 加入主畫面提示放在 Safari 分頁畫面上方。檢查舊介面用語無殘留。
+  - 正式建置、App 113/113、Firestore Rules 39/39、Worker 20/20 通過。Chrome 兩種尺寸搭配 Auth／Firestore Emulator 驗證空白引導、三張小卡最多三行、關閉後重載不再出現，以及「大」字級仍使用 16 px 輸入框。
+  - 兩種尺寸截圖以 g- 開頭，涵蓋 empty-owner、empty-companion、empty-trip、empty-trip-offline、empty-day、tip-edit、tip-connection、tip-companion、large-search；另有 `g-install-hint-iphone.png`。[截圖目錄](screenshots/pr7b/)
+  - `firebase use`、`firebase projects:list` 確認目標為 `travel-map-ba5ce`。部署待擁有者核准。部署時先完整下載正式站的 `/tiles/manifest.json` 及兩份 PMTiles，記錄長度和 SHA-256，將原檔保留在發布包 `dist/tiles/`；Hosting 更新後再完整下載核對 HTTP 200、長度、檔頭與 SHA-256。正式站與 iPhone 實機驗收待部署後進行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

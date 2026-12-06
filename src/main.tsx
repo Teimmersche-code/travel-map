@@ -56,5 +56,9 @@ if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   void navigator.storage?.persist?.().catch(() => {})
   const iosTab = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  createRoot(document.getElementById('root')!).render(<><App />{iosTab && !isStandalone() && <aside className="install-hint">請將 GuideMap 加入主畫面後使用，以免離線資料被清除</aside>}</>)
+  createRoot(document.getElementById('root')!).render(iosTab && !isStandalone() ?
+    <div className="install-layout">
+      <aside className="install-hint">請將 GuideMap 加入主畫面。Safari 分頁的離線資料可能被清除。</aside>
+      <div className="install-content"><App /></div>
+    </div> : <App />)
 }

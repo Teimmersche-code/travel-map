@@ -249,6 +249,12 @@ body {
 
 
 .needs-network { opacity: .55; }
-.install-hint { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; z-index: 20; margin: 0 auto; width: fit-content; padding: .4rem .75rem; background: var(--sand); color: var(--ink); pointer-events: none; }
+.install-layout { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.install-hint {
+  padding: calc(var(--safe-top) + .45rem) 1rem .45rem;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: var(--text-small); text-align: center;
+}
+.install-content { --safe-top: 0px; min-height: 0; }
 .write-notices { position: fixed; top: env(safe-area-inset-top, 0); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
 .write-notices > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem; background: var(--sand); color: var(--ink); overflow-wrap: anywhere; }

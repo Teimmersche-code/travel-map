@@ -92,7 +92,14 @@ function MembersTrips({ user }: { user: User }) {
     {error && <p role="status">正在重新連線…</p>}
     {!sorted ? <p role="status">正在讀取行程…</p>
       : active.length ? <TripCards rows={active} installed={installed} today={today} />
-      : <p>{archived.length ? '目前沒有未封存的行程。' : '目前沒有已加入的行程。'}</p>}
+      : archived.length ? <p>目前沒有未封存的行程。</p>
+      : canAdd ? <p>建立行程後，就能安排每天要去的地點與路線。</p>
+      : <div className="empty-trip-list">
+        <p>請擁有者傳邀請連結給你</p>
+        <ActionButton className={!online ? 'needs-network' : ''} aria-disabled={!online} onClick={invite}>
+          我有邀請碼{!online && <small>需要網路</small>}
+        </ActionButton>
+      </div>}
     {canAdd && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
       onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>}
     {archived.length > 0 && <details className="archived-trips"><summary>已封存（{archived.length}）</summary>

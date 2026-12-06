@@ -104,8 +104,14 @@
   content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--safe-top) + 14px); z-index: 3; pointer-events: none;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 72%, transparent) max(0px, var(--safe-top) - 14px), transparent);
 }
-body:has(.install-hint) .trip-header { top: calc(var(--safe-top) + 38px); }
-body:has(.install-hint) .trip-workspace { --route-top: calc(var(--safe-top) + 122px); }
+.trip-empty-steps { display: grid; gap: .45rem; margin: .4rem 0; padding-inline-start: 1.5rem; color: var(--muted); }
+.trip-tip {
+  display: flex; gap: .65rem; align-items: center; justify-content: space-between; margin: .25rem 0 .6rem;
+  padding: .3rem .65rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper);
+  font-size: var(--text-small);
+}
+.trip-tip p { margin: 0; }
+.trip-tip button { white-space: nowrap; flex: none; }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .trip-workspace {

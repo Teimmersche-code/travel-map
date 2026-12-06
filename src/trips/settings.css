@@ -79,6 +79,7 @@
 .ticket-divider::after { right: -6px; }
 .ticket-list .ticket-status { color: var(--ink); font-size: var(--text-small); font-weight: 700; }
 .archived-trips { margin-top: .3rem; }
+.empty-trip-list > p { margin-block: .25rem .65rem; }
 .offline-maps .page-topbar { margin-bottom: .45rem; }
 .map-file-state { display: block; color: var(--muted); }
 .map-file-actions { display: flex; align-items: center; gap: .25rem; }

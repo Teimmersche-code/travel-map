@@ -15,6 +15,7 @@ const output = 'docs/screenshots/pr7b/'
 const projectId = 'demo-travel-map'
 const tripId = `pr7b-${randomUUID()}`
 const archiveId = `${tripId}-archive`
+const emptyId = `${tripId}-empty`
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
 const bytes = await readFile(process.argv[2] || 'dist-tiles/salzburg.pmtiles')
 const baselineRoot = process.argv[3]?.startsWith('--') ? undefined : process.argv[3]
@@ -39,7 +40,7 @@ async function googleFixture() {
   return authEmulator('accounts:signInWithIdp', { requestUri: origin, returnSecureToken: true,
     postBody: new URLSearchParams({ providerId: 'google.com', id_token: JSON.stringify({ sub: rawId, email, email_verified: true, name: displayName }) }).toString() })
 }
-const auth = stage === 'e' ? await googleFixture() : await anonymous()
+const auth = stage === 'e' || stage === 'g' ? await googleFixture() : await anonymous()
 const guest = stage === 'e' || stage === 'g' ? await anonymous() : undefined
 const uid = auth.localId
 assert.ok(uid, 'Auth Emulator sign-up failed')
@@ -58,6 +59,10 @@ async function seed() {
     if (stage === 'e') {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
       batch.set(doc(db, `trips/${tripId}-current`), { ...trip, name: '月港週末', startDate: today, endDate: today, offlineRegions: [], countries: [] })
+    }
+    if (stage === 'g') {
+      batch.set(doc(db, `trips/${emptyId}`), { ...trip, name: '雲港新旅程', startDate: null, endDate: null })
+      batch.set(doc(db, `trips/${tripId}/days/empty`), { title: '空白的一天', date: null, color: '#416255', order: 3 })
     }
     const places = [
       ['a', '流光書屋', 47.8, 13.035, 'first', '09:30'], ['b', '雲岬展館', 47.8, 13.055, 'first', '10:45'],
@@ -394,11 +399,107 @@ async function verifyRotation(page, screenshot) {
   await screenshot('adjust-sidebar')
 }
 
-async function verify(browser, serverOrigin, device) {
+async function verifyOnboarding(page, context, screenshot, iphone) {
+  const open = name => page.getByRole('button', { name, exact: true }).click()
+  const tripUrl = `${origin}/trips/${tripId}`
+  const waitForMap = async () => {
+    await page.locator('.map[aria-busy=false]').waitFor()
+    await page.waitForTimeout(450)
+  }
+  await signIn(page, await anonymous())
+  await page.goto(origin)
+  const invite = page.locator('.empty-trip-list').getByRole('button', { name: '我有邀請碼' })
+  await page.getByText('請擁有者傳邀請連結給你', { exact: true }).waitFor()
+  assert.equal(await invite.evaluate(button => button.classList.contains('ui-secondary')), true)
+  assert.equal(await page.getByRole('button', { name: '新增行程' }).count(), 0)
+  await screenshot('empty-companion')
+  await invite.click()
+  await page.getByLabel('邀請連結或邀請碼').waitFor()
+
+  await signIn(page, guest)
+  await page.goto(tripUrl)
+  await waitForMap()
+  const tip = page.locator('.trip-tip')
+  const tipBody = tip.locator('p')
+  const currentTip = async (message, screenshotName) => {
+    await tipBody.filter({ hasText: message }).waitFor()
+    assert.equal(await tipBody.evaluate(text => {
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return new Set([...range.getClientRects()].map(rect => rect.top)).size <= 3
+    }), true)
+    await screenshot(screenshotName)
+    await open('知道了')
+    await tip.waitFor({ state: 'hidden' })
+  }
+
+  await currentTip('這是共享行程', 'tip-companion')
+  await open('編輯行程內容')
+  await currentTip('點「完成」回到檢視', 'tip-edit')
+  await open('完成')
+  await page.locator('.day-tabs').getByRole('button', { name: /空白的一天/ }).click()
+  await page.getByText('這天還沒有地點', { exact: true }).waitFor()
+  await waitForMap()
+  await screenshot('empty-day')
+  await open('全部')
+  await page.getByRole('button', { name: /流光書屋/ }).first().click()
+  await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()
+  await currentTip('點方案可看乘車細節', 'tip-connection')
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('travel-map:tips-seen'))),
+    ['companion', 'edit', 'connection'])
+
+  await page.reload()
+  await open('編輯行程內容')
+  assert.equal(await tip.count(), 0)
+  await open('完成')
+  await page.getByRole('button', { name: /流光書屋/ }).first().click()
+  await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()
+  await page.locator('.route-panel').waitFor()
+  assert.equal(await tip.count(), 0)
+
+  await page.goto(`${origin}/trips/${emptyId}`)
+  const addPlace = page.getByRole('button', { name: /新增地點/ })
+  await page.locator('.trip-empty-steps li').first().waitFor()
+  assert.equal(await page.locator('.trip-empty-steps li').count(), 3)
+  assert.equal(await page.getByRole('button', { name: '編輯行程內容', exact: true }).count(), 1)
+  await waitForMap()
+  await screenshot('empty-trip')
+  await context.setOffline(true)
+  await addPlace.getByText('需要網路').waitFor()
+  assert.equal(await addPlace.getAttribute('aria-disabled'), 'true')
+  await screenshot('empty-trip-offline')
+  await context.setOffline(false)
+  await addPlace.getByText('需要網路').waitFor({ state: 'hidden' })
+  await page.evaluate(() => localStorage.setItem('travel-map:font-size', 'large'))
+  await page.reload()
+  await addPlace.click()
+  const searchInput = page.locator('.place-search input').first()
+  await searchInput.waitFor()
+  assert.equal(await page.locator('html').getAttribute('data-font-size'), 'large')
+  assert.equal(await searchInput.evaluate(input => getComputedStyle(input).fontSize), '16px')
+  await screenshot('large-search')
+  assert.equal(await page.evaluate(() => localStorage.getItem('travel-map:edit-mode')), 'true')
+
+  if (iphone) {
+    await page.goto(`${tripUrl}?browser=1`)
+    const install = page.locator('.install-hint')
+    await install.getByText(/請將 GuideMap 加入主畫面/).waitFor()
+    await waitForMap()
+    const header = await page.locator('.trip-header').boundingBox()
+    const banner = await install.boundingBox()
+    assert.ok(header.y >= banner.y + banner.height)
+    await screenshot('install-hint')
+  }
+}
+
+async function verify(browser, serverOrigin, device, emptyOwner = false) {
   const iphone = device === 'iphone'
   const context = await browser.newContext({
     viewport: iphone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     deviceScaleFactor: iphone ? 3 : 1, isMobile: iphone, hasTouch: iphone, reducedMotion: 'reduce', serviceWorkers: 'block',
+    userAgent: iphone && stage === 'g'
+      ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+      : undefined,
   })
   const page = await context.newPage()
   page.setDefaultTimeout(12_000)
@@ -408,7 +509,7 @@ async function verify(browser, serverOrigin, device) {
   let transitCalls = 0
   try {
     if (iphone) await context.addInitScript(() => {
-      Object.defineProperty(navigator, 'standalone', { value: true })
+      Object.defineProperty(navigator, 'standalone', { value: new URL(location.href).searchParams.get('browser') !== '1' })
       document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--safe-top', '47px')
         document.documentElement.style.setProperty('--safe-bottom', '34px')
@@ -441,6 +542,20 @@ async function verify(browser, serverOrigin, device) {
       await verifySettings(page, context, screenshot, iphone)
       assert.deepEqual(errors, [])
       console.log(device, 'settings flows passed')
+      return
+    }
+    if (stage === 'g') {
+      if (emptyOwner) {
+        await signIn(page)
+        await page.goto(serverOrigin)
+        await page.getByText('建立行程後，就能安排每天要去的地點與路線。', { exact: true }).waitFor()
+        assert.deepEqual(await page.locator('.settings-sheet .ui-primary').allTextContents(), ['新增行程'])
+        await screenshot('empty-owner')
+      } else {
+        await verifyOnboarding(page, context, screenshot, iphone)
+        console.log(device, 'empty states, one-time tips and install hint passed')
+      }
+      assert.deepEqual(errors, [])
       return
     }
     await signIn(page)
@@ -643,10 +758,12 @@ let browser
 let server
 try {
   await mkdir(output, { recursive: true })
-  await seed()
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  for (const device of stage === 'f' ? ['desktop'] : ['iphone', 'desktop']) await verify(browser, origin, device)
+  const devices = stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
+  if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
+  await seed()
+  for (const device of devices) await verify(browser, origin, device)
 } finally {
   await browser?.close()
   await env.cleanup()

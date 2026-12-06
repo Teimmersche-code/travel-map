@@ -8,8 +8,9 @@ import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
 import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
 
-export function PlaceList({ groups, editable, grouped, select, reorder }: {
+export function PlaceList({ groups, editable, grouped, emptyMessage, select, reorder }: {
   groups: PlaceGroup[], editable: boolean, grouped: boolean,
+  emptyMessage: string,
   select: (place: PlaceEntry) => void, reorder: (rows: PlaceRow[], from: string, to: string) => void,
 }) {
   const drag = useRef<{ from: string, over: string, y: number, rows: PlaceRow[], group: HTMLElement } | null>(null)
@@ -44,7 +45,7 @@ export function PlaceList({ groups, editable, grouped, select, reorder }: {
   }
 
   const hasPlaces = groups.some(group => group.rows.length > 0)
-  if (!hasPlaces) return <p className="trip-empty">這裡還沒有地點。</p>
+  if (!hasPlaces) return <p className="trip-empty">{emptyMessage}</p>
   return <div className="place-groups">
     {groups.filter(group => group.rows.length).map(group => {
       const ordered = group.rows.filter(row => row.number !== undefined)

@@ -25,6 +25,7 @@ import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
 import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
+import { dismissTip, readSeenTips, tipText } from './tips'
 
 const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
@@ -54,6 +55,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const [focus, setFocus] = useState<MapFocus>()
   const [panelHeight, setPanelHeight] = useState<PanelHeight>('half')
   const [editMode, setEditMode] = useState(readEditMode)
+  const [seenTips, setSeenTips] = useState(readSeenTips)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const online = useOnline()
@@ -224,6 +226,10 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
     : routes.results ? 'results' : leg ? 'connection' : place ? 'place' : 'list'
   const tool = sketchLeg ? 'sketch' : mode === 'edit' || mode === 'add' && location ? 'form' : mode ? pickerStage : undefined
   const listView = layer === 'list'
+  const emptyTrip = places?.length === 0
+  const tip = layer === 'connection' && !seenTips.has('connection') ? 'connection'
+    : listView && uid !== trip.ownerUid && !seenTips.has('companion') ? 'companion'
+    : listView && canEdit && !seenTips.has('edit') ? 'edit' : undefined
   useLayoutEffect(() => {
     const body = panel.current?.querySelector('.trip-panel-scroll')
     if (body) body.scrollTop = 0
@@ -286,15 +292,24 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
         actions={dayControls.actions} add={dayControls.add} /> : subpanel &&
         <TopBar className="trip-panel-bar" leading={<ActionButton variant="icon" aria-label={subpanel.back} onClick={subpanel.close}>
           <Icon name="back" /></ActionButton>} title={<h2>{subpanel.title}</h2>} />}
-      footer={hasRouteSources ? <RouteSources /> : listView && canEdit && days && places && <ActionButton variant="primary"
+      footer={hasRouteSources ? <RouteSources /> : listView && editable && (canEdit || emptyTrip) && days && places && <ActionButton variant="primary"
         className={!online ? 'needs-network' : ''} aria-disabled={!online}
-        onClick={() => networkAction(() => { dayControls.reset(); setPanelHeight('half'); setMode('add') })}>
+        onClick={() => networkAction(() => {
+          if (!canEdit) toggleEdit()
+          dayControls.reset()
+          setPanelHeight('half')
+          setMode('add')
+        })}>
         新增地點{!online && <small>需要網路</small>}
       </ActionButton>}>
       {notice && <p role="status">{notice}</p>}
       {[error, placeError, routes.error].filter(Boolean).map(text => <p role="alert" key={text}>{text}</p>)}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
+      {tip && <aside className="trip-tip" aria-label="快速提示">
+        <p>{tipText[tip]}</p>
+        <ActionButton variant="small" onClick={() => setSeenTips(dismissTip(seenTips, tip))}>知道了</ActionButton>
+      </aside>}
       {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} onMap close={() => setMapsOpen(false)} /></Suspense>}
       {prepareOpen && <div hidden={mapsOpen}><Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
         owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense></div>}
@@ -347,12 +362,18 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
               owner={uid === trip.ownerUid} pendingChanged={setCachedPendingPhotos} />}
           <PlaceTransport place={place} days={days} routes={routes} open={openConnection} />
         </PlaceDetails>}
-        {(listView || startId) && <>{listView && dayControls.content}<PlaceList groups={groups} editable={canEdit && !startId}
+        {(listView || startId) && <>{listView && dayControls.content}
+          {listView && emptyTrip && editable ? <ol className="trip-empty-steps">
+            <li>點右上角的鉛筆進入編輯。</li>
+            <li>新增天數和地點，也可以貼上 Google Maps 網址。</li>
+            <li>在地點按「從這裡出發」查路線。</li>
+          </ol> : <PlaceList groups={groups} editable={canEdit && !startId}
           grouped={kind !== 'day' && !startId} select={selectPlace}
+          emptyMessage={kind === 'day' ? '這天還沒有地點' : '這裡還沒有地點。'}
           reorder={(rows, from, to) => {
             const changes = reorderGroup(rows, from, to)
             if (changes.length) write(reorderPlaces(trip.id, uid, changes), '無法調整地點順序，請稍後重試。')
-          }} /></>}
+          }} />}</>}
       </>)}
       </>}
     </TripPanel>
