@@ -578,6 +578,8 @@ const firebaseConfig = {
   - 正式建置與 App 108/108 通過。Windows Chrome 搭配 Auth／Firestore Emulator 與虛構資料，驗證既有地點重新定位實際寫入並顯示「已更新位置」，反查 0 次；新增地點微調後維持反查 1 次。也驗證檢視／編輯照片、查詢結果、手動方案返回、搜尋建議及正式結果。iPhone 照片手勢、軟鍵盤與位置微調待實機確認。
   - 兩種尺寸的截圖以 c- 開頭，涵蓋 place-view、place-edit、photo-view、photo-edit、connection-plan-view、connection-plan-edit、connection-draft-view、connection-draft-edit、now-view、transit-results、sketch、sketch-option、relocate-adjust、place-form、lodging-form、search-empty、search-suggestions、search-results、location-confirm、place-add-form。[截圖目錄](screenshots/pr7b/)
 
+- 2026-12-06：PR 7b 階段 D（SPEC §5、§6、§7.1，決策 BI）完成。加入 249 個 ISO 3166-1 alpha-2 代碼與中文、英文和代碼搜尋。行程讀取缺欄位時視為未選，JSON 格式維持第 1 版，匯出包含國家並保留順序。正規建置、App 111/111、Firestore Emulator 39/39 通過，涵蓋 0／10／11 筆、格式錯誤、旅伴可改與封存拒絕。[ISO 國家代碼](https://www.iso.org/iso-3166-country-codes.html)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

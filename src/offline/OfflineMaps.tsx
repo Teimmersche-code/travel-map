@@ -1,7 +1,7 @@
 import { getDocsFromCache, query, where } from 'firebase/firestore'
 import { useEffect, useRef, useState } from 'react'
 import type { Region } from '../model'
-import { trips, type TripEntry } from '../trips/data'
+import { readTrip, trips, type TripEntry } from '../trips/data'
 import { offlineHint, useNetworkMessage, useOnline } from '../trips/online'
 import { parseManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalog'
 import { changeTripRegion } from './edit-regions'
@@ -39,7 +39,7 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
     refresh()
     const stop = watchArchives(refresh)
     void getDocsFromCache(query(trips, where('memberUids', 'array-contains', uid))).then(result =>
-      setOtherTrips(result.docs.filter(doc => doc.id !== trip.id).map(doc => ({ ...doc.data(), id: doc.id }) as TripEntry))).catch(failed)
+      setOtherTrips(result.docs.filter(doc => doc.id !== trip.id).map(doc => readTrip(doc.id, doc.data())))).catch(failed)
     // Only opening the panel starts a manifest request. Reconnect never downloads anything.
     if (navigator.onLine) void fetch('/tiles/manifest.json', { signal: controller.signal, cache: 'no-cache' })
       .then(async response => {

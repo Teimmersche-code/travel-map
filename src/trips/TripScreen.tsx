@@ -8,7 +8,7 @@ import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
-import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
+import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
@@ -150,7 +150,7 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
       onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
       const data = snap.data({ serverTimestamps: 'estimate' }) as TripEntry | undefined
       if (!data?.memberUids.includes(user.uid)) return
-      const entry = { ...data, id }
+      const entry = readTrip(id, data)
       setTrip(entry)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true

@@ -126,12 +126,23 @@ service cloud.firestore {
     function validCode(code) {
       return code is string && code.matches('[A-Za-z0-9_-]{22}');
     }
+    function validCountryAt(countries, index) {
+      return countries.size() <= index || (countries[index] is string && countries[index].matches('^[A-Z]{2}$'));
+    }
+    function validCountries(countries) {
+      return countries is list && countries.size() <= 10
+        && validCountryAt(countries, 0) && validCountryAt(countries, 1)
+        && validCountryAt(countries, 2) && validCountryAt(countries, 3)
+        && validCountryAt(countries, 4) && validCountryAt(countries, 5)
+        && validCountryAt(countries, 6) && validCountryAt(countries, 7)
+        && validCountryAt(countries, 8) && validCountryAt(countries, 9);
+    }
     function newTrip(t) {
       let uid = request.auth.uid;
-      return t.keys().hasOnly(['name', 'startDate', 'endDate', 'timezone', 'ownerUid', 'memberUids',
+      return t.keys().hasOnly(['name', 'startDate', 'endDate', 'timezone', 'countries', 'ownerUid', 'memberUids',
         'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode', 'offlineRegions', 'status',
         'archivedAt', 'photosPurged', 'createdAt', 'updatedAt'])
-        && validDetails(t) && t.ownerUid == uid && t.memberUids == [uid]
+        && validDetails(t) && (!('countries' in t) || validCountries(t.countries)) && t.ownerUid == uid && t.memberUids == [uid]
         && t.memberNames.keys().hasOnly([uid]) && label(t.memberNames[uid], 60)
         && t.memberAuth.keys().hasOnly([uid]) && t.memberAuth[uid] == 'google'
         && t.memberLastSeen.keys().hasOnly([uid]) && t.memberLastSeen[uid] == request.time
@@ -179,8 +190,8 @@ service cloud.firestore {
         || (old.status == 'active' && changed.hasOnly(['memberAuth']) && provider() == 'google.com'
           && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
           && old.memberAuth[uid] == 'code' && next.memberAuth[uid] == 'google')
-        || (old.status == 'active' && changed.hasOnly(['name', 'startDate', 'endDate', 'timezone', 'updatedAt'])
-          && validDetails(next) && next.updatedAt == request.time)
+        || (old.status == 'active' && changed.hasOnly(['name', 'startDate', 'endDate', 'timezone', 'countries', 'updatedAt'])
+          && validDetails(next) && (!changed.hasAny(['countries']) || validCountries(next.countries)) && next.updatedAt == request.time)
         || (owner(old) && old.status == 'active' && changed.hasOnly(['offlineRegions', 'updatedAt'])
           && next.updatedAt == request.time && next.offlineRegions is list && next.offlineRegions.size() <= 10)
         || (owner(old) && changed.hasOnly(['status', 'archivedAt', 'updatedAt'])

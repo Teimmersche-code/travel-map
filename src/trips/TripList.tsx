@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { AccountActions } from '../Account'
 import { hasUpdate } from '../offline/catalog'
 import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
-import { canCreate, createTrip, trips, type TripEntry } from './data'
+import { canCreate, createTrip, readTrip, trips, type TripEntry } from './data'
 import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
@@ -46,7 +46,7 @@ function MembersTrips({ user }: { user: User }) {
   const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
   useEffect(() => watchQuery(query(trips, where('memberUids', 'array-contains', user.uid)), trips.path, snapshot => {
-    setRows(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TripEntry)))
+    setRows(snapshot.docs.map(doc => readTrip(doc.id, doc.data())))
   }, setError), [user.uid])
   useEffect(() => {
     let current = true

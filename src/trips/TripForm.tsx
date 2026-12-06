@@ -18,7 +18,7 @@ export function TripForm({ initial, save, cancel }: {
     const zone = timezone.trim()
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請輸入有效的時區，例如 Asia/Taipei。'); return }
-    void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone }),
+    void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone, countries: initial?.countries ?? [] }),
       '儲存失敗，請確認網路與行程權限後重試。')
   }}>
     <label>行程名稱<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
