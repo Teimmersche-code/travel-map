@@ -2,14 +2,15 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
 import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
 import { useAction } from './ui'
+import { ActionButton, BottomSheet, WarningLine } from '../ui/controls'
 
-export function InviteEntry() {
+export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
   const online = useOnline()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
@@ -24,19 +25,22 @@ export function InviteEntry() {
       setMessage('')
     } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
   }
-  return <section className="invite-entry">
-    <button className={online ? undefined : 'needs-network'} onClick={() => online ? void paste() : setMessage(offlineHint)}>我有邀請碼</button>
-    {message && <p role="alert">{message}</p>}
-    {open && <form onSubmit={event => {
+  const request = () => online ? void paste() : setMessage(offlineHint)
+  return <>
+    {trigger ? trigger(request) : <ActionButton className={online ? undefined : 'needs-network'} aria-disabled={!online} onClick={request}>
+      我有邀請碼{!online && <small>需要網路</small>}</ActionButton>}
+    {!open && message && <WarningLine>{message}</WarningLine>}
+    {open && <BottomSheet title="我有邀請碼" close={() => { setOpen(false); setMessage('') }}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
       if (invite) location.assign('/join/' + inviteText(invite))
       else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
       <label>邀請連結或邀請碼<input value={value} autoCapitalize="none" spellCheck={false}
         onChange={event => { setValue(event.target.value); setMessage('') }} /></label>
-      <button type="submit">確認邀請</button>
-    </form>}
-  </section>
+      {message && <WarningLine>{message}</WarningLine>}
+      <ActionButton type="submit" variant="primary">確認邀請</ActionButton>
+    </form></BottomSheet>}
+  </>
 }
 
 const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟 GuideMap。'

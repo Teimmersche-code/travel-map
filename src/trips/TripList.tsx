@@ -3,13 +3,15 @@ import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { AccountActions } from '../Account'
+import { AccountActions, Avatar } from '../Account'
 import { hasUpdate } from '../offline/catalog'
 import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
 import { canCreate, createTrip, readTrip, trips, type TripEntry } from './data'
 import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
+import { countryName } from './countries'
+import { ActionButton, MoreMenu, TopBar } from '../ui/controls'
 
 export function dateRange(trip: TripEntry) {
   if (trip.startDate && trip.endDate && trip.startDate !== trip.endDate) return trip.startDate + ' 至 ' + trip.endDate
@@ -32,11 +34,19 @@ function offlineMapStatus(trip: TripEntry, installed: Map<string, StoredRegion> 
   }
   return `離線地圖 ${downloaded}/${trip.offlineRegions.length}` + (stale ? `（需更新 ${stale}）` : '')
 }
-function TripCards({ rows, installed }: { rows: TripEntry[]; installed: Map<string, StoredRegion> | undefined }) {
-  return <ul className="trip-list">{rows.map(trip => <li key={trip.id}>
-    <a href={'/trips/' + trip.id}><strong>{trip.name}</strong><span>{dateRange(trip)}</span>
-      <span>{offlineMapStatus(trip, installed)}{trip.status === 'archived' && ' · 已封存'}</span></a>
-  </li>)}</ul>
+function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: Map<string, StoredRegion> | undefined; today: string }) {
+  return <ul className="trip-list ticket-list">{rows.map(trip => {
+    const inProgress = trip.status === 'active' && trip.startDate && trip.startDate <= today && today <= (trip.endDate ?? trip.startDate)
+    const day = inProgress && Math.round((Date.parse(today) - Date.parse(trip.startDate!)) / 86400000) + 1
+    const countries = trip.countries.map(code => countryName(code, 'en').toUpperCase()).join(' · ')
+    return <li key={trip.id}><a className={inProgress ? 'in-progress' : undefined} href={'/trips/' + trip.id}>
+      <span className="ticket-meta"><span>{countries}</span><span>{trip.memberUids.length} 人</span></span>
+      <strong>{trip.name}</strong>
+      <span className="ticket-divider" aria-hidden="true" />
+      <span className="ticket-details"><span>{dateRange(trip)}</span><span>{offlineMapStatus(trip, installed)}</span></span>
+      {(day || trip.status === 'archived') && <span className="ticket-status">{day ? `進行中 · 第 ${day} 天` : '已封存'}</span>}
+    </a></li>
+  })}</ul>
 }
 function MembersTrips({ user }: { user: User }) {
   const [rows, setRows] = useState<TripEntry[]>()
@@ -62,26 +72,36 @@ function MembersTrips({ user }: { user: User }) {
     || (a.startDate ?? a.endDate ?? '').localeCompare(b.startDate ?? b.endDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
   const active = sorted?.filter(trip => trip.status === 'active') ?? []
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
-  if (creating) return <><h1>新增行程</h1><TripForm cancel={() => setCreating(false)} save={async details => {
+  if (creating) return <TripForm cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details)
     location.assign('/trips/' + ref.id + '/settings')
-  }} /></>
-  return <><h1>我的行程</h1>
+  }} />
+  const canAdd = canCreate(user)
+  const header = (invite: () => void, pick?: () => void, importing?: boolean) => <TopBar className="page-topbar list-topbar"
+    title={<h1>我的行程</h1>} actions={<div className="list-actions">
+      <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定"><Avatar user={user} name={rows?.[0]?.memberNames[user.uid]} /></a>
+      <MoreMenu label="行程列表選單">
+        {pick && <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={importing}
+          onClick={pick}>匯入行程{!online && <small>需要網路</small>}</button>}
+        <button className={!online ? 'needs-network' : ''} aria-disabled={!online}
+          onClick={invite}>我有邀請碼{!online && <small>需要網路</small>}</button>
+      </MoreMenu></div>} />
+  return <InviteEntry trigger={invite => <>
+    {canAdd ? <TripImport user={user} online={online}>{(pick, importing) => header(invite, pick, importing)}</TripImport> : header(invite)}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="status">正在重新連線…</p>}
     {!sorted ? <p role="status">正在讀取行程…</p>
-      : active.length ? <TripCards rows={active} installed={installed} />
+      : active.length ? <TripCards rows={active} installed={installed} today={today} />
       : <p>{archived.length ? '目前沒有未封存的行程。' : '目前沒有已加入的行程。'}</p>}
-    {archived.length > 0 && <details><summary>已封存（{archived.length}）</summary>
-      <TripCards rows={archived} installed={installed} />
+    {canAdd && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
+      onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>}
+    {archived.length > 0 && <details className="archived-trips"><summary>已封存（{archived.length}）</summary>
+      <TripCards rows={archived} installed={installed} today={today} />
     </details>}
-    <div className="bottom-actions">{canCreate(user) && <button className={online ? "primary" : "needs-network"} onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程</button>}
-      {canCreate(user) && <TripImport user={user} online={online} />}
-      <InviteEntry /></div>
-  </>
+  </>} />
 }
 export function TripList({ user }: { user: User | null }) {
-  return user ? <MembersTrips key={user.uid} user={user} /> : <>
-    <h1>我的行程</h1><div className="bottom-actions"><AccountActions user={null} /><InviteEntry /></div>
-  </>
+  return user ? <MembersTrips key={user.uid} user={user} /> : <div className="login-page">
+    <h1>GuideMap</h1><AccountActions user={null}><InviteEntry /></AccountActions>
+  </div>
 }

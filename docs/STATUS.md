@@ -580,6 +580,10 @@ const firebaseConfig = {
 
 - 2026-12-06：PR 7b 階段 D（SPEC §5、§6、§7.1，決策 BI）完成。加入 249 個 ISO 3166-1 alpha-2 代碼與中文、英文和代碼搜尋。行程讀取缺欄位時視為未選，JSON 格式維持第 1 版，匯出包含國家並保留順序。正規建置、App 111/111、Firestore Emulator 39/39 通過，涵蓋 0／10／11 筆、格式錯誤、旅伴可改與封存拒絕。[ISO 國家代碼](https://www.iso.org/iso-3166-country-codes.html)
 
+- 2026-12-06：PR 7b 階段 E（design §2.0–§2.1、§2.11–§2.15，SPEC §7.1、§7.9）完成。重整登入、行程票券、建立與編輯行程、國家選擇、匯入確認、行程設定、離線地圖、準備離線及帳號設定。擁有者確認，照片失敗與地圖待處理同時發生時，以「重試」為主要按鈕；已封存的設定頁底部保留「刪除行程」，沿用一次確認後自動取消封存再刪除。
+  - 正式建置與 App 112/112 通過。Chrome 搭配 Auth／Firestore Emulator 在兩種尺寸驗證匯入預設名稱與必填、確認後才建立、擁有者和旅伴操作、字級切換，及離線準備的三種結果。
+  - 兩種尺寸各 16 張截圖，以 e- 開頭，涵蓋 login、trip-list、trip-create、trip-edit、country-picker、trip-import、trip-settings-owner、trip-settings-companion、trip-settings-archived、trip-settings-offline、offline-maps、prepare-ready、prepare-maps-needed、prepare-photos-failed、account、account-invite。[截圖目錄](screenshots/pr7b/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

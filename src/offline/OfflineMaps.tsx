@@ -7,8 +7,9 @@ import { parseManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalo
 import { changeTripRegion } from './edit-regions'
 import { isRegionList, regionLimit } from './regions'
 import { deleteArchive, download, listStored, todayUsage, watchArchives, type StoredRegion } from './storage'
+import { ActionButton, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 
-export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid: string; close: () => void }) {
+export default function OfflineMaps({ trip, uid, close, onMap }: { trip: TripEntry; uid: string; close: () => void; onMap?: boolean }) {
   const online = useOnline()
   const [remote, setRemote] = useState<Region[]>([])
   const [local, setLocal] = useState<StoredRegion[]>([])
@@ -23,7 +24,8 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
   const active = useRef<AbortController | null>(null)
   const listValid = isRegionList(trip.offlineRegions)
   const selected = listValid ? trip.offlineRegions : []
-  const owner = trip.ownerUid === uid && trip.status === 'active'
+  const owner = trip.ownerUid === uid
+  const canEdit = owner && trip.status === 'active'
 
   async function refreshStorage() {
     const [stored, bytes, space, persist] = await Promise.all([
@@ -72,35 +74,47 @@ export default function OfflineMaps({ trip, uid, close }: { trip: TripEntry; uid
   }
   const available = new Map<string, Region>()
   for (const region of [...local.map(item => item.region), ...selected, ...(online ? remote : [])]) available.set(region.file, region)
-  return <section className="offline-maps" aria-label="離線地圖"><header><h2>離線地圖</h2><button onClick={close}>關閉離線地圖</button></header>
-    <p>今日已下載 {formatMB(used)}（本機估計，太平洋時間午夜換日）</p>
-    <p>裝置剩餘空間 {free === undefined ? '無法估計' : formatMB(free)}{persisted && ' · 已設為保留'}</p>
-    {!listValid && <p role="alert">行程的離線地圖清單格式錯誤。</p>}
-    {error && <p role="alert">{error}</p>}
-    <h3>行程清單（{selected.length}／{regionLimit}）</h3>
-    {selected.length ? <ul>{selected.map(item => <li key={item.file}>{item.name}</li>)}</ul> : <p>行程尚未加入地圖。</p>}
-    {owner && selected.length >= regionLimit && <p>已達 10 張上限，請先移出一張地圖。</p>}
-    <h3>{online ? '可用地圖' : '裝置與行程地圖'}</h3>
-    {!available.size && <p>目前沒有可顯示的地圖。</p>}
-    <ul>{Array.from(available.values(), region => {
+  const mapsForTrip = selected.map(region => available.get(region.file) ?? region)
+  const otherMaps = [...available.values()].filter(region => !selected.some(item => item.file === region.file))
+  function row(region: Region, included: boolean) {
       const saved = local.find(item => item.region.file === region.file)
-      const included = selected.some(item => item.file === region.file)
       const downloadable = online && remote.some(item => item.file === region.file)
       const update = saved && downloadable && hasUpdate(region, saved.region)
       const names = [trip, ...otherTrips].filter(t => isRegionList(t.offlineRegions) && t.offlineRegions.some(item => item.file === region.file))
-      return <li key={region.file}><strong>{region.name}</strong> · {update ? '有新版本' : saved ? '已下載' : '未下載'}
-        <p>{formatMB(region.sizeBytes)} · 打包於 {new Date(region.builtAt).toLocaleString('zh-TW')}</p>
-        {saved && <p>使用行程：{names.map(t => t.name).join('、') || '無'}
-          {names.length > 0 && names.every(t => t.status === 'archived') && ' · 可刪除'}</p>}
-        <div className="buttons">
-          {owner && <button className={!online ? 'needs-network' : ''} disabled={!!busy || !listValid || (!included && (!downloadable && online || selected.length >= regionLimit))}
-            onClick={() => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }}>{included ? '移出行程' : '加入行程'}</button>}
-          {downloadable && (!saved || update) && <button disabled={!!busy} onClick={() => startDownload(region)}>{saved ? '更新' : '下載'}</button>}
-          {saved && <button disabled={!!busy} onClick={() => void perform(region.file, () => deleteArchive(region.file))}>刪除裝置檔案</button>}
-        </div>
+      const archivedOnly = !!saved && names.length > 0 && names.every(t => t.status === 'archived')
+      const remove = () => void perform(region.file, () => deleteArchive(region.file))
+      const include = () => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }
+      return <li key={region.file}><div className="inline-item"><div><strong>{region.name}</strong>
+        <small className="map-file-state">{[formatMB(region.sizeBytes), new Date(region.builtAt).toLocaleDateString('zh-TW'),
+          update ? '有新版本' : saved ? '已下載' : '未下載'].join(' · ')}</small>
+        {saved && <small className="map-file-state">使用行程 {names.map(t => t.name).join('、') || '無'}</small>}</div>
+        <div className="map-file-actions">
+          {included && (!saved || update) && (downloadable || !online) && <ActionButton variant="small" disabled={!!busy || !online}
+            onClick={() => startDownload(region)}>{saved ? '更新' : '下載'}{!online && <small>需要網路</small>}</ActionButton>}
+          {!included && canEdit && <ActionButton variant="small" disabled={!!busy || !online || !listValid || !downloadable || selected.length >= regionLimit}
+            onClick={include}>＋ 加入{!online && <small>需要網路</small>}</ActionButton>}
+          {!included && archivedOnly && <ActionButton variant="small" className="danger" disabled={!!busy} onClick={remove}>刪除</ActionButton>}
+          {(included && canEdit || saved && (included || !archivedOnly)) && <MoreMenu inline label={`${region.name}操作`}>
+            {included && canEdit && <button disabled={!!busy || !online} onClick={include}>移出行程{!online && <small>需要網路</small>}</button>}
+            {saved && <button className="danger" disabled={!!busy} onClick={remove}>刪除手機上的檔案</button>}
+          </MoreMenu>}
+        </div></div>
         {downloading && busy === region.file && <div role="status">已接收 {formatMB(received)} <progress value={received} max={region.sizeBytes} />
-          <button onClick={() => active.current?.abort()}>取消下載</button></div>}
+          <button onClick={() => active.current?.abort()}>取消</button></div>}
       </li>
-    })}</ul>
+  }
+  return <section className="offline-maps" aria-label="離線地圖">
+    <TopBar className="page-topbar" title={<h2>離線地圖</h2>}
+      leading={<ActionButton variant="icon" aria-label="關閉離線地圖" onClick={close}><Icon name="back" /></ActionButton>} />
+    {!listValid && <WarningLine>行程的離線地圖清單格式錯誤。</WarningLine>}
+    {error && <WarningLine>{error}</WarningLine>}
+    <GroupCard title={`這個行程 ${selected.length}/${regionLimit}`}>
+      {mapsForTrip.length ? <ul className="map-files plain-list">{mapsForTrip.map(region => row(region, true))}</ul> : <p>行程尚未加入地圖。</p>}
+      {canEdit && selected.length >= regionLimit && <small>已達 10 張上限，請先移出一張地圖。</small>}
+    </GroupCard>
+    {owner && <GroupCard title="其他地圖">{otherMaps.length ? <ul className="map-files plain-list">{otherMaps.map(region => row(region, false))}</ul> : <p>目前沒有其他地圖。</p>}</GroupCard>}
+    <FinePrint>剩餘空間 {free === undefined ? '無法估計' : formatMB(free)}{persisted && ' · 已設為保留'}<br />
+      今日已下載 {formatMB(used)}（本機估計，太平洋時間午夜換日）
+      {!onMap && <><br /><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></>}</FinePrint>
   </section>
 }

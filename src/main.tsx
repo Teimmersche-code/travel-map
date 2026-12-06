@@ -3,15 +3,17 @@ import { PageDiagnostics } from './firebase/DiagnosticsPanel'
 import { WriteNotices } from './firebase/WriteNotices'
 import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AccountActions, AccountFooter, useAccount } from './Account'
+import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Account'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
 import { TravelMap, TripScreen } from './trips/TripScreen'
 import { ShellHeader } from './trips/ui'
 import { initFontSize } from './ui/font-size'
+import { GroupCard } from './ui/controls'
 import './app.css'
 import './trips/workspace.css'
+import './trips/settings.css'
 
 const AccountStorage = lazy(() => import('./AccountStorage'))
 
@@ -31,13 +33,12 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   }
   if (trip && account.ready) return <>{account.error && <p className="visit-error" role="alert">{account.error}</p>}
     <TripScreen user={user} id={trip[1]} settings={!!trip[2]} /></>
-  return <main className="sheet"><ShellHeader />
+  return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
     {account.error && <p role="alert">{account.error}</p>}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
-      : path === '/settings' ? <><h1>帳號設定</h1>
-        {user && <p>{user.isAnonymous ? '邀請碼身分' : user.displayName ?? 'Google 帳號'}</p>}
-        <div className="bottom-actions"><AccountActions user={user} /></div>
+      : path === '/settings' ? <>{user ? <AccountProfile user={user} /> : <><h1>帳號設定</h1><AccountActions user={null} /></>}
         {user && <Suspense fallback={null}><AccountStorage key={user.uid} user={user} /></Suspense>}
+        {user && <GroupCard><AccountActions user={user} part="sign-out" /></GroupCard>}
         <AccountFooter showDiagnosticSwitch={!!user} /></>
       : incoming ? <Join invitation={incoming} user={user} />
       : path === '/' ? <TripList user={user} />

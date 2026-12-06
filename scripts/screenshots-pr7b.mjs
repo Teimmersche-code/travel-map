@@ -23,9 +23,24 @@ const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
 const basemap = new PMTiles(new FileSource(new File([bytes], 'pr7b-fixture.pmtiles')))
 const maxzoom = (await basemap.getHeader()).maxZoom
-const auth = await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"returnSecureToken":true}',
-}).then(response => response.json())
+async function authEmulator(path, body, admin = false) {
+  const response = await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/${path}?key=${apiKey}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...(admin && { authorization: 'Bearer owner' }) }, body: JSON.stringify(body),
+  })
+  assert.ok(response.ok, `Auth Emulator ${path} returned ${response.status}: ${response.ok ? '' : await response.text()}`)
+  return response.json()
+}
+const anonymous = () => authEmulator('accounts:signUp', { returnSecureToken: true })
+async function googleFixture() {
+  const [localId] = JSON.parse((await readFile('firestore.rules', 'utf8')).match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)[1])
+  const email = 'guide-owner@example.invalid', displayName = '虛構擁有者', rawId = 'pr7b-test-google'
+  await authEmulator(`projects/${projectId}/accounts:batchCreate`, { users: [{ localId, email, displayName, emailVerified: true,
+    providerUserInfo: [{ providerId: 'google.com', email, displayName, rawId }] }] }, true)
+  return authEmulator('accounts:signInWithIdp', { requestUri: origin, returnSecureToken: true,
+    postBody: new URLSearchParams({ providerId: 'google.com', id_token: JSON.stringify({ sub: rawId, email, email_verified: true, name: displayName }) }).toString() })
+}
+const auth = stage === 'e' ? await googleFixture() : await anonymous()
+const guest = stage === 'e' || stage === 'g' ? await anonymous() : undefined
 const uid = auth.localId
 assert.ok(uid, 'Auth Emulator sign-up failed')
 const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } })
@@ -36,8 +51,14 @@ async function seed() {
     const batch = writeBatch(db)
     const stamp = Timestamp.now()
     const trip = { name: '星港散步', startDate: '2027-04-30', endDate: '2027-05-03', timezone: 'Europe/Vienna', ownerUid: uid,
-      memberUids: [uid], memberNames: { [uid]: '虛構旅人' }, memberAuth: { [uid]: 'code' }, memberLastSeen: { [uid]: stamp },
+      memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
+      memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
+      memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) }, countries: stage === 'e' ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
+    if (stage === 'e') {
+      const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
+      batch.set(doc(db, `trips/${tripId}-current`), { ...trip, name: '月港週末', startDate: today, endDate: today, offlineRegions: [], countries: [] })
+    }
     const places = [
       ['a', '流光書屋', 47.8, 13.035, 'first', '09:30'], ['b', '雲岬展館', 47.8, 13.055, 'first', '10:45'],
       ['marker', '小星咖啡', 47.8, 13.045, 'first', '12:15'], ['garden', '月影花園', 47.7948, 13.0432, 'first', '13:30'],
@@ -77,7 +98,7 @@ async function seed() {
   })
 }
 
-async function signIn(page) {
+async function signIn(page, identity = auth) {
   await page.route(`${origin}/pr7b-fixture`, route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' }))
   await page.goto(`${origin}/pr7b-fixture`)
   await page.evaluate(({ apiKey, auth }) => new Promise((resolve, reject) => {
@@ -91,11 +112,12 @@ async function signIn(page) {
       transaction.onerror = () => reject(transaction.error)
       transaction.objectStore('firebaseLocalStorage').put({
         fbase_key: `firebase:authUser:${apiKey}:[DEFAULT]`,
-        value: { uid: auth.localId, isAnonymous: true, emailVerified: false, providerData: [],
+        value: { uid: auth.localId, isAnonymous: !auth.email, emailVerified: !!auth.email, email: auth.email, displayName: auth.displayName,
+          providerData: auth.email ? [{ uid: 'pr7b-test-google', providerId: 'google.com', email: auth.email, displayName: auth.displayName }] : [],
           stsTokenManager: { refreshToken: auth.refreshToken, accessToken: auth.idToken, expirationTime: Date.now() + Number(auth.expiresIn) * 1000 } },
       })
     }
-  }), { apiKey, auth })
+  }), { apiKey, auth: identity })
 }
 
 async function swipe(cdp, x, y, endY) {
@@ -236,6 +258,105 @@ async function verifyPlaces(page, context, screenshot, iphone) {
   await screenshot('place-add-form')
 }
 
+async function verifySettings(page, context, screenshot, iphone) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  const settings = () => page.goto(`${origin}/trips/${tripId}/settings`)
+  await page.goto(origin)
+  await page.getByRole('heading', { name: 'GuideMap', exact: true }).waitFor()
+  await screenshot('login')
+  await signIn(page)
+  await page.goto(origin)
+  await page.getByRole('link', { name: /星港散步/ }).waitFor()
+  await page.getByText('已封存（1）').click()
+  await screenshot('trip-list')
+  await button('新增行程').click()
+  await screenshot('trip-create')
+  await button('＋ 新增').click()
+  const countries = page.getByRole('dialog', { name: '選擇國家' })
+  await countries.getByLabel('搜尋國家').fill('austria')
+  await countries.getByRole('button', { name: /奧地利/ }).click()
+  await countries.getByLabel('搜尋國家').fill('DE')
+  await countries.getByRole('button', { name: '德國 DE', exact: true }).click()
+  await screenshot('country-picker')
+  await button('返回行程表單').click()
+  await button('取消').click()
+  await page.getByLabel('行程列表選單').click()
+  const backup = { format: 'travel-map-trip', version: 1, exportedAt: '2026-12-06T00:00:00Z',
+    trip: { name: '虛構備份', startDate: null, endDate: null, timezone: 'Asia/Taipei', offlineRegions: [], countries: ['AT'] },
+    days: [], places: [], legs: [], legOptions: [] }
+  await page.locator('input[accept=".json,application/json"]').setInputFiles({ name: 'fictional.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) })
+  const confirmation = page.getByRole('dialog', { name: '匯入行程' })
+  const name = confirmation.getByLabel('匯入後的行程名稱')
+  assert.equal(await name.inputValue(), '虛構備份（匯入）')
+  await name.fill('')
+  assert.ok(await confirmation.getByRole('button', { name: '匯入', exact: true }).isDisabled())
+  const importedName = iphone ? '星港匯入驗證' : '月港匯入驗證'
+  await name.fill(importedName)
+  await screenshot('trip-import')
+  assert.equal(await page.getByRole('link', { name: new RegExp(importedName) }).count(), 0)
+  await confirmation.getByRole('button', { name: '匯入', exact: true }).click()
+  await page.getByText('行程已匯入。').waitFor()
+  await page.getByRole('link', { name: '帳號設定' }).click()
+  await page.getByText('guide-owner@example.invalid · Google').waitFor()
+  await button('大').click()
+  assert.equal(await page.locator('.font-preview strong').evaluate(element => getComputedStyle(element).fontSize), '22px')
+  await screenshot('account')
+  await button('標準').click()
+  await settings()
+  await button('邀請旅伴').waitFor()
+  await screenshot('trip-settings-owner')
+  await button('編輯').click()
+  await screenshot('trip-edit')
+  await button('取消').click()
+  await context.setOffline(true)
+  await page.getByText('需要網路').first().waitFor()
+  await screenshot('trip-settings-offline')
+  await context.setOffline(false)
+
+  await button('準備離線').click()
+  await button('開啟離線地圖').waitFor()
+  await screenshot('prepare-maps-needed')
+  await button('開啟離線地圖').click()
+  await button('下載').waitFor()
+  await screenshot('offline-maps')
+  await button('下載').click()
+  await page.locator('.map-file-state').getByText('已下載', { exact: false }).waitFor()
+  await button('關閉離線地圖').click()
+  await button('關閉準備離線').click()
+  await button('準備離線').click()
+  await page.getByText('可以離線使用了').waitFor()
+  await screenshot('prepare-ready')
+  await button('完成').click()
+  const blocked = route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' },
+    json: { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Fixture denial' } } })
+  const aggregation = /:runAggregationQuery(?:\?|$)/i
+  await context.route(aggregation, blocked, { times: 1 })
+  await button('離線地圖').click()
+  await page.getByLabel('星港測試地圖操作').click()
+  await button('刪除手機上的檔案').click()
+  await button('下載').waitFor()
+  await button('關閉離線地圖').click()
+  await button('準備離線').click()
+  await button('重試').waitFor()
+  assert.ok((await button('重試').getAttribute('class')).includes('ui-primary'))
+  assert.ok((await button('開啟離線地圖').getAttribute('class')).includes('ui-secondary'))
+  await screenshot('prepare-photos-failed')
+  await context.unroute(aggregation, blocked)
+  await page.goto(`${origin}/trips/${archiveId}/settings`)
+  await button('取消封存').waitFor()
+  await button('刪除行程').waitFor()
+  await button('釋放照片空間').waitFor()
+  await screenshot('trip-settings-archived')
+  await signIn(page, guest)
+  await settings()
+  await button('編輯').waitFor()
+  assert.equal(await button('邀請旅伴').count() + await button('刪除行程').count(), 0)
+  await screenshot('trip-settings-companion')
+  await page.goto(`${origin}/settings`)
+  await button('改用 Google 帳號保存身分').waitFor()
+  await screenshot('account-invite')
+}
+
 async function verify(browser, serverOrigin, device) {
   const iphone = device === 'iphone'
   const context = await browser.newContext({
@@ -279,6 +400,12 @@ async function verify(browser, serverOrigin, device) {
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (stage === 'e') {
+      await verifySettings(page, context, screenshot, iphone)
+      assert.deepEqual(errors, [])
+      console.log(device, 'settings flows passed')
+      return
+    }
     await signIn(page)
     const openTrip = (id = tripId, query = '') => page.goto(`${serverOrigin}/trips/${id}${query}`)
     const ready = async () => {
@@ -392,7 +519,7 @@ async function verify(browser, serverOrigin, device) {
     await page.getByLabel('行程選單').click()
     await page.getByRole('button', { name: '離線地圖', exact: true }).click()
     await page.getByRole('button', { name: '下載', exact: true }).click()
-    await page.getByText('星港測試地圖 · 已下載').waitFor()
+    await page.locator('.map-file-state').getByText('已下載', { exact: false }).waitFor()
     await page.getByRole('button', { name: '關閉離線地圖' }).click()
     await context.setOffline(true)
     await page.getByText('離線 · 離線地圖 1/1 可用').waitFor()

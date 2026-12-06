@@ -295,7 +295,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
       {[error, placeError, routes.error].filter(Boolean).map(text => <p role="alert" key={text}>{text}</p>)}
       {message && <p role="status">{message}</p>}
       {routes.message && <p role="status">{routes.message}</p>}
-      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} close={() => setMapsOpen(false)} /></Suspense>}
+      {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} onMap close={() => setMapsOpen(false)} /></Suspense>}
       {prepareOpen && <div hidden={mapsOpen}><Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
         owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense></div>}
       {!mapsOpen && !prepareOpen && <>

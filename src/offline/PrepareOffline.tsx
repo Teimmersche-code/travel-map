@@ -9,6 +9,8 @@ import { offlineHint } from '../trips/online'
 import { hasUpdate, parseManifest } from './catalog'
 import { isRegionList } from './regions'
 import { listStored, readBlob } from './storage'
+import { watchQuery } from '../firebase/subscriptions'
+import { ActionButton, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
 
 type PhotoResult = { id: string; name: string; count: number; state: 'waiting' | 'ready' | 'failed' }
 type MapResult = { region: Region; state: '已下載' | '需下載' | '需更新' }
@@ -49,8 +51,8 @@ async function checkMaps(regions: unknown, signal: AbortSignal): Promise<MapResu
   return results
 }
 
-export default function PrepareOffline({ tripId, owner, online, close, openMaps }: {
-  tripId: string; owner: boolean; online: boolean; close: () => void; openMaps: () => void;
+export default function PrepareOffline({ tripId, owner, online, close, openMaps, fromSettings }: {
+  tripId: string; owner: boolean; online: boolean; close: () => void; openMaps: () => void; fromSettings?: boolean;
 }) {
   const active = useRef<AbortController>(null)
   const [busy, setBusy] = useState(true)
@@ -74,11 +76,14 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps 
     if (!retry) setPhotos(undefined)
     const ref = tripRef(tripId)
     const places = collection(ref, 'places')
+    const collections = ['days', 'places', 'legs', 'legOptions'].map(name => collection(ref, name))
+    // Trip settings do not have the map screen's live itinerary subscriptions.
+    const stop = fromSettings ? collections.map(ref => watchQuery(ref, ref.path, () => {}, () => {})) : []
     function update(row: PhotoResult) {
       if (!signal.aborted) setPhotos(previous => previous?.map(item => item.id === row.id ? row : item))
     }
     try {
-      await waitForServerSnapshots([ref.path, ...['days', 'places', 'legs', 'legOptions'].map(name => `${ref.path}/${name}`)], withDeadline(signal))
+      await waitForServerSnapshots([ref.path, ...collections.map(ref => ref.path)], withDeadline(signal))
       const [trip, placeRows] = await whileActive(Promise.all([getDocFromCache(ref), getDocsFromCache(places)]), withDeadline(signal))
       setData(true)
       const visited = new Map(retry ? photos?.filter(row => row.state === 'ready').map(row => [row.id, row]) : [])
@@ -114,6 +119,7 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps 
         ? String(signal.reason?.message || '已取消準備離線。')
         : '無法確認行程資料，請確認網路後重試。')
     } finally {
+      stop.forEach(release => release())
       if (active.current === controller) { active.current = null; setBusy(false) }
     }
   }
@@ -131,23 +137,33 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps 
   const sum = (rows: PhotoResult[]) => rows.reduce((total, row) => total + row.count, 0)
   const photosComplete = photos && ready.length === photos.length
   const mapActions = [...new Set(maps?.map(result => result.state).filter(state => state !== '已下載'))]
+  const needsMaps = !!mapActions.length || !!mapError
+  const retry = !!failed.length || !!message || !!mapError
+  const complete = !busy && data && photosComplete && maps && !needsMaps && !retry
+  function status(done: boolean, working: boolean, attention: boolean) {
+    return <span className={attention ? 'danger-text' : ''} aria-hidden="true">{attention ? '⚠' : done ? '✓' : working ? '◔' : '○'}</span>
+  }
   return <section className="offline-maps prepare-offline" aria-label="準備離線">
-    <header><h2>準備離線</h2><button onClick={close}>關閉準備離線</button></header>
-    <div role="status">
-      <p>{data ? '資料 ✅' : busy ? '正在確認行程資料…' : '資料待確認'}</p>
-      {photos && <p>照片 {sum(ready)}/{sum(photos)}{photosComplete ? ' ✅' : ''}
-        {busy && !photosComplete && `（已處理 ${ready.length + failed.length}/${photos.length} 個地點）`}</p>}
-      {photosComplete && busy && !maps && !mapError && <p>正在核對離線地圖…</p>}
-      {maps && <p>底圖 {mapActions.length ? mapActions.join('、') : '✅'}</p>}
-      {message && <p>{message}</p>}
-      {mapError && <p>{mapError}</p>}
-    </div>
+    <TopBar className="page-topbar" title={<h2>準備離線</h2>}
+      leading={<ActionButton variant="icon" aria-label="關閉準備離線" onClick={close}><Icon name="back" /></ActionButton>} />
+    {complete && <p role="status"><strong>可以離線使用了</strong></p>}
+    <GroupCard><div className="prepare-steps" role="status">
+      <div>{status(data, busy && !data, !!message && !data)} <span>行程資料 <small>{data ? '完成' : busy ? '進行中' : '未完成'}</small></span></div>
+      <div>{status(!!photosComplete, !!photos && busy, failed.length > 0)} <span>照片 {sum(ready)}/{sum(photos ?? [])}
+        <small>{photosComplete ? '完成' : failed.length ? '需處理' : photos && busy ? '進行中' : '未開始'}</small>
+        <progress max={photos?.length || 1} value={photosComplete && !photos?.length ? 1 : ready.length} /></span></div>
+      <div>{status(!!maps && !needsMaps, !!photosComplete && busy, needsMaps)} <span>離線地圖
+        <small>{mapActions.join('、') || (mapError ? '需處理' : maps ? '完成' : photosComplete && busy ? '進行中' : '未開始')}</small></span></div>
+    </div></GroupCard>
+    {message && <WarningLine>{message}</WarningLine>}
+    {mapError && <WarningLine>{mapError}</WarningLine>}
     {!!failed.length && <ul aria-label="照片準備失敗的地點">{failed.map(row => <li key={row.id}>{row.name}的照片準備失敗</li>)}</ul>}
     {!!maps?.length && <ul>{maps.map(({ region, state }) => <li key={region.file}>{region.name} · {state}</li>)}</ul>}
     <div className="buttons">
       {busy ? <button onClick={() => active.current?.abort(new Error('已取消準備離線。'))}>取消準備離線</button>
-        : (failed.length > 0 || message || mapError) && <button disabled={!online} onClick={() => void run(true)}>重試</button>}
-      {(mapActions.length > 0 || mapError) && <button onClick={openMaps}>開啟離線地圖</button>}
+        : retry && <ActionButton variant="primary" disabled={!online} onClick={() => void run(true)}>重試{!online && <small>需要網路</small>}</ActionButton>}
+      {!busy && needsMaps && <ActionButton variant={retry ? 'secondary' : 'primary'} onClick={openMaps}>開啟離線地圖</ActionButton>}
+      {complete && <ActionButton variant="primary" onClick={close}>完成</ActionButton>}
     </div>
   </section>
 }
