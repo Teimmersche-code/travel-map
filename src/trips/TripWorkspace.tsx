@@ -46,6 +46,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
   const [pickerStage, setPickerStage] = useState<PickerStage>('search')
   const [message, setMessage] = useNetworkMessage()
+  const [relocatedPlaceId, setRelocatedPlaceId] = useState<string>()
   const [places, setPlaces] = useState<PlaceEntry[]>()
   const [pending, setPending] = useState(0)
   const [cachedPendingPhotos, setCachedPendingPhotos] = useState<string[]>([])
@@ -171,7 +172,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   function saveRelocation(place: PlaceEntry, point: LocationResult) {
     if (!navigator.onLine) { setMessage(offlineHint); return }
     void updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }).then(() => {
-      setMessage('已更新位置')
+      setRelocatedPlaceId(place.id)
     }, () => setMessage('無法儲存地點，請確認行程權限後重試。'))
     setFocus({ place: point })
     closeEditor()
@@ -224,12 +225,20 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const to = leg && routes.placeById.get(leg.toPlaceId)
   const layer = mapsOpen ? 'maps' : prepareOpen ? 'prepare' : editing ? 'editor' : startId ? 'destination'
     : routes.results ? 'results' : leg ? 'connection' : place ? 'place' : 'list'
+  const shownPlaceId = layer === 'place' ? place?.id : undefined
+  useEffect(() => {
+    if (relocatedPlaceId && relocatedPlaceId !== shownPlaceId) setRelocatedPlaceId(undefined)
+  }, [relocatedPlaceId, shownPlaceId])
   const tool = sketchLeg ? 'sketch' : mode === 'edit' || mode === 'add' && location ? 'form' : mode ? pickerStage : undefined
   const listView = layer === 'list'
   const emptyTrip = places?.length === 0
   const tip = layer === 'connection' && !seenTips.has('connection') ? 'connection'
     : listView && uid !== trip.ownerUid && !seenTips.has('companion') ? 'companion'
     : listView && canEdit && !seenTips.has('edit') ? 'edit' : undefined
+  const tipCard = tip && <aside className="trip-tip" aria-label="快速提示">
+    <p>{tipText[tip]}</p>
+    <ActionButton variant="small" onClick={() => setSeenTips(dismissTip(seenTips, tip))}>知道了</ActionButton>
+  </aside>
   useLayoutEffect(() => {
     const body = panel.current?.querySelector('.trip-panel-scroll')
     if (body) body.scrollTop = 0
@@ -305,11 +314,9 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
       {notice && <p role="status">{notice}</p>}
       {[error, placeError, routes.error].filter(Boolean).map(text => <p role="alert" key={text}>{text}</p>)}
       {message && <p role="status">{message}</p>}
+      {shownPlaceId && shownPlaceId === relocatedPlaceId && <p role="status">已更新位置</p>}
       {routes.message && <p role="status">{routes.message}</p>}
-      {tip && <aside className="trip-tip" aria-label="快速提示">
-        <p>{tipText[tip]}</p>
-        <ActionButton variant="small" onClick={() => setSeenTips(dismissTip(seenTips, tip))}>知道了</ActionButton>
-      </aside>}
+      {listView && tipCard}
       {mapsOpen && <Suspense fallback={<p>正在開啟離線地圖…</p>}><OfflineMaps trip={trip} uid={uid} onMap close={() => setMapsOpen(false)} /></Suspense>}
       {prepareOpen && <div hidden={mapsOpen}><Suspense fallback={<p>正在開啟準備離線…</p>}><PrepareOffline tripId={trip.id}
         owner={uid === trip.ownerUid} online={online} close={() => setPrepareOpen(false)} openMaps={() => setMapsOpen(true)} /></Suspense></div>}
@@ -351,7 +358,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
         </section>}
         {leg && from && to && !startId && <ConnectionPanel key={leg.id} routes={routes} leg={leg}
           from={from} to={to} fallbackTimezone={trip.timezone} editable={canEdit} online={online}
-          close={closeConnection} backLabel={place ? '返回地點詳情' : '返回地點清單'}
+          close={closeConnection} backLabel={place ? '返回地點詳情' : '返回地點清單'} tip={tip === 'connection' ? tipCard : undefined}
           sketch={option => { setPanelHeight('half'); setSketch({ legId: leg.id, option }) }} />}
         {layer === 'place' && place && <PlaceDetails key={place.id} place={place} days={days} editable={canEdit} online={online} move={move}
           edit={() => setMode('edit')} relocate={() => networkAction(() => { setPickerStage('adjust'); setMode('relocate') })}

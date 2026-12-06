@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Segment } from '../model'
 import type { PlaceEntry } from '../places/data'
 import { legId, type LegEntry, type OptionEntry } from './data'
@@ -122,10 +122,10 @@ function TransitResults({ results, replacing, editable, toggle, toggleVariants, 
   </section>
 }
 
-export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online, sketch, close, backLabel }: {
+export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, editable, online, sketch, close, backLabel, tip }: {
   routes: Routes; leg: LegEntry; from: PlaceEntry; to: PlaceEntry; fallbackTimezone: string; editable: boolean; online: boolean;
   sketch: (option?: OptionEntry) => void;
-  close: () => void; backLabel: string;
+  close: () => void; backLabel: string; tip?: ReactNode;
 }) {
   const options = routes.optionsFor(leg.id)
   const invalid = routes.invalidFor(leg.id)
@@ -165,6 +165,7 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
           if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
         }}>刪除連線</button>
       </MoreMenu>} />
+    {tip}
     {routeNeedsRefresh(leg, options, from, to) && <WarningLine>{relocationHint}</WarningLine>}
     {showDraft && <div className="inline-item route-meta">
       <span>{leg.draftKind === 'walk' && '🚶 '}{draftLabel(leg, from, to)}

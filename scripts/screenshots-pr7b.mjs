@@ -10,6 +10,7 @@ import { encodePolyline } from '../src/legs/polyline.ts'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
+// Use --only=file.png,other.png to run the checks and capture selected files.
 const origin = 'http://localhost:5173'
 const output = 'docs/screenshots/pr7b/'
 const projectId = 'demo-travel-map'
@@ -17,9 +18,11 @@ const tripId = `pr7b-${randomUUID()}`
 const archiveId = `${tripId}-archive`
 const emptyId = `${tripId}-empty`
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
-const bytes = await readFile(process.argv[2] || 'dist-tiles/salzburg.pmtiles')
-const baselineRoot = process.argv[3]?.startsWith('--') ? undefined : process.argv[3]
-const stage = process.argv.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
+const args = process.argv.slice(2)
+const [basemapPath = 'dist-tiles/salzburg.pmtiles', baselineRoot] = args.filter(arg => !arg.startsWith('--'))
+const bytes = await readFile(basemapPath)
+const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
+const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
 const basemap = new PMTiles(new FileSource(new File([bytes], 'pr7b-fixture.pmtiles')))
@@ -211,13 +214,36 @@ async function verifyPlaces(page, context, screenshot, iphone) {
   await screenshot('transit-results')
   await choose('返回連線').click()
   await choose('手動描線').click()
-  await page.locator('.sketch-top').waitFor()
+  const sketchTop = page.locator('.sketch-top')
+  await sketchTop.waitFor()
+  if (!iphone) {
+    assert.equal((await sketchTop.boundingBox()).width, 340)
+    const layout = await sketchTop.evaluate(bar => {
+      const cancel = bar.querySelector('button')
+      const title = bar.querySelector('h2')
+      const original = title.textContent
+      title.textContent = original.repeat(10)
+      try {
+        const range = document.createRange()
+        range.selectNodeContents(cancel)
+        const style = getComputedStyle(title)
+        return {
+          cancelLines: new Set([...range.getClientRects()].map(rect => rect.top)).size,
+          cancelFits: cancel.scrollWidth <= cancel.clientWidth,
+          titleTruncates: title.scrollWidth > title.clientWidth && style.textOverflow === 'ellipsis' && style.overflowX === 'hidden',
+        }
+      } finally {
+        title.textContent = original
+      }
+    })
+    assert.deepEqual(layout, { cancelLines: 1, cancelFits: true, titleTruncates: true })
+  }
   await screenshot('sketch')
   await page.locator('.route-sketch').getByRole('button', { name: '完成', exact: true }).click()
   await page.getByRole('dialog', { name: '新增手動方案' }).waitFor()
   await screenshot('sketch-option')
   await choose('返回描線').click()
-  await page.locator('.sketch-top').getByRole('button', { name: '取消' }).click()
+  await sketchTop.getByRole('button', { name: '取消' }).click()
   await choose('返回地點詳情').click()
   await page.getByLabel('地點選單').click()
   await choose('重新定位').click()
@@ -229,15 +255,18 @@ async function verifyPlaces(page, context, screenshot, iphone) {
   await page.mouse.up()
   await screenshot('relocate-adjust')
   await page.locator('.place-search').getByRole('button', { name: '完成', exact: true }).click()
-  await page.getByText('已更新位置', { exact: true }).waitFor()
+  const savedLocation = page.getByText('已更新位置', { exact: true })
+  await savedLocation.waitFor()
   assert.equal(reverseCalls, 0, 'Direct relocation must save without reverse geocoding')
   await page.getByRole('button', { name: /編輯資訊/ }).click()
   await page.getByLabel('名稱', { exact: true }).waitFor()
+  assert.equal(await savedLocation.count(), 0, 'Relocation status must clear when opening the place form')
   await screenshot('place-form')
   await choose('住宿').click()
   assert.equal(await page.getByLabel('預計時間').count(), 0)
   await screenshot('lodging-form')
   await choose('取消').click()
+  assert.equal(await savedLocation.count(), 0, 'Returning to the detail panel must not restore the status')
   await choose('返回地點清單').click()
   await choose('新增地點').click()
   const search = page.getByRole('searchbox')
@@ -305,6 +334,8 @@ async function verifySettings(page, context, screenshot, iphone) {
   await page.getByText('guide-owner@example.invalid · Google').waitFor()
   await button('大').click()
   assert.equal(await page.locator('.font-preview strong').evaluate(element => getComputedStyle(element).fontSize), '22px')
+  await Promise.all(['手機上的資料', '雲端用量'].map(name => page.getByRole('heading', { name, exact: true }).waitFor()))
+  await page.getByText('正在確認未同步的變更…', { exact: true }).waitFor({ state: 'hidden' })
   await screenshot('account')
   await button('標準').click()
   await settings()
@@ -444,6 +475,8 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
   await open('全部')
   await page.getByRole('button', { name: /流光書屋/ }).first().click()
   await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()
+  assert.equal(await page.locator('.route-panel > .ui-top-bar + .trip-tip ~ .route-options').count(), 1,
+    'Connection tip must appear between the header and the options')
   await currentTip('點方案可看乘車細節', 'tip-connection')
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('travel-map:tips-seen'))),
     ['companion', 'edit', 'connection'])
@@ -505,7 +538,10 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
   page.setDefaultTimeout(12_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  const screenshot = name => page.screenshot({ path: `${output}${stage}-${name}-${device}.png` })
+  const screenshot = async name => {
+    const filename = `${stage}-${name}-${device}.png`
+    if (!only || only.includes(filename)) await page.screenshot({ path: output + filename })
+  }
   let transitCalls = 0
   try {
     if (iphone) await context.addInitScript(() => {

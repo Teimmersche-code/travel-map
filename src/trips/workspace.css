@@ -22,7 +22,10 @@
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 12px var(--shadow);
 }
 .trip-header.is-editing { background: var(--sand); }
-.trip-header h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trip-header h1, .sketch-top h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trip-workspace .sketch-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sketch-top .ui-top-bar-title { justify-self: stretch; }
+.sketch-top > .ui-button { white-space: nowrap; }
 .trip-header .ui-fine-print { display: grid; line-height: 1.25; margin-top: .2rem; }
 .trip-header .ui-fine-print strong { color: var(--ink); }
 .trip-header-actions { display: flex; align-items: center; }
@@ -192,7 +195,6 @@
   .trip-workspace:is([data-tool=search], [data-tool=form]) .trip-panel { padding-top: var(--safe-top); border-radius: 0; }
   .trip-workspace[data-map-tool] { --panel-height: min(calc(316px + var(--safe-bottom)), 46dvh); }
   .trip-workspace[data-tool=sketch] { --panel-height: min(calc(188px + var(--safe-bottom)), 38dvh); }
-  .trip-workspace .sketch-top { grid-template-columns: auto minmax(0, 1fr) auto; }
   .adjust-sidebar-help { display: none; }
   .adjust-map-help {
     display: block; position: absolute; z-index: 3; top: calc(var(--safe-top) + 10px); left: 50%; width: max-content;
