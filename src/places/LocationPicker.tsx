@@ -1,5 +1,6 @@
 import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatDistance } from '../legs/route-view'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
@@ -224,8 +225,12 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
     setError('')
   }
 
-  if (adjusting) return <section className="place-search">
-    <p>拖動地圖，將正確位置移到準星下方。</p>
+  if (adjusting) {
+    const instruction = '拖動地圖，將正確位置移到準星下方。'
+    const workspace = map?.getContainer().closest('.trip-workspace')
+    return <section className="place-search">
+    {workspace && createPortal(<p className="adjust-map-help">{instruction}</p>, workspace)}
+    <p className="adjust-sidebar-help">{instruction}</p>
     {map && <p>距原位置 {adjustmentDistance}</p>}
     <div className="map-crosshair" aria-hidden="true" />
     <div className="buttons"><ActionButton onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</ActionButton>
@@ -236,7 +241,8 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
       reselect()
     }}>改用搜尋或網址</button>}
     {directAdjustment && !online && <small>需要網路</small>}
-  </section>
+    </section>
+  }
   if (pin) {
     const warn = pin.precision === '街道' || pin.precision === '區域' || pin.precision === '地圖中心' ||
       pin.source === 'Google Maps 網址（地址定位）'

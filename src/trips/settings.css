@@ -1,4 +1,8 @@
-.settings-sheet { gap: .8rem; }
+.settings-sheet {
+  --settings-content-width: 560px;
+  gap: .8rem;
+  padding-inline: max(1.25rem, calc((100% - var(--settings-content-width)) / 2));
+}
 .settings-sheet > .page-topbar, .settings-sheet .ui-top-bar, .offline-maps .ui-top-bar { border: 0; }
 .sheet .ui-top-bar { display: grid; }
 .sheet .ui-top-bar-title :is(h1, h2) { margin: 0; font-size: var(--text-title); }

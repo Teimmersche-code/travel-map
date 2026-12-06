@@ -357,6 +357,43 @@ async function verifySettings(page, context, screenshot, iphone) {
   await screenshot('account-invite')
 }
 
+async function verifyRotation(page, screenshot) {
+  const map = page.locator('.trip-map')
+  const panel = page.locator('.trip-panel')
+  const open = name => page.getByRole('button', { name, exact: true }).click()
+  await page.locator('.place-row').filter({ hasText: '流光書屋' }).click()
+  await page.getByRole('heading', { name: '流光書屋', exact: true }).waitFor()
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.waitForTimeout(600)
+  assert.equal((await map.boundingBox()).x, 0)
+  assert.equal(await panel.getAttribute('data-layer'), 'place')
+  await screenshot('ipad-portrait')
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await page.waitForTimeout(600)
+  assert.equal((await map.boundingBox()).x, 340)
+  assert.equal((await panel.boundingBox()).width, 340)
+  assert.equal(await panel.getAttribute('data-layer'), 'place')
+  await screenshot('ipad-landscape')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open('返回地點清單')
+  await open('編輯行程內容')
+  await open('新增地點')
+  const search = page.getByRole('searchbox')
+  await search.waitFor()
+  assert.equal((await panel.boundingBox()).width, 340)
+  await screenshot('search-sidebar')
+  await search.fill('https://www.google.com/maps/@47.8002,13.0462,17z')
+  await open('搜尋')
+  await page.getByRole('button', { name: '確認位置', exact: true }).waitFor()
+  assert.equal((await map.boundingBox()).height, 900)
+  await page.waitForTimeout(450)
+  await screenshot('confirm-sidebar')
+  await open('微調位置')
+  await page.locator('.adjust-sidebar-help').waitFor()
+  assert.equal((await map.boundingBox()).width, 1100)
+  await screenshot('adjust-sidebar')
+}
+
 async function verify(browser, serverOrigin, device) {
   const iphone = device === 'iphone'
   const context = await browser.newContext({
@@ -435,6 +472,12 @@ async function verify(browser, serverOrigin, device) {
       await verifyPlaces(page, context, screenshot, iphone)
       assert.deepEqual(errors, [])
       console.log(device, 'place and connection flows passed')
+      return
+    }
+    if (stage === 'f') {
+      await verifyRotation(page, screenshot)
+      assert.deepEqual(errors, [])
+      console.log('iPad orientation and desktop map tools passed')
       return
     }
     await edit.waitFor()
@@ -603,7 +646,7 @@ try {
   await seed()
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  for (const device of ['iphone', 'desktop']) await verify(browser, origin, device)
+  for (const device of stage === 'f' ? ['desktop'] : ['iphone', 'desktop']) await verify(browser, origin, device)
 } finally {
   await browser?.close()
   await env.cleanup()

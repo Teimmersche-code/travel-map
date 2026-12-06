@@ -155,6 +155,7 @@ body:has(.install-hint) .trip-workspace { --route-top: calc(var(--safe-top) + 12
 .place-search .location-attribution { margin-block-start: 0; }
 .trip-workspace[data-tool=confirm] .place-search .ui-top-bar-title h2 { margin: 0; }
 .trip-workspace[data-tool=adjust] .place-search > p:first-child { color: var(--muted); font-size: var(--text-small); }
+.adjust-map-help { display: none; }
 .trip-workspace .adjustment-origin { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .trip-panel button.route-option-toggle { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; border: 0; padding-inline: 0; text-align: start; }
 .route-primary-badge, .route-slower { background: var(--sand); color: var(--ink); border-radius: .4rem; padding: .12rem .4rem; }
@@ -186,6 +187,13 @@ body:has(.install-hint) .trip-workspace { --route-top: calc(var(--safe-top) + 12
   .trip-workspace[data-map-tool] { --panel-height: min(calc(316px + var(--safe-bottom)), 46dvh); }
   .trip-workspace[data-tool=sketch] { --panel-height: min(calc(188px + var(--safe-bottom)), 38dvh); }
   .trip-workspace .sketch-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .adjust-sidebar-help { display: none; }
+  .adjust-map-help {
+    display: block; position: absolute; z-index: 3; top: calc(var(--safe-top) + 10px); left: 50%; width: max-content;
+    max-width: calc(100% - 1.5rem); transform: translateX(-50%); text-align: center; margin: 0; padding: .35rem .75rem;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+    font-size: var(--text-small); pointer-events: none;
+  }
   .photo-step.ui-button { display: none; }
 }
 @media (max-height: 440px) and (max-width: 899px) and (orientation: landscape) {
