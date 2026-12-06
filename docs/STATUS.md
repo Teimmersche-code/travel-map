@@ -598,6 +598,13 @@ const firebaseConfig = {
   - `npm run build`、App 113/113、Worker 20/20 通過。Chrome 以電腦與 iPhone 尺寸搭配本機 Emulator 驗證，重新定位仍送出 0 次反查請求。Firestore Rules 測試依本次修正範圍未重跑。
   - 重拍：`c-sketch-desktop.png`、`c-sketch-option-desktop.png`、`g-tip-connection-iphone.png`、`g-tip-connection-desktop.png`、`c-place-form-iphone.png`、`c-place-form-desktop.png`、`e-account-iphone.png`、`e-account-desktop.png`。[截圖目錄](screenshots/pr7b/)
 
+- 2026-12-06：PR 7b 修正 1（`e8d3d5a`，發布來源 `b32908f`）依擁有者核准部署至 `travel-map-ba5ce`。Firebase Hosting 正式版本 `8fb0336e452f8501`，Firestore Rules 已發布，規則集 `70a2464e-1647-4268-b0b2-1c120f86e0ae`。
+  - 部署前通過 `npm run build`、App 113/113、Worker 20/20、Rules Emulator 39/39。從正式站完整下載三份離線檔，建置後複製原檔到 `dist/tiles/` 並核對長度與 SHA-256。
+  - 部署後重新完整下載，三檔均為 HTTP 200，長度與 SHA-256 和部署前一致，兩份 PMTiles 檔頭均確認為 v3。另核對正式站的 HTML、服務工作執行緒、主程式與帳號儲存模組皆符合發布包。
+  - `manifest.json`（452 bytes）SHA-256 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - `salzburg.pmtiles`（10,086,006 bytes）SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+  - `berchtesgaden.pmtiles`（4,641,048 bytes）SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
