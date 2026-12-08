@@ -693,6 +693,13 @@ const firebaseConfig = {
   7. 🔧 7 原本選取時清空打字建議，返回時清空正式結果，並保留確認位置的縮放。保留三類搜尋清單、捲動位置與確認前的地圖中心和縮放。有結果時返回不聚焦。Playwright 驗證 Photon 建議、正式搜尋、地址定位、微調取消再返回，攔截計數確認返回增加 0 次請求。再次主動搜尋使用原 `viewbox`。截圖 `fix2-search-results-390.png`、`fix2-location-confirm-390.png`、`fix2-search-return-390.png`，返回前後的清單截圖一致。
   - `npm run build`、App 113/113、Worker 20/20 通過。`node scripts/screenshots-pr7b.mjs --stage=fix2` 與階段 C、F 回歸通過，涵蓋手機與電腦地點、照片與交通操作，以及 iPad 旋轉。Firestore Rules 無修改，本次未重跑 Rules 套件。等待 Claude 確認與擁有者核准部署。
 
+- 2026-12-08 21:19:36（臺北時間）依擁有者核准部署 PR 7b 修正 2（PR #13）。發布來源為 `pr7b-layout` 的 `dab7f03`，與 Claude 確認的 `85c7ea4` 之間只有 `docs/STATUS.md` 差異。以 `firebase use` 與 `firebase projects:list` 確認 `travel-map-ba5ce`，只部署 Firebase Hosting。以 `firebase hosting:channel:list --json` 確認正式頻道版本為 `a0edc9acc6827f1f`。
+  - 部署前 `npm run build` 與 `npm test`（113/113）通過。將正式站下載的 `manifest.json`、`salzburg.pmtiles` 與 `berchtesgaden.pmtiles` 原檔放入 `dist/tiles/`，核對長度與 SHA-256。部署後再從 `/tiles/` 完整下載，三檔均為 HTTP 200，長度與 SHA-256 全數相同，兩份地圖的檔頭均確認為 PMTiles v3。
+  - `manifest.json`（452 bytes）SHA-256 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - `salzburg.pmtiles`（10,086,006 bytes）SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+  - `berchtesgaden.pmtiles`（4,641,048 bytes）SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+  - 正式站首頁（`/`）、主程式（`index-BflYXoLv.js`）、兩份 CSS（`index-isiSUhA9.css`、`TravelMap-DNVN2dqC.css`）與 Service Worker（`/sw.js`）均為 HTTP 200，長度與 SHA-256 逐檔符合本機建置。等待擁有者在 iPhone 主畫面 App 續測，PR #13 尚未合併。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
