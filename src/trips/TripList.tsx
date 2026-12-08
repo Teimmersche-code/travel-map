@@ -11,7 +11,7 @@ import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
-import { ActionButton, MoreMenu, TopBar } from '../ui/controls'
+import { ActionButton, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 
 export function dateRange(trip: TripEntry) {
   if (trip.startDate && trip.endDate && trip.startDate !== trip.endDate) return trip.startDate + ' 至 ' + trip.endDate
@@ -48,7 +48,7 @@ function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: M
     </a></li>
   })}</ul>
 }
-function MembersTrips({ user }: { user: User }) {
+function MembersTrips({ user, restoreError }: { user: User; restoreError?: string }) {
   const [rows, setRows] = useState<TripEntry[]>()
   const [installed, setInstalled] = useState<Map<string, StoredRegion>>()
   const [error, setError] = useState(false)
@@ -72,7 +72,7 @@ function MembersTrips({ user }: { user: User }) {
     || (a.startDate ?? a.endDate ?? '').localeCompare(b.startDate ?? b.endDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
   const active = sorted?.filter(trip => trip.status === 'active') ?? []
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
-  if (creating) return <TripForm cancel={() => setCreating(false)} save={async details => {
+  if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details)
     location.assign('/trips/' + ref.id + '/settings')
   }} />
@@ -88,6 +88,7 @@ function MembersTrips({ user }: { user: User }) {
       </MoreMenu></div>} />
   return <InviteEntry trigger={invite => <>
     {canAdd ? <TripImport user={user} online={online}>{(pick, importing) => header(invite, pick, importing)}</TripImport> : header(invite)}
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="status">正在重新連線…</p>}
     {!sorted ? <p role="status">正在讀取行程…</p>
@@ -107,8 +108,8 @@ function MembersTrips({ user }: { user: User }) {
     </details>}
   </>} />
 }
-export function TripList({ user }: { user: User | null }) {
-  return user ? <MembersTrips key={user.uid} user={user} /> : <div className="login-page">
-    <h1>GuideMap</h1><AccountActions user={null}><InviteEntry /></AccountActions>
+export function TripList({ user, restoreError }: { user: User | null; restoreError?: string }) {
+  return user ? <MembersTrips key={user.uid} user={user} restoreError={restoreError} /> : <div className="login-page">
+    <h1>GuideMap</h1><AccountActions user={null} restoreError={restoreError}><InviteEntry /></AccountActions>
   </div>
 }

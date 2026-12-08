@@ -7,6 +7,7 @@ import { preview } from 'vite'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { Bytes, doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { encodePolyline } from '../src/legs/polyline.ts'
+import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
@@ -43,8 +44,9 @@ async function googleFixture() {
   return authEmulator('accounts:signInWithIdp', { requestUri: origin, returnSecureToken: true,
     postBody: new URLSearchParams({ providerId: 'google.com', id_token: JSON.stringify({ sub: rawId, email, email_verified: true, name: displayName }) }).toString() })
 }
-const auth = stage === 'e' || stage === 'g' ? await googleFixture() : await anonymous()
-const guest = stage === 'e' || stage === 'g' ? await anonymous() : undefined
+const useGoogleFixture = ['e', 'g', 'fix2'].includes(stage)
+const auth = useGoogleFixture ? await googleFixture() : await anonymous()
+const guest = useGoogleFixture ? await anonymous() : undefined
 const uid = auth.localId
 assert.ok(uid, 'Auth Emulator sign-up failed')
 const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } })
@@ -63,7 +65,7 @@ async function seed() {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
       batch.set(doc(db, `trips/${tripId}-current`), { ...trip, name: '月港週末', startDate: today, endDate: today, offlineRegions: [], countries: [] })
     }
-    if (stage === 'g') {
+    if (stage === 'g' || stage === 'fix2') {
       batch.set(doc(db, `trips/${emptyId}`), { ...trip, name: '雲港新旅程', startDate: null, endDate: null })
       batch.set(doc(db, `trips/${tripId}/days/empty`), { title: '空白的一天', date: null, color: '#416255', order: 3 })
     }
@@ -135,17 +137,7 @@ async function swipe(cdp, x, y, endY) {
   await dispatch('touchEnd', [])
 }
 
-async function verifyPlaces(page, context, screenshot, iphone) {
-  let reverseCalls = 0
-  const jsonHeaders = { 'access-control-allow-origin': '*' }
-  const point = { lat: '47.8002', lon: '13.0462', name: 'Sternenhalle', display_name: '星港測試街 12', category: 'tourism', type: 'museum' }
-  await context.route('**/nominatim/search?**', route => route.fulfill({ headers: jsonHeaders, json: [point] }))
-  await context.route('**/nominatim/reverse?**', route => {
-    reverseCalls++
-    return route.fulfill({ headers: jsonHeaders, json: point })
-  })
-  await context.route('https://photon.komoot.io/api/**', route => route.fulfill({ headers: jsonHeaders,
-    json: { features: [{ geometry: { coordinates: [+point.lon, +point.lat] }, properties: { name: point.name, 'name:zh-Hant': '星光展館' } }] } }))
+async function seedPhotos(page) {
   const photos = await page.evaluate(() => ['#efe0bd', '#d1e2e7'].map((sky, index) => {
     const canvas = document.createElement('canvas')
     canvas.width = 640; canvas.height = 480
@@ -165,6 +157,20 @@ async function verifyPlaces(page, context, screenshot, iphone) {
     })
     await batch.commit()
   })
+}
+
+async function verifyPlaces(page, context, screenshot, iphone) {
+  let reverseCalls = 0
+  const jsonHeaders = { 'access-control-allow-origin': '*' }
+  const point = { lat: '47.8002', lon: '13.0462', name: 'Sternenhalle', display_name: '星港測試街 12', category: 'tourism', type: 'museum' }
+  await context.route('**/nominatim/search?**', route => route.fulfill({ headers: jsonHeaders, json: [point] }))
+  await context.route('**/nominatim/reverse?**', route => {
+    reverseCalls++
+    return route.fulfill({ headers: jsonHeaders, json: point })
+  })
+  await context.route('https://photon.komoot.io/api/**', route => route.fulfill({ headers: jsonHeaders,
+    json: { features: [{ geometry: { coordinates: [+point.lon, +point.lat] }, properties: { name: point.name, 'name:zh-Hant': '星光展館' } }] } }))
+  await seedPhotos(page)
   const openPlace = () => page.locator('.place-row').filter({ hasText: '流光書屋' }).click()
   const fillPanel = async () => {
     if (iphone && await page.locator('.trip-workspace').getAttribute('data-panel-height') === 'half') await page.locator('.panel-grip').click()
@@ -526,11 +532,12 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
 }
 
 async function verify(browser, serverOrigin, device, emptyOwner = false) {
-  const iphone = device === 'iphone'
+  const fix2Width = stage === 'fix2' ? Number(device) : undefined
+  const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
-    viewport: iphone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    viewport: iphone ? { width: fix2Width ?? 390, height: 844 } : { width: 1440, height: 900 },
     deviceScaleFactor: iphone ? 3 : 1, isMobile: iphone, hasTouch: iphone, reducedMotion: 'reduce', serviceWorkers: 'block',
-    userAgent: iphone && stage === 'g'
+    userAgent: iphone && (stage === 'g' || stage === 'fix2')
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
       : undefined,
   })
@@ -540,6 +547,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
   page.on('pageerror', error => errors.push(error.message))
   const screenshot = async name => {
     const filename = `${stage}-${name}-${device}.png`
+    if (stage === 'fix2' && (fix2Width === 375 || fix2Width === 320 && !['trip-create', 'day-create', 'place-form', 'lodging-form'].includes(name))) return
     if (!only || only.includes(filename)) await page.screenshot({ path: output + filename })
   }
   let transitCalls = 0
@@ -548,6 +556,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
       Object.defineProperty(navigator, 'standalone', { value: new URL(location.href).searchParams.get('browser') !== '1' })
       document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--safe-top', '47px')
+        document.documentElement.style.setProperty('--screen-safe-top', '47px')
         document.documentElement.style.setProperty('--safe-bottom', '34px')
       })
     })
@@ -574,6 +583,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix2Width) {
+      await verifyFix2({ page, context, screenshot, origin, tripId, emptyId, width: fix2Width, seedPhotos, env,
+        signIn: (invited = false) => signIn(page, invited ? guest : auth) })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (stage === 'e') {
       await verifySettings(page, context, screenshot, iphone)
       assert.deepEqual(errors, [])
@@ -796,7 +811,7 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
+  const devices = stage === 'fix2' ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
   await seed()
   for (const device of devices) await verify(browser, origin, device)

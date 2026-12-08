@@ -44,7 +44,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
 }
 
 const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟 GuideMap。'
-export function Join({ invitation, user }: { invitation: Invitation, user: User | null }) {
+export function Join({ invitation, user, restoreError }: { invitation: Invitation, user: User | null, restoreError?: string }) {
   const online = useOnline()
   const standalone = isStandalone()
   const [name, setName] = useState(user?.displayName?.slice(0, 60) ?? '')
@@ -78,7 +78,7 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
     <a className="action" href={'/trips/' + invitation.tripId}>開啟行程</a></>
   return <>
     <h1>加入行程</h1>
-    {!user && <AccountActions user={null} />}
+    {user ? restoreError && <WarningLine>{restoreError}</WarningLine> : <AccountActions user={null} restoreError={restoreError} />}
     {!google && <section><h2>只用邀請碼加入</h2>
       <p>不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。</p>
       {!standalone && <><p>{install}在首頁點「我有邀請碼」。</p>

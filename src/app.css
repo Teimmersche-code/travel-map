@@ -13,6 +13,8 @@ body {
   overflow: hidden;
 }
 
+:root[data-standalone], :root[data-standalone] :is(body, #root) { height: var(--app-height); }
+
 .grecaptcha-badge { visibility: hidden !important; }
 
 .map .maplibregl-ctrl-bottom-right {
@@ -31,7 +33,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, calc((100% - 36rem) / 2)) max(1.5rem, env(safe-area-inset-bottom));
+  padding: calc(max(1rem, var(--screen-safe-top)) + var(--top-clear)) max(1.25rem, calc((100% - 36rem) / 2)) max(1.5rem, var(--safe-bottom));
 }
 .sheet header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .sheet h1 { font-size: var(--text-title); margin: 1.2em 0 .5em; }
@@ -69,7 +71,7 @@ body {
 .account-footer p { margin: 0; }
 .account-footer a { display: inline-block; padding-block: .35rem; }
 .invite-entry > button { width: 100%; }
-.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+.dates { display: grid; gap: .75rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .members, .trip-list { padding: 0; margin: .75rem 0; list-style: none; }
 .trip-list li { margin-bottom: .75rem; }
@@ -84,7 +86,7 @@ body {
 .sheet button.danger { color: var(--danger); border-color: var(--danger); margin-top: 2rem; }
 .map-nav { position: absolute; left: max(1rem, env(safe-area-inset-left)); bottom: calc(2rem + env(safe-area-inset-bottom)); display: flex; gap: 2px; }
 .map-nav a { align-content: center; min-height: 44px; padding-inline: 1rem; background: var(--ink); color: var(--surface); text-decoration: none; font: inherit; }
-.visit-error { position: fixed; top: env(safe-area-inset-top); z-index: 2; padding: .5rem; background: var(--surface); }
+.visit-error { position: fixed; top: calc(var(--screen-safe-top) + var(--top-clear)); z-index: 2; padding: .5rem; background: var(--surface); }
 
 .trip-panel header:not(.ui-top-bar) { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .trip-panel h1 { flex: 1 1 7rem; margin: 0; font-size: var(--text-title); }
@@ -122,6 +124,26 @@ body {
 .place-search details { margin-top: .65rem; }
 .place-search summary, .map-link { display: inline-flex; min-height: 44px; align-items: center; cursor: pointer; }
 .place-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.dates, .place-field-grid:has(.date-time-field) {
+  /* Reserve space for the native value and picker icon beside the clear button. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.date-time-field { display: grid; gap: .25rem; min-width: 0; }
+.sheet .date-time-field, .trip-panel .date-time-field { gap: .6rem; }
+.date-time-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: .25rem; }
+.date-time-row:has(button) { grid-template-columns: minmax(0, 1fr) auto; }
+:root .date-time-row input:is([type=date], [type=time]) {
+  display: block; box-sizing: border-box; width: auto; min-width: 0; max-width: 100%; height: 44px;
+}
+:root .sheet .date-time-row input { height: 46px; }
+:root .date-time-row .clear-date-time {
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent;
+  color: var(--muted); font-size: var(--text-small); text-decoration: underline;
+}
+@supports (-webkit-touch-callout: none) {
+  .date-time-row input:is([type=date], [type=time]) { appearance: none; }
+  .date-time-row input::-webkit-date-and-time-value { margin: 0; min-width: 0; text-align: left; }
+}
 .place-form fieldset { display: grid; gap: .55rem; min-width: 0; margin: 0; padding: .6rem; border: 1px solid var(--line); }
 .place-link { display: grid; gap: .4rem; }
 .place-groups { padding-block: .35rem .5rem; }
@@ -176,17 +198,18 @@ body {
   position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
   margin: 0; padding: 0; border: 0; color: var(--surface); background: var(--ink);
 }
+:root[data-standalone] .photo-viewer { inset: 0 0 auto; height: var(--app-height); }
 .photo-viewer-layout {
   box-sizing: border-box; display: grid; grid-template-rows: auto minmax(100px, 1fr) auto;
   min-height: 100%; height: 100%;
-  padding: max(.55rem, env(safe-area-inset-top)) max(.8rem, env(safe-area-inset-right))
-    max(.65rem, env(safe-area-inset-bottom)) max(.8rem, env(safe-area-inset-left));
+  padding: calc(max(.55rem, var(--screen-safe-top)) + var(--top-clear)) max(.8rem, env(safe-area-inset-right))
+    max(.65rem, var(--safe-bottom)) max(.8rem, env(safe-area-inset-left));
 }
 .photo-viewer-image { position: relative; min-width: 0; min-height: 0; touch-action: pan-y; }
 .photo-viewer-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .photo-viewer-footer { width: min(100%, 32rem); justify-self: center; padding-top: .45rem; }
 .photo-viewer-footer label { display: grid; gap: .2rem; margin: .3rem 0; }
-.photo-viewer-footer textarea { width: 100%; min-height: 44px; background: var(--surface); color: var(--ink); }
+.photo-viewer-footer textarea { box-sizing: border-box; width: 100%; min-height: 44px; background: var(--surface); color: var(--ink); }
 .photo-viewer-footer p { margin: .4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .photo-viewer-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .photo-viewer button:disabled { opacity: .55; }
@@ -255,6 +278,6 @@ body {
   background: var(--surface); border-bottom: 1px solid var(--line);
   color: var(--muted); font-size: var(--text-small); text-align: center;
 }
-.install-content { --safe-top: 0px; min-height: 0; }
-.write-notices { position: fixed; top: env(safe-area-inset-top, 0); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
+.install-content { --safe-top: 0px; --content-top: 0px; min-height: 0; }
+.write-notices { position: fixed; top: calc(var(--screen-safe-top) + var(--top-clear)); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
 .write-notices > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem; background: var(--sand); color: var(--ink); overflow-wrap: anywhere; }

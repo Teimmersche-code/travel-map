@@ -10,7 +10,7 @@ import { TripList } from './trips/TripList'
 import { TravelMap, TripScreen } from './trips/TripScreen'
 import { ShellHeader } from './trips/ui'
 import { initFontSize } from './ui/font-size'
-import { GroupCard } from './ui/controls'
+import { GroupCard, WarningLine } from './ui/controls'
 import './app.css'
 import './trips/workspace.css'
 import './trips/settings.css'
@@ -31,18 +31,18 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   if (path === '/map' || (path === '/' && location.hash.startsWith('#map='))) {
     return <div className="standalone-map"><Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense><PageDiagnostics /></div>
   }
-  if (trip && account.ready) return <>{account.error && <p className="visit-error" role="alert">{account.error}</p>}
-    <TripScreen user={user} id={trip[1]} settings={!!trip[2]} /></>
+  if (trip && account.ready) return <TripScreen user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
   return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
-    {account.error && <p role="alert">{account.error}</p>}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
-      : path === '/settings' ? <>{user ? <AccountProfile user={user} /> : <><h1>帳號設定</h1><AccountActions user={null} /></>}
+      : path === '/settings' ? <>{user ? <AccountProfile user={user} restoreError={account.error} /> :
+        <><h1>帳號設定</h1><AccountActions user={null} restoreError={account.error} /></>}
         {user && <Suspense fallback={null}><AccountStorage key={user.uid} user={user} /></Suspense>}
         {user && <GroupCard><AccountActions user={user} part="sign-out" /></GroupCard>}
         <AccountFooter showDiagnosticSwitch={!!user} /></>
-      : incoming ? <Join invitation={incoming} user={user} />
-      : path === '/' ? <TripList user={user} />
-      : <><h1>無法開啟連結</h1><p>請確認網址是否完整，或回到我的行程。</p></>}
+      : incoming ? <Join invitation={incoming} user={user} restoreError={account.error} />
+      : path === '/' ? <TripList user={user} restoreError={account.error} />
+      : <><h1>無法開啟連結</h1>{account.error && <WarningLine>{account.error}</WarningLine>}
+        <p>請確認網址是否完整，或回到我的行程。</p></>}
     {account.ready && !user && (path === '/' || incoming) && <AccountFooter />}
     <PageDiagnostics />
   </main>

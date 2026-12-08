@@ -75,7 +75,7 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
     const bounds = map.getContainer().getBoundingClientRect()
     const panelBounds = panel.current?.getBoundingClientRect()
     const root = panel.current?.parentElement
-    const headerBounds = root?.querySelector('.trip-header')?.getBoundingClientRect()
+    const headerBounds = root?.querySelector('.trip-heading')?.getBoundingClientRect()
     const controlBounds = root?.querySelector('.trip-route-toggle')?.getBoundingClientRect()
     const padding = panelBounds && headerBounds ? tripFitPadding(bounds, headerBounds, panelBounds, controlBounds) : undefined
     if (!target || 'route' in target) { frameMap(map, target?.route ?? items.map(item => item.place), padding); return }

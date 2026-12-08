@@ -1,12 +1,12 @@
 .trip-workspace {
   --trip-sidebar-width: 340px;
   --panel-collapsed: min(calc(88px + var(--safe-bottom)), var(--panel-full));
-  --panel-full: max(88px, calc(100dvh - var(--safe-top) - 220px));
-  --panel-half: clamp(var(--panel-collapsed), 44dvh, var(--panel-full));
+  --panel-full: max(88px, calc(var(--app-height) - var(--content-top) - 220px));
+  --panel-half: clamp(var(--panel-collapsed), calc(var(--app-height) * .44), var(--panel-full));
   --panel-snap-height: var(--panel-half);
   --panel-height: var(--panel-drag-height, var(--panel-snap-height));
   --map-credit-height: 26px;
-  --route-top: calc(var(--safe-top) + 92px);
+  --route-top: calc(var(--content-top) + 92px);
   position: relative; isolation: isolate; height: 100%; background: var(--paper);
 }
 .trip-workspace[data-panel-height=collapsed] { --panel-snap-height: var(--panel-collapsed); }
@@ -16,10 +16,16 @@
 .trip-map .maplibregl-ctrl-attrib { font-size: 11px; }
 .trip-workspace[data-map-tool] .trip-map { bottom: var(--panel-height); }
 .trip-workspace[data-map-tool] .trip-map .maplibregl-ctrl-bottom-right { bottom: 0; }
+.trip-heading, .trip-header.sketch-top {
+  position: absolute; z-index: 4; inset: calc(var(--content-top) + 8px) 10px auto;
+}
 .trip-header {
-  position: absolute; z-index: 4; inset: calc(var(--safe-top) + 8px) 10px auto;
   grid-template-columns: 44px minmax(0, 1fr) auto; padding: .4rem;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 12px var(--shadow);
+}
+.trip-heading > .ui-warning {
+  margin: .25rem 0 0; padding: .35rem .6rem; max-width: calc(100% - 52px); box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere;
 }
 .trip-header.is-editing { background: var(--sand); }
 .trip-header h1, .sketch-top h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -79,7 +85,7 @@
   font-size: var(--text-small); pointer-events: none;
 }
 .trip-status-messages {
-  max-height: max(44px, calc(100dvh - var(--panel-height) - var(--map-credit-height) - var(--route-top) - 48px));
+  max-height: max(44px, calc(var(--app-height) - var(--panel-height) - var(--map-credit-height) - var(--route-top) - 48px));
   border: 1px solid var(--line); border-radius: 10px; padding: .25rem .5rem; background: var(--surface);
   box-shadow: 0 2px 12px var(--shadow); overflow: auto; pointer-events: auto;
 }
@@ -118,10 +124,12 @@
 
 @media (min-width: 900px) and (orientation: landscape) {
   .trip-workspace {
-    --panel-height: 0px; --route-top: calc(var(--safe-top) + 12px);
+    --panel-height: 0px; --route-top: calc(var(--content-top) + 12px);
     display: grid; grid-template: auto minmax(0, 1fr) / var(--trip-sidebar-width) minmax(0, 1fr);
   }
-  .trip-header { position: relative; grid-area: 1 / 1; inset: auto; padding: .75rem .5rem; border-radius: 0; box-shadow: none; }
+  .trip-heading, .trip-header.sketch-top { position: relative; grid-area: 1 / 1; inset: auto; }
+  .trip-header { padding: .75rem .5rem; border-radius: 0; box-shadow: none; }
+  .trip-heading > .ui-warning { max-width: none; margin: .25rem .5rem; }
   .trip-date { white-space: normal; }
   .trip-map, .trip-workspace[data-map-tool] .trip-map { position: relative; inset: auto; grid-area: 1 / 2 / 3; }
   .trip-map .maplibregl-ctrl-bottom-right { bottom: var(--safe-bottom); }
@@ -131,7 +139,7 @@
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-scroll { display: block; }
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-footer { display: block; }
 }
-.trip-workspace[data-tool] > .trip-header:not(.sketch-top) { display: none; }
+.trip-workspace[data-tool] > .trip-heading { display: none; }
 .trip-workspace[data-tool] .trip-panel-scroll { padding-block: .65rem; }
 .trip-workspace[data-route-sources]:not([data-panel-height=collapsed]) .maplibregl-ctrl-attrib { visibility: hidden; }
 .trip-panel-footer .route-sources { margin: 0; }
@@ -190,14 +198,17 @@
   .trip-workspace[data-tool=sketch] .trip-panel { grid-row: 2; }
 }
 @media not all and (min-width: 900px) and (orientation: landscape) {
-  .trip-workspace:is([data-tool=search], [data-tool=form]) { --panel-height: 100dvh; }
+  .trip-workspace:is([data-tool=search], [data-tool=form]) { --panel-height: var(--app-height); }
   [data-standalone] .trip-workspace:is([data-tool=search], [data-tool=form])::before { z-index: 4; }
-  .trip-workspace:is([data-tool=search], [data-tool=form]) .trip-panel { padding-top: var(--safe-top); border-radius: 0; }
-  .trip-workspace[data-map-tool] { --panel-height: min(calc(316px + var(--safe-bottom)), 46dvh); }
-  .trip-workspace[data-tool=sketch] { --panel-height: min(calc(188px + var(--safe-bottom)), 38dvh); }
+  .trip-workspace:is([data-tool=search], [data-tool=form]) .trip-panel { padding-top: var(--content-top); border-radius: 0; }
+  :root[data-standalone] .trip-workspace:is([data-tool=search], [data-tool=form]) .trip-panel-scroll {
+    margin-bottom: max(0px, calc(var(--keyboard-space, 0px) - var(--safe-bottom)));
+  }
+  .trip-workspace[data-map-tool] { --panel-height: min(calc(316px + var(--safe-bottom)), calc(var(--app-height) * .46)); }
+  .trip-workspace[data-tool=sketch] { --panel-height: min(calc(188px + var(--safe-bottom)), calc(var(--app-height) * .38)); }
   .adjust-sidebar-help { display: none; }
   .adjust-map-help {
-    display: block; position: absolute; z-index: 3; top: calc(var(--safe-top) + 10px); left: 50%; width: max-content;
+    display: block; position: absolute; z-index: 3; top: calc(var(--content-top) + 10px); left: 50%; width: max-content;
     max-width: calc(100% - 1.5rem); transform: translateX(-50%); text-align: center; margin: 0; padding: .35rem .75rem;
     background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
     font-size: var(--text-small); pointer-events: none;

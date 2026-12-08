@@ -1,5 +1,6 @@
 import { listStored, readBlob, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { flushSync } from 'react-dom'
 import type { Map } from 'maplibre-gl'
 import { DayTabs, useDayControls, useDays, type DayFilter } from '../days/Days'
 import { offlineHint, useNetworkMessage, useOnline } from './online'
@@ -21,7 +22,7 @@ import { visibleRoutes } from '../map/route-features'
 import { PlacePhotos } from '../photos/PlacePhotos'
 import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
 import { isRegionList } from '../offline/regions'
-import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
+import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
@@ -29,14 +30,20 @@ import { dismissTip, readSeenTips, tipText } from './tips'
 
 const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
-const LocationPicker = lazy(() => import('../places/LocationPicker').then(module => ({ default: module.LocationPicker })))
+let loadedPicker: typeof import('../places/LocationPicker').LocationPicker | undefined
+async function loadPicker() {
+  const { LocationPicker } = await import('../places/LocationPicker')
+  loadedPicker = LocationPicker
+  return { default: LocationPicker }
+}
+const LazyLocationPicker = lazy(loadPicker)
 const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
 const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
 
-export function TripWorkspace({ trip, uid, MapView, notice }: {
+export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
-  notice?: string,
+  notice?: string, restoreError?: string,
 }) {
   const { days, error, pending: pendingDays } = useDays(trip.id)
   const [filter, setFilter] = useState<DayFilter>({ kind: 'all' })
@@ -45,6 +52,8 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const [location, setLocation] = useState<LocationResult>()
   const [sketch, setSketch] = useState<{ legId: string; option?: OptionEntry }>()
   const [pickerStage, setPickerStage] = useState<PickerStage>('search')
+  const pickerComponent = useRef(loadedPicker ?? LazyLocationPicker)
+  const standalone = document.documentElement.hasAttribute('data-standalone')
   const [message, setMessage] = useNetworkMessage()
   const [relocatedPlaceId, setRelocatedPlaceId] = useState<string>()
   const [places, setPlaces] = useState<PlaceEntry[]>()
@@ -79,6 +88,16 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const [prepareOpen, setPrepareOpen] = useState(false)
   const editable = trip.status === 'active'
   const canEdit = editable && editMode
+  useEffect(() => {
+    if (!standalone || !editable || loadedPicker) return
+    const preload = () => { void loadPicker().catch(() => {}) }
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(preload, { timeout: 500 })
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = window.setTimeout(preload, 0)
+    return () => window.clearTimeout(timer)
+  }, [standalone, editable])
   const regions = isRegionList(trip.offlineRegions) ? trip.offlineRegions : []
   const mapCount = regions.filter(region => archives?.has(region.file)).length
   const offlineMaps = archives === undefined ? '正在檢查離線地圖' : archives === null ? '無法檢查離線地圖'
@@ -194,6 +213,18 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
     setMessage(online ? '' : offlineHint)
     if (online) operation()
   }
+  function addLocation() {
+    pickerComponent.current = loadedPicker ?? LazyLocationPicker
+    const open = () => {
+      if (!canEdit) toggleEdit()
+      dayControls.reset()
+      setPanelHeight('half')
+      setMode('add')
+    }
+    // iOS needs the real input to mount and focus within the original tap.
+    if (standalone && loadedPicker) flushSync(open)
+    else open()
+  }
   function move(id: string | null) {
     if (!place) return
     write(updatePlace(trip.id, place.id, uid, place.category === 'lodging' ? { checkInDate: null, checkOutDate: null } :
@@ -243,6 +274,33 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
     const body = panel.current?.querySelector('.trip-panel-scroll')
     if (body) body.scrollTop = 0
   }, [layer, placeId, openLegId, kind, selected?.id])
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    const workspace = panel.current?.parentElement
+    const scroll = panel.current?.querySelector<HTMLElement>('.trip-panel-scroll')
+    if (!standalone || !workspace || !scroll || !viewport || (tool !== 'search' && tool !== 'form')) return
+    const resize = () => {
+      // Keep the panel background at 100vh and shorten only its scroll area for the keyboard.
+      const focused = document.activeElement
+      const keyboard = viewport.scale === 1 && workspace.clientHeight - viewport.height > 100 &&
+        focused instanceof HTMLElement && scroll.contains(focused) && focused.matches('input, textarea')
+      const bottom = viewport.offsetTop + viewport.height
+      const space = keyboard ? Math.max(0, workspace.getBoundingClientRect().bottom - bottom) : 0
+      workspace.style.setProperty('--keyboard-space', `${space}px`)
+      if (keyboard) {
+        const overlap = focused.getBoundingClientRect().bottom - Math.min(bottom, scroll.getBoundingClientRect().bottom)
+        if (overlap > 0) scroll.scrollTop += overlap + 8
+      }
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    viewport.addEventListener('scroll', resize)
+    return () => {
+      viewport.removeEventListener('resize', resize)
+      viewport.removeEventListener('scroll', resize)
+      workspace.style.removeProperty('--keyboard-space')
+    }
+  }, [standalone, tool])
 
   const closePlace = () => { setPlaceId(undefined); setFocus(undefined); setPanelHeight('half') }
   const closeConnection = () => { openRoute(undefined); setFocus(place && { place }); setPanelHeight('half') }
@@ -276,9 +334,10 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
   const subpanel = layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
     : undefined
   const hasRouteSources = layer === 'connection' || layer === 'results'
+  const LocationPicker = pickerComponent.current
   return <main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
     data-map-tool={tool === 'confirm' || tool === 'adjust' || undefined}>
-    <TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
+    <div className="trip-heading"><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
       title={<h1 title={trip.name}>{trip.name}</h1>} subtitle={(date.length > 0 || !editable || canEdit) && <>
         {date.length > 0 && <span className="trip-date"><time dateTime={date[0]}>{date[0]}</time>
@@ -296,6 +355,8 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
           {editable && uid === trip.ownerUid && networkLink('邀請旅伴', tripSettings + '#invite-traveler')}
         </MoreMenu>
       </div>} />
+      {restoreError && <WarningLine>{restoreError}</WarningLine>}
+    </div>
     <TripPanel panel={panel} height={panelHeight} change={setPanelHeight} layer={layer} fixed={!!tool}
       top={listView && days ? <DayTabs days={days} filter={activeFilter} choose={chooseDay}
         actions={dayControls.actions} add={dayControls.add} /> : subpanel &&
@@ -303,12 +364,7 @@ export function TripWorkspace({ trip, uid, MapView, notice }: {
           <Icon name="back" /></ActionButton>} title={<h2>{subpanel.title}</h2>} />}
       footer={hasRouteSources ? <RouteSources /> : listView && editable && (canEdit || emptyTrip) && days && places && <ActionButton variant="primary"
         className={!online ? 'needs-network' : ''} aria-disabled={!online}
-        onClick={() => networkAction(() => {
-          if (!canEdit) toggleEdit()
-          dayControls.reset()
-          setPanelHeight('half')
-          setMode('add')
-        })}>
+        onClick={() => networkAction(addLocation)}>
         新增地點{!online && <small>需要網路</small>}
       </ActionButton>}>
       {notice && <p role="status">{notice}</p>}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Details } from './data'
 import { useAction } from './ui'
 import { countryLimit, countryName, searchCountries } from './countries'
-import { ActionButton, BottomSheet, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, DateTimeField, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
 
 function CountryTags({ selected, remove }: { selected: string[]; remove: (code: string) => void }) {
   return <div className="country-tags">{selected.map(code => <span key={code}>{countryName(code)}
@@ -27,8 +27,8 @@ function CountryPicker({ selected, toggle, close }: { selected: string[]; toggle
   </BottomSheet>
 }
 
-export function TripForm({ initial, save, cancel }: {
-  initial?: Details, save: (details: Details) => Promise<void>, cancel: () => void,
+export function TripForm({ initial, save, cancel, restoreError }: {
+  initial?: Details, save: (details: Details) => Promise<void>, cancel: () => void, restoreError?: string,
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [start, setStart] = useState(initial?.startDate ?? '')
@@ -51,11 +51,12 @@ export function TripForm({ initial, save, cancel }: {
   }}>
     <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) cancel() }}
       submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim()} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!online && <p className="ui-fine-print">需要網路</p>}
     <label>行程名稱<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
     <div className="dates">
-      <label>出發日期（選填）<input type="date" value={start} max={end || undefined} onChange={e => setStart(e.target.value)} /></label>
-      <label>回程日期（選填）<input type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)} /></label>
+      <DateTimeField label="出發日期（選填）" value={start} max={end || undefined} onChange={setStart} />
+      <DateTimeField label="回程日期（選填）" value={end} min={start || undefined} onChange={setEnd} />
     </div>
     <GroupCard title="國家"><CountryTags selected={countries} remove={toggleCountry} />
       <ActionButton variant="small" disabled={countries.length >= countryLimit} onClick={() => setCountryPicker(true)}>＋ 新增</ActionButton>

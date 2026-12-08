@@ -9,7 +9,9 @@ import { isRegionList, regionLimit } from './regions'
 import { deleteArchive, download, listStored, todayUsage, watchArchives, type StoredRegion } from './storage'
 import { ActionButton, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 
-export default function OfflineMaps({ trip, uid, close, onMap }: { trip: TripEntry; uid: string; close: () => void; onMap?: boolean }) {
+export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
+  trip: TripEntry; uid: string; close: () => void; onMap?: boolean; restoreError?: string;
+}) {
   const online = useOnline()
   const [remote, setRemote] = useState<Region[]>([])
   const [local, setLocal] = useState<StoredRegion[]>([])
@@ -106,6 +108,7 @@ export default function OfflineMaps({ trip, uid, close, onMap }: { trip: TripEnt
   return <section className="offline-maps" aria-label="離線地圖">
     <TopBar className="page-topbar" title={<h2>離線地圖</h2>}
       leading={<ActionButton variant="icon" aria-label="關閉離線地圖" onClick={close}><Icon name="back" /></ActionButton>} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!listValid && <WarningLine>行程的離線地圖清單格式錯誤。</WarningLine>}
     {error && <WarningLine>{error}</WarningLine>}
     <GroupCard title={`這個行程 ${selected.length}/${regionLimit}`}>

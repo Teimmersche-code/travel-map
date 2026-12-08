@@ -75,7 +75,7 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
   </div>
 }
 
-function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
+function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: User, restoreError?: string }) {
   const [editing, setEditing] = useState<TripEntry>()
   const [deleted, setDeleted] = useState<number>()
   const [maps, setMaps] = useState(false)
@@ -89,12 +89,12 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   }, [owner, editable, online])
   if (maps || prepare) return <main className="sheet settings-sheet">
     <Suspense fallback={<p>正在讀取離線資料…</p>}>
-      {maps && <OfflineMaps trip={trip} uid={user.uid} close={() => setMaps(false)} />}
+      {maps && <OfflineMaps trip={trip} uid={user.uid} close={() => setMaps(false)} restoreError={restoreError} />}
       {prepare && <div hidden={maps}><PrepareOffline tripId={trip.id} owner={owner} online={online} fromSettings
-        close={() => setPrepare(false)} openMaps={() => setMaps(true)} /></div>}
+        close={() => setPrepare(false)} openMaps={() => setMaps(true)} restoreError={restoreError} /></div>}
     </Suspense><PageDiagnostics />
   </main>
-  if (editing && editable) return <main className="sheet settings-sheet"><TripForm initial={editing} cancel={() => setEditing(undefined)} save={async details => {
+  if (editing && editable) return <main className="sheet settings-sheet"><TripForm initial={editing} restoreError={restoreError} cancel={() => setEditing(undefined)} save={async details => {
       await editTrip(trip.id, editing, details); setEditing(undefined)
     }} /><PageDiagnostics /></main>
   const networks = !online && <small>需要網路</small>
@@ -102,6 +102,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   return <main className="sheet settings-sheet">
     <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
       leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} aria-label="返回行程地圖"><Icon name="back" /></a>} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard title="行程">
       <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
       <dl><dt>日期</dt><dd>{[trip.startDate, trip.endDate].filter(Boolean).join(' ～ ') || '未定'}</dd>
@@ -163,7 +164,7 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
   </main>
 }
 
-function MemberView({ id, settings, user }: { id: string, settings: boolean, user: User }) {
+function MemberView({ id, settings, user, restoreError }: { id: string, settings: boolean, user: User, restoreError?: string }) {
   const [trip, setTrip] = useState<TripEntry | null>()
   const [visitError, setVisitError] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -198,16 +199,17 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
     return () => { active = false; stop() }
   }, [id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}
     <PageDiagnostics /></main>
   const notice = retrying ? '正在重新連線…' : visitError ? '最後上線時間尚未同步。' : undefined
-  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} /></> :
-    <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} />}
+  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} restoreError={restoreError} /></> :
+    <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} restoreError={restoreError} />}
   </>
 }
-export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
-  return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} /> : <main className="sheet">
-    <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
+export function TripScreen({ user, id, settings, restoreError }: { user: User | null, id: string, settings: boolean, restoreError?: string }) {
+  return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} restoreError={restoreError} /> : <main className="sheet">
+    <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} restoreError={restoreError} />
     <AccountFooter />
     <PageDiagnostics />
   </main>

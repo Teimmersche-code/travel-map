@@ -27,9 +27,11 @@ export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnostic
   </footer>
 }
 
-export function AccountActions({ user, part = 'both', children }: { user: User | null; part?: 'sign-in' | 'sign-out' | 'both'; children?: ReactNode }) {
+export function AccountActions({ user, part = 'both', children, restoreError }: {
+  user: User | null; part?: 'sign-in' | 'sign-out' | 'both'; children?: ReactNode; restoreError?: string;
+}) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string>()
   async function perform(action: () => Promise<void>) {
     setError('')
     setBusy(true)
@@ -37,8 +39,11 @@ export function AccountActions({ user, part = 'both', children }: { user: User |
     finally { setBusy(false) }
   }
   const action = user?.isAnonymous ? '改用 Google 帳號保存身分' : '使用 Google 登入'
+  const canSignIn = part !== 'sign-out' && (!user || user.isAnonymous)
+  const signInError = error ?? restoreError
   return <div className="account-actions">
-    {part !== 'sign-out' && (!user || user.isAnonymous) && <>
+    {canSignIn && <>
+      {signInError && <WarningLine>{signInError}</WarningLine>}
       <ActionButton variant="primary" disabled={busy} onClick={() => void perform(() => googleAccount('redirect'))}>{action}</ActionButton>
       {children}
       <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>改用彈出視窗</ActionButton>
@@ -48,7 +53,7 @@ export function AccountActions({ user, part = 'both', children }: { user: User |
         void perform(() => signOut(auth))
       }
     }}>登出</ActionButton>}
-    {error && <WarningLine>{error}</WarningLine>}
+    {!canSignIn && error && <WarningLine>{error}</WarningLine>}
   </div>
 }
 
@@ -60,15 +65,16 @@ export function Avatar({ user, name }: { user: User; name?: string }) {
 }
 
 const sizeLabels = { small: '小', standard: '標準', large: '大' }
-export function AccountProfile({ user }: { user: User }) {
+export function AccountProfile({ user, restoreError }: { user: User; restoreError?: string }) {
   const fontSize = useSyncExternalStore(subscribeFontSize, getFontSize)
   const name = user.displayName ?? (user.isAnonymous ? '邀請碼身分' : 'Google 帳號')
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
+    {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard><div className="profile-line"><Avatar user={user} name={name} /><div><strong>{name}</strong>
       <div className="ui-fine-print">{user.isAnonymous ? '只存在這支手機' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div></div>
-      {user.isAnonymous && <AccountActions user={user} part="sign-in" />}</GroupCard>
+      {user.isAnonymous && <AccountActions user={user} part="sign-in" restoreError={restoreError} />}</GroupCard>
     <GroupCard title="字級（這台裝置）"><div role="group" aria-label="字級" className="font-switch">
       {(Object.keys(sizeLabels) as FontSize[]).map(size => <ActionButton key={size} aria-pressed={size === fontSize}
         onClick={() => setFontSize(size)}>{sizeLabels[size]}</ActionButton>)}

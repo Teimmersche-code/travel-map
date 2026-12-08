@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
@@ -39,6 +39,21 @@ export function TopBar({ leading, title, subtitle, actions, className }: {
 export function FormTopBar({ title, cancel, submit, disabled }: { title: string; cancel: () => void; submit: string; disabled?: boolean }) {
   return <TopBar leading={<ActionButton onClick={cancel}>取消</ActionButton>} title={<h1>{title}</h1>}
     actions={<ActionButton variant="primary" type="submit" disabled={disabled}>{submit}</ActionButton>} />
+}
+
+export function DateTimeField({ label, type = 'date', value, onChange, required, min, max }: {
+  label: string; type?: 'date' | 'time'; value: string; onChange: (value: string) => void;
+  required?: boolean; min?: string; max?: string;
+}) {
+  const id = useId()
+  return <div className="date-time-field">
+    <label htmlFor={id}>{label}</label>
+    <div className="date-time-row">
+      <input id={id} type={type} value={value} required={required} min={min} max={max}
+        onChange={event => onChange(event.currentTarget.value)} />
+      {!required && value && <ActionButton className="clear-date-time" aria-label={`清除${label}`} onClick={() => onChange('')}>清除</ActionButton>}
+    </div>
+  </div>
 }
 
 export function MoreMenu({ label, children, inline = false }: { label: string; children: ReactNode; inline?: boolean }) {
@@ -103,8 +118,10 @@ export function BottomSheet({ title, close, children, backLabel }: { title: stri
     event.preventDefault()
     close()
   }}>
-    <TopBar title={<h2>{title}</h2>} leading={backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
-      actions={!backLabel && <ActionButton variant="icon" aria-label="關閉" onClick={close}><Icon name="close" /></ActionButton>} />
-    <div className="ui-sheet-content">{children}</div>
+    <div className="ui-sheet-surface">
+      <TopBar title={<h2>{title}</h2>} leading={backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
+        actions={!backLabel && <ActionButton variant="icon" aria-label="關閉" onClick={close}><Icon name="close" /></ActionButton>} />
+      <div className="ui-sheet-content">{children}</div>
+    </div>
   </dialog>
 }

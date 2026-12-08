@@ -14,13 +14,18 @@
   --text-body: 16px;
   --text-small: 13px;
   --marker-text-size: 14px;
-  --safe-top: env(safe-area-inset-top, 0px);
+  --screen-safe-top: env(safe-area-inset-top, 0px);
+  --safe-top: var(--screen-safe-top);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --top-clear: 0px;
+  --content-top: calc(var(--safe-top) + var(--top-clear));
+  --app-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
   font: var(--text-body)/1.5 var(--font-family);
   accent-color: var(--ink);
 }
+:root[data-standalone] { --top-clear: 40px; --app-height: 100vh; }
 :root[data-font-size="small"] { --text-title: 18px; --text-body: 15px; --text-small: 12px; }
 :root[data-font-size="large"] { --text-title: 22px; --text-body: 18px; --text-small: 15px; }
 
@@ -71,10 +76,11 @@ small { font-size: var(--text-small); }
 .ui-menu > :is(button, a):is(:hover, :focus-visible) { background: var(--paper); }
 .ui-sheet {
   box-sizing: border-box; width: min(100%, 560px); max-width: none; max-height: 80dvh; margin: auto auto 0;
-  padding: .5rem 1rem max(1rem, env(safe-area-inset-bottom)); color: var(--ink); background: var(--surface);
+  padding: .5rem 1rem max(1rem, var(--safe-bottom)); color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 20px 20px 0 0; overscroll-behavior: contain;
 }
 .ui-sheet[open] { animation: sheet-rise .18s ease-out; }
+.ui-sheet-surface { display: contents; }
 .ui-sheet::backdrop { background: var(--scrim); }
 .ui-sheet .ui-top-bar { position: sticky; z-index: 1; top: -.5rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .ui-sheet-content { overflow-wrap: anywhere; }
@@ -82,4 +88,19 @@ small { font-size: var(--text-small); }
 @media (min-width: 900px) and (orientation: landscape) {
   .ui-sheet { margin: auto; border-radius: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .ui-sheet[open] { animation: none; } }
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  /* Anchor the sheet and its scrim to the same viewport as the app. */
+  :root[data-standalone] .ui-sheet[open] {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: center;
+    inset: 0 0 auto; width: 100%; height: var(--app-height); max-height: none;
+    margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--scrim); animation: none;
+  }
+  :root[data-standalone] .ui-sheet::backdrop { background: transparent; }
+  :root[data-standalone] .ui-sheet-surface {
+    display: block; box-sizing: border-box; width: min(100%, 560px); max-height: min(80vh, calc(var(--app-height) - var(--content-top)));
+    overflow: auto; overscroll-behavior: contain; padding: .5rem 1rem max(1rem, var(--safe-bottom));
+    border: 1px solid var(--line); border-radius: 20px 20px 0 0; background: var(--surface);
+    animation: sheet-rise .18s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .ui-sheet[open], :root[data-standalone] .ui-sheet-surface { animation: none; } }

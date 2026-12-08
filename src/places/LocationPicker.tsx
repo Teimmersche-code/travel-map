@@ -39,11 +39,14 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
   const [adjustmentDistance, setAdjustmentDistance] = useState(() => formatDistance(0))
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
+  const [restored, setRestored] = useState(false)
   const [searched, setSearched] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useNetworkMessage()
   const active = useRef<AbortController>(null)
   const suggestionRequest = useRef<AbortController>(null)
+  const searchPanel = useRef<HTMLElement>(null)
+  const searchSnapshot = useRef<{ scrollTop: number; camera?: { center: ReturnType<Map['getCenter']>; zoom: number } }>(null)
   const mapRef = useRef(map)
   useEffect(() => { mapRef.current = map }, [map])
   const text = input.trim()
@@ -51,6 +54,18 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
   const urlLike = /^(https?:\/\/|www\.)/i.test(text)
   const stage = adjusting ? 'adjust' : pin ? 'confirm' : 'search'
   useLayoutEffect(() => { stageChanged(stage) }, [stage, stageChanged])
+  useLayoutEffect(() => {
+    if (stage !== 'search' || !restored || !searchSnapshot.current) return
+    const snapshot = searchSnapshot.current
+    const frame = requestAnimationFrame(() => {
+      // The workspace has switched back to the full-height search panel.
+      const scroll = searchPanel.current?.closest('.trip-panel-scroll')
+      if (scroll) scroll.scrollTop = snapshot.scrollTop
+      if (map && snapshot.camera) map.stop().resize().jumpTo(snapshot.camera)
+      searchSnapshot.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [stage, restored, map])
 
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
@@ -142,7 +157,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
     }
   }, [map, adjusting])
   useEffect(() => {
-    if (!online || addressMode || pin || results || busy || urlLike || [...text].length < 3) return
+    if (!online || addressMode || pin || results || busy || restored || urlLike || [...text].length < 3) return
     const controller = new AbortController()
     suggestionRequest.current = controller
     const timer = window.setTimeout(() => {
@@ -153,7 +168,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [online, addressMode, pin, results, busy, urlLike, text])
+  }, [online, addressMode, pin, results, busy, restored, urlLike, text])
 
   async function run(operation: (signal: AbortSignal) => Promise<void>) {
     if (!online) { setError(offlineHint); return }
@@ -174,8 +189,12 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
     }
   }
   function choose(value: LocationResult) {
+    searchSnapshot.current = {
+      scrollTop: searchPanel.current?.closest('.trip-panel-scroll')?.scrollTop ?? 0,
+      camera: map && { center: map.getCenter(), zoom: map.getZoom() },
+    }
+    suggestionRequest.current?.abort()
     setError('')
-    setSuggestions([])
     setPin(value)
   }
   function search() {
@@ -209,7 +228,8 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
       return
     }
     setAdjusting(false)
-    choose(point)
+    setError('')
+    setPin(point)
     if (!online) return
     void run(async signal => {
       const address = await reversePlace(point, signal)
@@ -221,7 +241,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
     active.current?.abort()
     setBusy(false)
     setPin(undefined)
-    setResults(undefined)
+    setRestored(!!searchSnapshot.current)
     setError('')
   }
 
@@ -263,13 +283,14 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
       {error && <p role="alert">{error}</p>}
     </section>
   }
-  return <section className="place-search">
+  const rows = results ?? suggestions
+  return <section className="place-search" ref={searchPanel}>
     <form className="location-search-bar" onSubmit={event => { event.preventDefault(); search() }}>
       <ActionButton onClick={() => {
-        if (addressMode) { setAddressMode(false); setResults(undefined); setError('') }
+        if (addressMode) { setAddressMode(false); setResults(undefined); setRestored(false); setError('') }
         else cancel()
       }}>取消</ActionButton>
-      <input key={String(addressMode)} autoFocus maxLength={2048} type="search" value={addressMode ? address : input} autoComplete="off"
+      <input key={String(addressMode)} autoFocus={!restored || rows.length === 0} maxLength={2048} type="search" value={addressMode ? address : input} autoComplete="off"
         placeholder={addressMode ? '完整地址' : '名稱、地址或網址'} enterKeyHint="search"
         aria-label={addressMode ? '完整地址' : '名稱、地址或 Google Maps 網址'}
           onChange={event => {
@@ -278,6 +299,7 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
             setBusy(false)
             setResults(undefined)
             setSuggestions([])
+            setRestored(false)
             setError('')
             if (addressMode) setAddress(event.target.value); else setInput(event.target.value)
           }} />
@@ -291,14 +313,14 @@ export function LocationPicker({ map, online, relocate, confirm, cancel, stageCh
     {!busy && results?.length === 0 && <div>
       <p>找不到「{searched}」。可加上城市名稱，或改用德文／原文名稱。</p>
       {!addressMode && <button className={!online ? 'needs-network' : ''} onClick={() => {
-        if (online) { setAddressMode(true); setResults(undefined); setSuggestions([]) }
+        if (online) { setAddressMode(true); setResults(undefined); setSuggestions([]); setRestored(false) }
         else setError(offlineHint)
       }}>用地址建立</button>}
       <details><summary>怎麼取得 Google Maps 網址</summary><p>{safariHint}</p></details>
     </div>}
-    {!busy && (results ?? suggestions).length > 0 && <>
-      <ul className="search-results">{(results ?? suggestions).map(hit => <li key={hit.osm ?? `${hit.lat},${hit.lng}`}>
-        <button onClick={() => { if (online) choose(hit); else setError(offlineHint) }}>
+    {!busy && rows.length > 0 && <>
+      <ul className="search-results">{rows.map(hit => <li key={hit.osm ?? `${hit.lat},${hit.lng}`}>
+        <button onClick={() => { if (online) choose(addressMode ? { ...hit, name: '', chinese: undefined } : hit); else setError(offlineHint) }}>
           <strong>{hit.name}</strong>{hit.chinese && <span>{hit.chinese}</span>}
           {results && <small>{[hit.type, hit.address].filter(Boolean).join(' · ')}</small>}
         </button>

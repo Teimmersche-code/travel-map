@@ -3,7 +3,7 @@ import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import type { Place } from '../model'
 import type { PlaceFields } from './data'
-import { ActionButton, BottomSheet, FormTopBar, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, DateTimeField, FormTopBar, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
 
 export const categoryLabels: Record<Place['category'], string> = {
   sight: '景點', food: '餐廳', cafe: '咖啡廳', shop: '購物', lodging: '住宿', station: '車站', other: '其他',
@@ -71,12 +71,12 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
         </select>
       </span></label>}
       <div className="place-field-grid">{lodging ? <>
-        <label>入住日期<input type="date" value={fields.checkInDate ?? ''} max={fields.checkOutDate ?? undefined}
-          onChange={event => change('checkInDate', event.target.value || null)} /></label>
-        <label>退房日期<input type="date" value={fields.checkOutDate ?? ''} min={fields.checkInDate ?? undefined}
-          onChange={event => change('checkOutDate', event.target.value || null)} /></label>
+        <DateTimeField label="入住日期" value={fields.checkInDate ?? ''} max={fields.checkOutDate ?? undefined}
+          onChange={value => change('checkInDate', value || null)} />
+        <DateTimeField label="退房日期" value={fields.checkOutDate ?? ''} min={fields.checkInDate ?? undefined}
+          onChange={value => change('checkOutDate', value || null)} />
       </> : <>
-        <label>預計時間<input type="time" value={fields.plannedTime ?? ''} onChange={event => change('plannedTime', event.target.value || null)} /></label>
+        <DateTimeField label="預計時間" type="time" value={fields.plannedTime ?? ''} onChange={value => change('plannedTime', value || null)} />
         <label>停留（分鐘）<input type="number" min="0" step="any" inputMode="numeric" value={fields.stayMinutes ?? ''}
           onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /></label>
       </>}</div>

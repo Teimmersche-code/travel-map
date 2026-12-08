@@ -682,6 +682,16 @@ const firebaseConfig = {
   - `salzburg.pmtiles`（10,086,006 bytes）SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
   - `berchtesgaden.pmtiles`（4,641,048 bytes）SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
 
+- 2026-12-08：PR 7b 修正 2（PR #13，🔧 1–7）實作與回歸驗證。Chrome Playwright 搭配本機 Auth／Firestore Emulator，使用虛構資料及模擬的地理搜尋結果。截圖為 390 × 844、裝置像素比 3，表單另有 320 px 版。[截圖目錄](screenshots/pr7b/)
+  1. 🔧 1 頂部列原本只避開安全區域。程式沒有套用模糊，WebKit 有主畫面 App 淡化範圍延伸至安全區外的回報。主畫面 App 共用 `--top-clear: 40px`，用於頁首、地圖浮動控制、全高表單、微調、相片與頂端通報。Chrome 模擬上方安全區域 47 px，核對頁首與微調提示位置。截圖 `fix2-trip-list-390.png`、`fix2-account-390.png`、`fix2-workspace-390.png`、`fix2-photo-390.png`、`fix2-location-input-390.png`、`fix2-location-adjust-390.png`。模糊範圍與留白仍待 iPhone 主畫面 App 確認。[WebKit 回報](https://bugs.webkit.org/show_bug.cgi?id=301994#c20)
+  2. 🔧 2 根元素、工作區、照片與底部窗格原先混用百分比高度、動態視窗高度與固定定位。主畫面 App 的背景與面板統一以 `100vh` 為基準，內容用安全區域保留底部空間。全高編輯面板以 `VisualViewport` 縮短鍵盤上方的捲動區。Chrome 模擬底部 34 px 與 500 px 高的可見視窗，核對背景、底部按鈕、搜尋與地點表單的輸入位置。截圖 `fix2-workspace-390.png`、`fix2-photo-390.png`、`fix2-invite-sheet-390.png`、`fix2-location-adjust-390.png`。Home 指示條與真實鍵盤仍待 iPhone 主畫面 App 確認。[WebKit 高度回報](https://bugs.webkit.org/show_bug.cgi?id=254868)
+  3. 🔧 3 搜尋元件原由 `React.lazy` 首次載入，輸入框可能到點按結束才掛載。採做法 B，行程畫面閒置時預先載入，元件就緒後在點按事件內同步渲染及聚焦，尚未載完時沿用延遲載入。Chrome 已在編輯模式與空行程檢視模式檢查點按結束前的焦點。截圖 `fix2-location-input-390.png`。虛擬鍵盤是否立即彈出仍待 iPhone 主畫面 App 確認。
+  4. 🔧 4 原本雙欄寬度未預留日期、時間控制的原生值與操作空間。日期與時間框限制在欄內，窄欄在排不下完整值與「清除」時換成單欄。Playwright 在 320／375／390 px 檢查新增與編輯行程、新增天數、改日期、排入日期、一般及住宿地點表單與主要頁面，驗證 `scrollWidth <= clientWidth`。截圖 `fix2-trip-create-{320,390}.png`、`fix2-day-create-{320,390}.png`、`fix2-place-form-{320,390}.png`、`fix2-lodging-form-{320,390}.png`。iOS 原生日期與時間框仍待實機確認。[WebKit 原生控制項寬度回報](https://bugs.webkit.org/show_bug.cgi?id=301648)
+  5. 🔧 6 原有選填欄沒有可跨裝置清空的動作。出發、回程、新增天數日期、入住、退房、預計時間有值時顯示至少 44 × 44 px 的「清除」。驗證更新上下限與晚數提示，並在 Emulator 讀回行程日期、未排日期天數、住宿日期及預計時間的 `null`。必填日期驗證維持原操作。截圖同上。
+  6. 🔧 5 帳號還原錯誤原由頁殼放在頁首前或固定在地圖上。警告改由相關畫面渲染，登入與邀請頁在 Google 登入按鈕前，邀請碼身分在帳號卡的升級按鈕前，已登入的頁面在頂部列下。用 Emulator 重現沒有轉址結果的狀態，驗證警告位置與行程選單仍可操作。截圖 `fix2-account-upgrade-error-390.png`。
+  7. 🔧 7 原本選取時清空打字建議，返回時清空正式結果，並保留確認位置的縮放。保留三類搜尋清單、捲動位置與確認前的地圖中心和縮放。有結果時返回不聚焦。Playwright 驗證 Photon 建議、正式搜尋、地址定位、微調取消再返回，攔截計數確認返回增加 0 次請求。再次主動搜尋使用原 `viewbox`。截圖 `fix2-search-results-390.png`、`fix2-location-confirm-390.png`、`fix2-search-return-390.png`，返回前後的清單截圖一致。
+  - `npm run build`、App 113/113、Worker 20/20 通過。`node scripts/screenshots-pr7b.mjs --stage=fix2` 與階段 C、F 回歸通過，涵蓋手機與電腦地點、照片與交通操作，以及 iPad 旋轉。Firestore Rules 無修改，本次未重跑 Rules 套件。等待 Claude 確認與擁有者核准部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

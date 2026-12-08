@@ -4,7 +4,7 @@ import type { TripEntry } from '../trips/data'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayPlaces, deleteDay, saveDay, watchDays } from './data'
 import { dayColors, dayLabel, duplicateDates, occupants, sortedDays, type DayEntry } from './schedule'
-import { FormTopBar, MoreMenu } from '../ui/controls'
+import { DateTimeField, FormTopBar, MoreMenu } from '../ui/controls'
 
 export type DayFilter = { kind: 'all' | 'candidates' } | { kind: 'day', id: string }
 
@@ -150,9 +150,9 @@ function DayEditor({ trip, days, day, mode, save, cancel }: {
         key={option} type="button" aria-pressed={color === option} aria-label={'代表色 ' + (index + 1)}
         style={{ '--day-color': option } as CSSProperties} onClick={() => setColor(option)} />)}</fieldset>
     </>}
-    {dateField && <label>日期{mode === 'new' && '（選填）'}<input type="date" required={mode === 'schedule'}
+    {dateField && <DateTimeField label={mode === 'new' ? '日期（選填）' : '日期'} required={mode === 'schedule'}
       min={trip.startDate ?? undefined} max={trip.endDate ?? undefined} value={date}
-      onChange={event => { setDate(event.target.value); setSwap(false) }} /></label>}
+      onChange={value => { setDate(value); setSwap(false) }} />}
     {displaced && (matching.length > 1 || oldDateOccupied) && <p role="alert">日期有重複的天數。請選另一個日期，或先移回未排日期。</p>}
   </form>
 }

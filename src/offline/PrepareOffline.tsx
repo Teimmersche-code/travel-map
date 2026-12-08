@@ -51,8 +51,8 @@ async function checkMaps(regions: unknown, signal: AbortSignal): Promise<MapResu
   return results
 }
 
-export default function PrepareOffline({ tripId, owner, online, close, openMaps, fromSettings }: {
-  tripId: string; owner: boolean; online: boolean; close: () => void; openMaps: () => void; fromSettings?: boolean;
+export default function PrepareOffline({ tripId, owner, online, close, openMaps, fromSettings, restoreError }: {
+  tripId: string; owner: boolean; online: boolean; close: () => void; openMaps: () => void; fromSettings?: boolean; restoreError?: string;
 }) {
   const active = useRef<AbortController>(null)
   const [busy, setBusy] = useState(true)
@@ -146,6 +146,7 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps,
   return <section className="offline-maps prepare-offline" aria-label="準備離線">
     <TopBar className="page-topbar" title={<h2>準備離線</h2>}
       leading={<ActionButton variant="icon" aria-label="關閉準備離線" onClick={close}><Icon name="back" /></ActionButton>} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {complete && <p role="status"><strong>可以離線使用了</strong></p>}
     <GroupCard><div className="prepare-steps" role="status">
       <div>{status(data, busy && !data, !!message && !data)} <span>行程資料 <small>{data ? '完成' : busy ? '進行中' : '未完成'}</small></span></div>
