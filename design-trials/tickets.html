@@ -98,6 +98,56 @@
     .stub .map-icon { width: 42px; height: 32px; }
     .stub b { font-size: var(--text-body); line-height: 1.2; }
     .stub span { color: var(--muted); }
+
+    #a2 { gap: 16px; }
+    #a2 .top { padding-top: 6px; border-top: 3px solid var(--ink); }
+    #a2 .active .top { border-color: var(--sand-strong); }
+    #a2 .archived .top { border-color: var(--muted); }
+    #a2 .brand-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    #a2 .brand { grid-column: 2; }
+    #a2 h2 { margin-top: 2px; }
+    .countries {
+      container: countries / inline-size; white-space: nowrap;
+      font-size: var(--text-body); color: var(--muted);
+    }
+    .country + .country::before {
+      content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -.12em;
+      background: radial-gradient(circle, var(--sand-strong) 0 2px, transparent 2.5px);
+    }
+    .country-count { display: none; width: 3.5em; text-align: right; }
+    /* Five full names occupy 14 ideographs and four 1em separators.
+       Short forms reserve 3.5em for the count before admitting another whole name. */
+    @container countries (width < 18em) {
+      .five-countries .country:nth-child(5) { display: none; }
+      .five-countries .country-count { display: inline-block; }
+    }
+    @container countries (width < 16.5em) { .five-countries .country:nth-child(4) { display: none; } }
+    @container countries (width < 12.5em) { .five-countries .country:nth-child(3) { display: none; } }
+    @container countries (width < 9.5em) { .five-countries .country:nth-child(2) { display: none; } }
+    @container countries (width < 9em) {
+      .three-countries .country:nth-child(n+2) { display: none; }
+      .three-countries .country-count { display: inline-block; }
+    }
+
+    /* The list preview rearranges the same cards as the A2 specimen sheet. */
+    #a2 .list-only { display: none; }
+    body:has(#a2-list:target) { padding-inline: 1.25rem; }
+    main:has(#a2-list:target) > section:not(#a2),
+    #a2:has(#a2-list:target) > :is(h1, article:not([data-list-order])) { display: none; }
+    #a2:has(#a2-list:target) { margin: 0; }
+    #a2:has(#a2-list:target) .list-only { display: flex; }
+    #a2:has(#a2-list:target) [data-list-order="2"] { order: 2; }
+    #a2:has(#a2-list:target) [data-list-order="3"] { order: 3; }
+    #a2-list { justify-content: space-between; align-items: center; order: -1; }
+    #a2-list h1 { color: var(--ink); font-size: var(--text-title); font-weight: bold; }
+    .list-actions { display: flex; align-items: center; gap: .45rem; }
+    .avatar {
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); color: var(--ink); font-weight: bold;
+    }
+    .list-footer { order: 4; flex-direction: column; gap: .8rem; }
+    .list-footer .ui-button { padding: .6em 1em; }
+    .archive-summary { display: list-item; list-style: disclosure-closed inside; padding-block: .65rem; }
   </style>
 </head>
 <body>
@@ -389,6 +439,144 @@
         </div>
         <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>1/2</b></div>
       </article>
+    </section>
+    <section id="a2" aria-labelledby="label-a2">
+      <h1 id="label-a2">A2 A 改良<span class="size-label">（大字級）</span></h1>
+      <header id="a2-list" class="list-only">
+        <h1>我的行程</h1>
+        <div class="list-actions">
+          <span class="ui-button ui-icon-button" aria-label="帳號設定"><span class="avatar">星</span></span>
+          <span class="ui-button ui-icon-button" aria-label="行程列表選單">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+              <circle cx="5" cy="12" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="19" cy="12" r="1.65"/>
+            </svg>
+          </span>
+        </div>
+      </header>
+      <article class="ticket" data-list-order="1">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="AT DE"><span><span class="country">奧地利</span><span class="country">德國</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>星港散步</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-05-08">5/8（六）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2027-05-12">5/12（三）</time></dd></div>
+          <div><dt>人數</dt><dd>2</dd></div>
+          <div><dt>離線地圖</dt><dd>2/2</dd></div>
+        </dl>
+      </article>
+      <article class="ticket" data-list-order="3">
+        <div class="top">
+          <div class="brand-row">
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>雲港新旅程</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-06-14">6/14（一）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2027-06-18">6/18（五）</time></dd></div>
+          <div><dt>人數</dt><dd>2</dd></div>
+          <div><dt>離線地圖</dt><dd>未設定</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="JP"><span><span class="country">日本</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>霧島小旅行</h2>
+        </div>
+        <dl class="bottom fields">
+          <div class="undated"><dt>出發 / 回程</dt><dd>日期未定</dd></div>
+          <div><dt>人數</dt><dd>1</dd></div>
+          <div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket active" data-list-order="2">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="AT DE CZ"><span class="three-countries"><span class="country">奧地利</span><span class="country">德國</span><span class="country">捷克</span><span class="country-count">等 3 國</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>白嶺三城漫遊</h2>
+          <p class="status">進行中 · 第 3 天</p>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-04-02">4/2（五）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2027-04-10">4/10（六）</time></dd></div>
+          <div><dt>人數</dt><dd>3</dd></div>
+          <div><dt>離線地圖</dt><dd>3/3</dd></div>
+        </dl>
+      </article>
+      <article class="ticket archived">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="PT"><span><span class="country">葡萄牙</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>潮灣舊時光</h2>
+          <p class="status">已封存</p>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2026</dt><dd><time datetime="2026-09-11">9/11（五）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2026-09-15">9/15（二）</time></dd></div>
+          <div><dt>人數</dt><dd>2</dd></div>
+          <div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="FR CH"><span><span class="country">法國</span><span class="country">瑞士</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>雲港新旅程：沿河谷一路往北的九天慢旅行</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-08-07">8/7（六）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2027-08-15">8/15（日）</time></dd></div>
+          <div><dt>人數</dt><dd>3</dd></div>
+          <div><dt>離線地圖</dt><dd>1/2</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="AT DE CZ HU SK"><span class="five-countries"><span class="country">奧地利</span><span class="country">德國</span><span class="country">捷克</span><span class="country">匈牙利</span><span class="country">斯洛伐克</span><span class="country-count">等 5 國</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>晴原五國漫遊</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-07-16">7/16（五）</time></dd></div>
+          <div><dt>回程</dt><dd><time datetime="2027-07-28">7/28（三）</time></dd></div>
+          <div><dt>人數</dt><dd>2</dd></div>
+          <div><dt>離線地圖</dt><dd>3/5</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row">
+            <span class="countries" data-codes="NO SE"><span><span class="country">挪威</span><span class="country">瑞典</span></span></span>
+            <span class="brand">GUIDEMAP</span>
+          </div>
+          <h2>雪灣跨年小旅行</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發 · 2027</dt><dd><time datetime="2027-12-28">12/28（二）</time></dd></div>
+          <div><dt>回程 · 2028</dt><dd><time datetime="2028-01-03">1/3（一）</time></dd></div>
+          <div><dt>人數</dt><dd>2</dd></div>
+          <div><dt>離線地圖</dt><dd>2/2</dd></div>
+        </dl>
+      </article>
+      <div class="list-only list-footer">
+        <button type="button" class="ui-button ui-primary">新增行程</button>
+        <p class="archive-summary">已封存（1）</p>
+      </div>
     </section>
   </main>
 </body>

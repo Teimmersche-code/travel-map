@@ -712,6 +712,11 @@ const firebaseConfig = {
   - D 將離線地圖做成右側票根，以摺圖圖示搭配下載份數或「未設定」，往下掃視同一欄就能確認各行程的地圖準備情形。垂直剪線兩端挖空，左側保留給行程名稱、日期與狀態，長名稱可排兩行。
   - `node scripts/design-trial-tickets.mjs` 通過。五張皆為 390 CSS px 寬、3 倍解析度的整頁截圖，各有六張卡片，頁面寬度均為 390/390，首屏至少三張完整卡片。C 大字級標題為 22 px，郵戳與標題各有獨立空間。截圖使用 Windows Chrome 的微軟正黑體，iPhone 蘋方的字寬與換行可能略有差異。試作前後皆通過 `npm run build`，803 個建置輸出檔名與內容的整體 SHA-256 一致。
 
+- 2026-12-09：PR 7b 🎨 1 第二輪票券試作。`design-trials/tickets.html` 新增 A2 八種狀態，卡片間距由 A 的 10 px 增為 16 px。3 px 頂邊依一般、進行中、已封存分別使用墨黑、深沙杏、暖灰。
+  - 國名由國碼透過 `Intl.DisplayNames(['zh-Hant'], { type: 'region' })` 轉出後寫入靜態頁。CSS 以「GUIDEMAP」左方的實際欄寬判斷，五個範例國名與圓點共需 18 em。不夠放時先預留 3.5 em 給「等 5 國」，再依選取順序保留放得下的完整國名。390 px 標準與大字級都顯示「奧地利 · 德國 · 捷克 等 5 國」。
+  - 日期採 M/D（週），同年只在出發標籤寫年份。跨年範例為「出發 · 2027」12/28（二）與「回程 · 2028」1/3（一）。
+  - `node scripts/design-trial-tickets.mjs --a2` 通過。三張整頁截圖存於 `docs/screenshots/design-trials/`，分別為 `ticket-a2.png`、`ticket-a2-large.png`、`ticket-a2-list.png`。標準與大字級各八張卡；列表依序為一般、進行中、未選國家。三圖均為 390 CSS px 寬、3 倍解析度，頁面與國名欄皆無橫向溢位。已核對日期與星期、跨年標籤及列表順序，正式建置通過。截圖使用 Windows Chrome 微軟正黑體，iPhone 蘋方的字寬可能略有差異。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
