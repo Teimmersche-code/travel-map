@@ -705,6 +705,12 @@ const firebaseConfig = {
   - `berchtesgaden.pmtiles`（4,641,048 bytes）SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
   - 正式站首頁（`/`）、主程式（`index-BflYXoLv.js`）、兩份 CSS（`index-isiSUhA9.css`、`TravelMap-DNVN2dqC.css`）與 Service Worker（`/sw.js`）均為 HTTP 200，長度與 SHA-256 逐檔符合本機建置。等待擁有者在 iPhone 主畫面 App 續測，PR #13 尚未合併。
 
+- 2026-12-08：PR 7b 🎨 1 行程列表票券卡試作。A 登機證式、C 郵戳圖章式、AC 混搭、D 地圖票根式共用六筆虛構行程，依序呈現一般、未選國家、日期未定、進行中第 3 天、已封存、長名稱。
+  - 試作頁 `design-trials/tickets.html`，截圖腳本 `scripts/design-trial-tickets.mjs`。五張圖位於 `docs/screenshots/design-trials/`，檔名為 `ticket-a.png`、`ticket-c.png`、`ticket-ac.png`、`ticket-d.png`、`ticket-c-large.png`。
+  - 日期統一用 `YYYY/MM/DD`，省略星期。同行起訖用「至」連接，四格版各列於「出發」與「回程」。兩個日期都未定時合併日期欄，只寫一次「日期未定」。
+  - D 將離線地圖做成右側票根，以摺圖圖示搭配下載份數或「未設定」，往下掃視同一欄就能確認各行程的地圖準備情形。垂直剪線兩端挖空，左側保留給行程名稱、日期與狀態，長名稱可排兩行。
+  - `node scripts/design-trial-tickets.mjs` 通過。五張皆為 390 CSS px 寬、3 倍解析度的整頁截圖，各有六張卡片，頁面寬度均為 390/390，首屏至少三張完整卡片。C 大字級標題為 22 px，郵戳與標題各有獨立空間。截圖使用 Windows Chrome 的微軟正黑體，iPhone 蘋方的字寬與換行可能略有差異。試作前後皆通過 `npm run build`，803 個建置輸出檔名與內容的整體 SHA-256 一致。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

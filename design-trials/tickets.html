@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GuideMap 行程票券試作</title>
+  <link rel="stylesheet" href="../src/ui/theme.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { max-width: 390px; margin: 0 auto; padding: 16px 14px 20px; }
+    section { display: grid; gap: 10px; }
+    section + section { margin-top: 28px; }
+    main:has(section:target) section:not(:target) { display: none; }
+    main section:target { margin-top: 0; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font-size: var(--text-small); font-weight: normal; color: var(--muted); }
+    .size-label { display: none; }
+    [data-font-size="large"] .size-label { display: inline; }
+    h2 {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; overflow-wrap: anywhere; font-size: var(--text-title); line-height: 1.3;
+    }
+    .ticket {
+      --stock: var(--surface);
+      --punch: transparent 5px, black 5.7px;
+      display: grid; overflow: hidden; border-radius: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .active { --stock: var(--sand); }
+    .top, .bottom { background-color: var(--stock); }
+    /* Cut each half at its adjoining corners, so the page shows through the seam. */
+    .top, .bottom {
+      mask: radial-gradient(circle at left var(--edge), var(--punch)) left / 51% 100% no-repeat,
+            radial-gradient(circle at right var(--edge), var(--punch)) right / 51% 100% no-repeat;
+    }
+    .top { --edge: bottom; position: relative; padding: 10px 15px; }
+    .bottom { --edge: top; padding: 9px 15px 11px; }
+    .top::after {
+      content: ""; position: absolute; bottom: 0; left: 8px; right: 8px;
+      border-bottom: 1px dashed var(--muted);
+    }
+    .fine, dt, .stamp, .stub { font-size: var(--text-small); }
+    .meta, dt, .fine { color: var(--muted); }
+    .status { font-size: var(--text-small); font-weight: bold; }
+    .archived h2 { color: var(--muted); }
+    .meta, .brand-row, .summary { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 9px; }
+    .meta { font-size: var(--text-small); line-height: 1.35; }
+    .people, time { white-space: nowrap; }
+    .people { display: inline-flex; align-items: center; gap: 4px; }
+    .icon { width: 1em; height: 1em; flex: none; }
+    .brand-row { justify-content: space-between; }
+    .brand { font-size: var(--text-small); letter-spacing: .07em; }
+    .route { display: inline-flex; align-items: center; color: var(--muted); font-size: var(--text-title); }
+    .route b { font-weight: normal; }
+    .route b + b::before {
+      content: ""; display: inline-block; width: 19px; margin: 0 7px;
+      vertical-align: middle; border-top: 2px solid var(--sand-strong);
+    }
+    #a .top { border-top: 3px solid var(--ink); padding-top: 6px; }
+    #a h2 { margin-top: 2px; }
+    .fields { display: grid; grid-template-columns: 1.2fr 1.2fr .64fr 1fr; line-height: 1.4; }
+    .fields > div + div { border-inline-start: 1px solid var(--paper); padding-inline-start: 8px; }
+    .active .fields > div + div { border-color: var(--sand-strong); }
+    .fields .undated { grid-column: span 2; }
+    .fields dd { margin-top: 2px; font-size: var(--text-small); font-weight: bold; }
+    .postal { padding-block: 6px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; }
+    .postal h2 { margin: 4px 0 0; }
+    .stamp {
+      width: 82px; height: 82px; display: block; transform: rotate(8deg);
+      color: var(--muted); overflow: visible;
+    }
+    #postmark circle, .stamp path.rule { fill: none; stroke: var(--sand-strong); }
+    #postmark text, .stamp text { fill: currentColor; text-anchor: middle; }
+    .stamp .codes { fill: var(--ink); font-weight: bold; }
+    .summary { justify-content: space-between; font-size: var(--text-small); }
+    .range { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .range span { color: var(--muted); }
+    .summary .maps { color: var(--muted); }
+    .library { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+    /* A vertical perforation turns offline availability into a detachable map stub. */
+    #d .ticket { grid-template-columns: minmax(0, 1fr) 84px; }
+    .journey, .stub {
+      background-color: var(--stock);
+      mask: radial-gradient(circle at var(--edge) top, var(--punch)) top / 100% 51% no-repeat,
+            radial-gradient(circle at var(--edge) bottom, var(--punch)) bottom / 100% 51% no-repeat;
+    }
+    .journey { --edge: right; display: grid; gap: 8px; align-content: center; padding: 14px 12px 14px 15px; }
+    .journey .meta { justify-content: space-between; }
+    .journey .range { font-size: var(--text-small); }
+    .stub {
+      --edge: left; position: relative; display: grid; justify-items: center; align-content: center;
+      gap: 2px; padding: 12px 4px; color: var(--ink);
+    }
+    .stub::before {
+      content: ""; position: absolute; inset: 8px auto 8px 0; border-left: 1px dashed var(--muted);
+    }
+    .stub .map-icon { width: 42px; height: 32px; }
+    .stub b { font-size: var(--text-body); line-height: 1.2; }
+    .stub span { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <svg class="library" aria-hidden="true">
+    <defs>
+      <symbol id="person" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="8" cy="4.5" r="2.5"/><path d="M2.5 14a5.5 5.5 0 0 1 11 0Z"/>
+      </symbol>
+      <symbol id="folded-map" viewBox="0 0 42 32" stroke-linejoin="round">
+        <path d="m2 7 12-4 13 4 13-4v22l-13 4-13-4-12 4Z" fill="var(--paper)" stroke="currentColor"/>
+        <path d="m14 3 13 4v22l-13-4Z" fill="var(--sand)" stroke="currentColor"/>
+        <path d="m5 18 6-5 8 5 5-3 6 2 7-7" fill="none" stroke="currentColor" stroke-dasharray="2 2"/>
+        <circle cx="36" cy="11" r="2" fill="currentColor"/>
+      </symbol>
+      <path id="stamp-arc" d="M17 44a24 24 0 0 1 48 0"/>
+      <g id="postmark">
+        <circle cx="41" cy="41" r="39.5" stroke-width="1.5"/><circle cx="41" cy="41" r="36.8"/>
+        <text><textPath href="#stamp-arc" startOffset="50%">GUIDEMAP</textPath></text>
+      </g>
+    </defs>
+  </svg>
+  <main>
+    <section id="a" aria-labelledby="label-a">
+      <h1 id="label-a">A 登機證式</h1>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row"><span class="route"><b>AT</b><b>DE</b></span><span class="brand">GUIDEMAP</span></div>
+          <h2>星港散步</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-05-08">2027/05/08</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-05-12">2027/05/12</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>2/2</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row"><span class="fine">行程票</span><span class="brand">GUIDEMAP</span></div>
+          <h2>雲港新旅程</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-06-14">2027/06/14</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-06-18">2027/06/18</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>未設定</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row"><span class="route"><b>JP</b></span><span class="brand">GUIDEMAP</span></div>
+          <h2>霧島小旅行</h2>
+        </div>
+        <dl class="bottom fields">
+          <div class="undated"><dt>出發／回程</dt><dd>日期未定</dd></div>
+          <div><dt>人數</dt><dd>1 人</dd></div><div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket active">
+        <div class="top">
+          <div class="brand-row"><span class="route"><b>AT</b><b>DE</b><b>CZ</b></span><span class="brand">GUIDEMAP</span></div>
+          <h2>白嶺三城漫遊</h2><p class="status">進行中 · 第 3 天</p>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-04-02">2027/04/02</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-04-10">2027/04/10</time></dd></div>
+          <div><dt>人數</dt><dd>3 人</dd></div><div><dt>離線地圖</dt><dd>3/3</dd></div>
+        </dl>
+      </article>
+      <article class="ticket archived">
+        <div class="top">
+          <div class="brand-row"><span class="route"><b>PT</b></span><span class="brand">GUIDEMAP</span></div>
+          <h2>潮灣舊時光</h2><p class="status">已封存</p>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2026-09-11">2026/09/11</time></dd></div><div><dt>回程</dt><dd><time datetime="2026-09-15">2026/09/15</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top">
+          <div class="brand-row"><span class="route"><b>FR</b><b>CH</b></span><span class="brand">GUIDEMAP</span></div>
+          <h2>雲港新旅程：沿河谷一路往北的九天慢旅行</h2>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-08-07">2027/08/07</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-08-15">2027/08/15</time></dd></div>
+          <div><dt>人數</dt><dd>3 人</dd></div><div><dt>離線地圖</dt><dd>1/2</dd></div>
+        </dl>
+      </article>
+    </section>
+    <section id="c" aria-labelledby="label-c">
+      <h1 id="label-c">C 郵戳圖章式<span class="size-label">（大字級）</span></h1>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>AUSTRIA · GERMANY</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>星港散步</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">AT·DE</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range"><time datetime="2027-05-08">2027/05/08</time><span>至</span><time datetime="2027-05-12">2027/05/12</time></p><p class="maps">離線地圖 2/2</p></div>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>雲港新旅程</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <path class="rule" d="M28 45h26m-22 4h18"/>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range"><time datetime="2027-06-14">2027/06/14</time><span>至</span><time datetime="2027-06-18">2027/06/18</time></p><p class="maps">未設定離線地圖</p></div>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>JAPAN</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>1 人</span></div><h2>霧島小旅行</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">JP</text>
+            <path class="rule" d="m41 55 3 5-3 5-3-5Z"/>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range">日期未定</p><p class="maps">離線地圖 1/1</p></div>
+      </article>
+      <article class="ticket active">
+        <div class="top postal">
+          <div><div class="meta"><span>AUSTRIA · GERMANY · CZECHIA</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div><h2>白嶺三城漫遊</h2><p class="status">進行中 · 第 3 天</p></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">AT·DE·CZ</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range"><time datetime="2027-04-02">2027/04/02</time><span>至</span><time datetime="2027-04-10">2027/04/10</time></p><p class="maps">離線地圖 3/3</p></div>
+      </article>
+      <article class="ticket archived">
+        <div class="top postal">
+          <div><div class="meta"><span>PORTUGAL</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>潮灣舊時光</h2><p class="status">已封存</p></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">PT</text>
+            <text x="41" y="66">2026</text>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range"><time datetime="2026-09-11">2026/09/11</time><span>至</span><time datetime="2026-09-15">2026/09/15</time></p><p class="maps">離線地圖 1/1</p></div>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>FRANCE · SWITZERLAND</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div><h2>雲港新旅程：沿河谷一路往北的九天慢旅行</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">FR·CH</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <div class="bottom summary"><p class="range"><time datetime="2027-08-07">2027/08/07</time><span>至</span><time datetime="2027-08-15">2027/08/15</time></p><p class="maps">離線地圖 1/2</p></div>
+      </article>
+    </section>
+    <section id="ac" aria-labelledby="label-ac">
+      <h1 id="label-ac">AC 混搭</h1>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>AUSTRIA · GERMANY</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>星港散步</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">AT·DE</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-05-08">2027/05/08</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-05-12">2027/05/12</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>2/2</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>雲港新旅程</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <path class="rule" d="M28 45h26m-22 4h18"/>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-06-14">2027/06/14</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-06-18">2027/06/18</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>未設定</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>JAPAN</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>1 人</span></div><h2>霧島小旅行</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">JP</text>
+            <path class="rule" d="m41 55 3 5-3 5-3-5Z"/>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div class="undated"><dt>出發／回程</dt><dd>日期未定</dd></div>
+          <div><dt>人數</dt><dd>1 人</dd></div><div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket active">
+        <div class="top postal">
+          <div><div class="meta"><span>AUSTRIA · GERMANY · CZECHIA</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div><h2>白嶺三城漫遊</h2><p class="status">進行中 · 第 3 天</p></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">AT·DE·CZ</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-04-02">2027/04/02</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-04-10">2027/04/10</time></dd></div>
+          <div><dt>人數</dt><dd>3 人</dd></div><div><dt>離線地圖</dt><dd>3/3</dd></div>
+        </dl>
+      </article>
+      <article class="ticket archived">
+        <div class="top postal">
+          <div><div class="meta"><span>PORTUGAL</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div><h2>潮灣舊時光</h2><p class="status">已封存</p></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">PT</text>
+            <text x="41" y="66">2026</text>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2026-09-11">2026/09/11</time></dd></div><div><dt>回程</dt><dd><time datetime="2026-09-15">2026/09/15</time></dd></div>
+          <div><dt>人數</dt><dd>2 人</dd></div><div><dt>離線地圖</dt><dd>1/1</dd></div>
+        </dl>
+      </article>
+      <article class="ticket">
+        <div class="top postal">
+          <div><div class="meta"><span>FRANCE · SWITZERLAND</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div><h2>雲港新旅程：沿河谷一路往北的九天慢旅行</h2></div>
+          <svg class="stamp" viewBox="0 0 82 82" aria-hidden="true">
+            <use href="#postmark"/>
+            <text class="codes" x="41" y="50">FR·CH</text>
+            <text x="41" y="66">2027</text>
+          </svg>
+        </div>
+        <dl class="bottom fields">
+          <div><dt>出發</dt><dd><time datetime="2027-08-07">2027/08/07</time></dd></div><div><dt>回程</dt><dd><time datetime="2027-08-15">2027/08/15</time></dd></div>
+          <div><dt>人數</dt><dd>3 人</dd></div><div><dt>離線地圖</dt><dd>1/2</dd></div>
+        </dl>
+      </article>
+    </section>
+    <section id="d" aria-labelledby="label-d">
+      <h1 id="label-d">D 地圖票根式</h1>
+      <article class="ticket">
+        <div class="journey">
+          <div class="meta"><span>AT · DE</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div>
+          <h2>星港散步</h2>
+          <p class="range"><time datetime="2027-05-08">2027/05/08</time><span>至</span><time datetime="2027-05-12">2027/05/12</time></p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>2/2</b></div>
+      </article>
+      <article class="ticket">
+        <div class="journey">
+          <div class="meta"><span>GuideMap</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div>
+          <h2>雲港新旅程</h2>
+          <p class="range"><time datetime="2027-06-14">2027/06/14</time><span>至</span><time datetime="2027-06-18">2027/06/18</time></p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>未設定</b></div>
+      </article>
+      <article class="ticket">
+        <div class="journey">
+          <div class="meta"><span>JP</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>1 人</span></div>
+          <h2>霧島小旅行</h2>
+          <p class="range">日期未定</p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>1/1</b></div>
+      </article>
+      <article class="ticket active">
+        <div class="journey">
+          <div class="meta"><span>AT · DE · CZ</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div>
+          <h2>白嶺三城漫遊</h2><p class="status">進行中 · 第 3 天</p>
+          <p class="range"><time datetime="2027-04-02">2027/04/02</time><span>至</span><time datetime="2027-04-10">2027/04/10</time></p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>3/3</b></div>
+      </article>
+      <article class="ticket archived">
+        <div class="journey">
+          <div class="meta"><span>PT</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>2 人</span></div>
+          <h2>潮灣舊時光</h2><p class="status">已封存</p>
+          <p class="range"><time datetime="2026-09-11">2026/09/11</time><span>至</span><time datetime="2026-09-15">2026/09/15</time></p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>1/1</b></div>
+      </article>
+      <article class="ticket">
+        <div class="journey">
+          <div class="meta"><span>FR · CH</span><span class="people"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>3 人</span></div>
+          <h2>雲港新旅程：沿河谷一路往北的九天慢旅行</h2>
+          <p class="range"><time datetime="2027-08-07">2027/08/07</time><span>至</span><time datetime="2027-08-15">2027/08/15</time></p>
+        </div>
+        <div class="stub"><svg class="map-icon" aria-hidden="true"><use href="#folded-map"/></svg><span>離線地圖</span><b>1/2</b></div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
