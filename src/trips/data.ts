@@ -9,6 +9,7 @@ import { deleteTripCascade } from '../firebase/cascade'
 import type { Trip } from '../model'
 import { newCode } from './invite'
 import { offlineHint } from './online'
+import { isCountryList } from './countries'
 
 export const trips = collection(db, 'trips')
 export const tripRef = (id: string) => doc(trips, id)
@@ -16,15 +17,21 @@ export const tripRef = (id: string) => doc(trips, id)
 export function markTripChildCreated(batch: WriteBatch, id: string) {
   batch.update(tripRef(id), { updatedAt: serverTimestamp() })
 }
-export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone'>
+export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone' | 'countries'>
 export type TripEntry = Trip & { id: string }
+export function readTrip(id: string, data: unknown): TripEntry {
+  const trip = data as Trip
+  return { ...trip, id, countries: trip.countries ?? [] }
+}
 declare const __TRIP_CREATORS__: string[]
 export const canCreate = (user: User) => !user.isAnonymous && __TRIP_CREATORS__.includes(user.uid)
 
 export async function createTrip(user: User, details: Details, ref = doc(trips)) {
   const { uid } = user
+  const countries = details.countries ?? []
+  if (!isCountryList(countries)) throw new Error('國家清單格式或數量不符。')
   await observeResult('寫入', ref.path, setDoc(ref, {
-    ...details, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: (user.displayName?.trim() || '擁有者').slice(0, 60) },
+    ...details, countries, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: (user.displayName?.trim() || '擁有者').slice(0, 60) },
     memberAuth: { [uid]: 'google' }, memberLastSeen: { [uid]: serverTimestamp() },
     lastJoinCode: null, status: 'active', archivedAt: null, photosPurged: false,
     offlineRegions: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -32,8 +39,13 @@ export async function createTrip(user: User, details: Details, ref = doc(trips))
   return ref
 }
 
-export function editTrip(id: string, original: Details, details: Details) {
-  const fields = Object.fromEntries(Object.entries(details).filter(([key, value]) => original[key as keyof Details] !== value))
+export async function editTrip(id: string, original: Details, details: Details) {
+  const { countries, ...metadata } = details
+  const prior = original.countries ?? []
+  if (!isCountryList(countries)) throw new Error('國家清單格式或數量不符。')
+  const fields: Partial<Details> = Object.fromEntries(Object.entries(metadata)
+    .filter(([key, value]) => original[key as keyof typeof metadata] !== value))
+  if (countries.length !== prior.length || countries.some((code, i) => code !== prior[i])) fields.countries = countries
   if (!Object.keys(fields).length) return Promise.resolve()
   return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...fields, updatedAt: serverTimestamp() }), '行程 ' + details.name)
 }

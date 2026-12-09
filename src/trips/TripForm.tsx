@@ -2,36 +2,69 @@ import { offlineHint, useOnline } from './online'
 import { useState } from 'react'
 import type { Details } from './data'
 import { useAction } from './ui'
+import { countryLimit, countryName, searchCountries } from './countries'
+import { ActionButton, BottomSheet, DateTimeField, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
 
-export function TripForm({ initial, save, cancel }: {
-  initial?: Details, save: (details: Details) => Promise<void>, cancel: () => void,
+function CountryTags({ selected, remove }: { selected: string[]; remove: (code: string) => void }) {
+  return <div className="country-tags">{selected.map(code => <span key={code}>{countryName(code)}
+    <ActionButton variant="icon" aria-label={`移除${countryName(code)}`} onClick={() => remove(code)}><Icon name="close" /></ActionButton></span>)}</div>
+}
+
+function CountryPicker({ selected, toggle, close }: { selected: string[]; toggle: (code: string) => void; close: () => void }) {
+  const [search, setSearch] = useState('')
+  const rows = searchCountries(search)
+  return <BottomSheet title="選擇國家" backLabel="返回行程表單" close={close}>
+    <div className="sheet-form country-picker">
+      <label>搜尋國家<input type="search" placeholder="中文、英文或國家代碼" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <GroupCard title="已選"><CountryTags selected={selected} remove={toggle} />{!selected.length && <p className="ui-fine-print">尚未選擇</p>}</GroupCard>
+      {selected.length >= countryLimit && <p role="status">已選滿 10 個國家。</p>}
+      <GroupCard title="全部">{rows.length ? <ul className="plain-list">{rows.map(code => <li key={code}>
+        <ActionButton className="settings-row" aria-pressed={selected.includes(code)}
+          disabled={selected.length >= countryLimit && !selected.includes(code)} onClick={() => toggle(code)}>
+          <span>{countryName(code)}</span><small>{code}{selected.includes(code) && ' · 已選'}</small>
+        </ActionButton></li>)}</ul> : <p>找不到符合的國家。</p>}</GroupCard>
+    </div>
+  </BottomSheet>
+}
+
+export function TripForm({ initial, save, cancel, restoreError }: {
+  initial?: Details, save: (details: Details) => Promise<void>, cancel: () => void, restoreError?: string,
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [start, setStart] = useState(initial?.startDate ?? '')
   const [end, setEnd] = useState(initial?.endDate ?? '')
   const [timezone, setTimezone] = useState(initial?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const [countries, setCountries] = useState(initial?.countries ?? [])
+  const [countryPicker, setCountryPicker] = useState(false)
   const online = useOnline()
   const action = useAction()
-  return <form onSubmit={event => {
+  const toggleCountry = (code: string) => setCountries(list => list.includes(code) ? list.filter(item => item !== code) :
+    list.length < countryLimit ? [...list, code] : list)
+  return <><form className="sheet-form" onSubmit={event => {
     event.preventDefault()
     if (!navigator.onLine) { action.setError(offlineHint); return }
     const zone = timezone.trim()
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請輸入有效的時區，例如 Asia/Taipei。'); return }
-    void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone }),
+    void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone, countries }),
       '儲存失敗，請確認網路與行程權限後重試。')
   }}>
+    <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) cancel() }}
+      submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim()} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
+    {!online && <p className="ui-fine-print">需要網路</p>}
     <label>行程名稱<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
     <div className="dates">
-      <label>出發日期（選填）<input type="date" value={start} max={end || undefined} onChange={e => setStart(e.target.value)} /></label>
-      <label>結束日期（選填）<input type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)} /></label>
+      <DateTimeField label="出發日期（選填）" value={start} max={end || undefined} onChange={setStart} />
+      <DateTimeField label="回程日期（選填）" value={end} min={start || undefined} onChange={setEnd} />
     </div>
+    <GroupCard title="國家"><CountryTags selected={countries} remove={toggleCountry} />
+      <ActionButton variant="small" disabled={countries.length >= countryLimit} onClick={() => setCountryPicker(true)}>＋ 新增</ActionButton>
+      {countries.length >= countryLimit && <small>已選滿 10 個國家。</small>}</GroupCard>
     {initial && <label>備用時區
       <input required maxLength={100} autoCapitalize="none" spellCheck={false} value={timezone} onChange={e => setTimezone(e.target.value)} />
       <small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small>
     </label>}
-    {action.error && <p role="alert">{action.error}</p>}
-    <div className="buttons"><button type="button" disabled={action.busy} onClick={cancel}>取消</button>
-      <button className={online ? "primary" : "needs-network"} disabled={action.busy || !name.trim()}>{initial ? '儲存變更' : '建立行程'}</button></div>
-  </form>
+    {action.error && <WarningLine>{action.error}</WarningLine>}
+  </form>{countryPicker && <CountryPicker selected={countries} toggle={toggleCountry} close={() => setCountryPicker(false)} />}</>
 }

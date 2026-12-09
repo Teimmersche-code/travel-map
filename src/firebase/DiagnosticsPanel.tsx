@@ -1,10 +1,25 @@
-import { useSyncExternalStore } from 'react'
-import { getDiagnostics, subscribeDiagnostics } from './diagnostics'
+import { useState, useSyncExternalStore } from 'react'
+import { ActionButton, BottomSheet, Icon } from '../ui/controls'
+import { diagnosticsEnabled, getDiagnostics, subscribeDiagnostics } from './diagnostics'
 
 const time = (value: number) => new Date(value).toLocaleString('zh-TW', { hour12: false })
-export function DiagnosticsPanel() {
+export function DiagnosticsButton() {
+  const [open, setOpen] = useState(false)
+  if (!diagnosticsEnabled) return null
+  return <>
+    <ActionButton variant="icon" className="diagnostics-button" aria-label="同步診斷" title="同步診斷"
+      aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="diagnostics" /></ActionButton>
+    {open && <BottomSheet title="同步診斷" close={() => setOpen(false)}><DiagnosticsPanel /></BottomSheet>}
+  </>
+}
+
+export function PageDiagnostics() {
+  return diagnosticsEnabled ? <footer className="page-diagnostics"><DiagnosticsButton /></footer> : null
+}
+
+function DiagnosticsPanel() {
   const { failures, lifetimes, tokenFailure, events, photoDownloads, latestPhotoUpload } = useSyncExternalStore(subscribeDiagnostics, getDiagnostics)
-  return <details className="diagnostics"><summary>同步診斷（{failures.length} 筆錯誤）</summary>
+  return <section className="diagnostics"><p className="ui-fine-print">{failures.length} 筆錯誤</p>
     {photoDownloads.size > 0 && <><h2>自伺服器收到的照片文件數（本次開啟）</h2>
       <ul>{Array.from(photoDownloads, ([place, count]) => <li key={place}>{place} · {count} 張</li>)}</ul></>}
     {latestPhotoUpload && <p>最近一次上傳：{latestPhotoUpload.bytes.toLocaleString('zh-TW')} bytes · {latestPhotoUpload.width} × {latestPhotoUpload.height} px · APP1／APP13 區段：無</p>}
@@ -15,5 +30,5 @@ export function DiagnosticsPanel() {
     {failures.length ? <ol>{failures.map((item, index) => <li key={index}>{time(item.time)} {item.operation} {item.path} · {item.code}</li>)}</ol> : <p>目前沒有紀錄。</p>}
     <h2>連線紀錄</h2><ol>{events.map((event, index) =>
       <li key={index}>{time(event.time)} {event.message}</li>)}</ol>
-  </details>
+  </section>
 }

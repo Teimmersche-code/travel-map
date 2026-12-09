@@ -3,12 +3,14 @@ import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { PlaceTooLargeToDelete } from '../firebase/delete-size'
-import { googleLink, type LocationResult } from './search'
+import { googleLink } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
+import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
 
-export function PlaceList({ groups, editable, selected, select, reorder }: {
-  groups: PlaceGroup[], editable: boolean, selected?: string,
+export function PlaceList({ groups, editable, grouped, emptyMessage, select, reorder }: {
+  groups: PlaceGroup[], editable: boolean, grouped: boolean,
+  emptyMessage: string,
   select: (place: PlaceEntry) => void, reorder: (rows: PlaceRow[], from: string, to: string) => void,
 }) {
   const drag = useRef<{ from: string, over: string, y: number, rows: PlaceRow[], group: HTMLElement } | null>(null)
@@ -28,7 +30,7 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
       current.over = target.dataset.sortablePlace
       setOver(current.over)
     }
-    const panel = current.group.closest('.trip-panel')
+    const panel = current.group.closest('.trip-panel-scroll')
     const bounds = panel?.getBoundingClientRect()
     if (panel && bounds) {
       if (event.clientY < bounds.top + 34) panel.scrollTop -= 14
@@ -43,29 +45,31 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
   }
 
   const hasPlaces = groups.some(group => group.rows.length > 0)
-  if (!hasPlaces) return <p className="trip-empty">這裡還沒有地點。</p>
+  if (!hasPlaces) return <p className="trip-empty">{emptyMessage}</p>
   return <div className="place-groups">
     {groups.filter(group => group.rows.length).map(group => {
       const ordered = group.rows.filter(row => row.number !== undefined)
       return <section key={group.day?.id ?? group.kind} className="place-group">
-        <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選清單' : '住宿'}</h2>
+        {grouped && <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選清單' : '住宿'}</h2>}
         <ul>{group.rows.map(row => {
           const { place, number, stay } = row
           const index = number === undefined ? -1 : number - 1
           return <li key={place.id} data-place-id={place.id} data-sortable-place={index >= 0 ? place.id : undefined}
             className={over === place.id ? 'place-drop' : undefined}>
-            <button className="place-row" aria-pressed={selected === place.id} onClick={() => select(place)}>
+            <button className="place-row" onClick={() => select(place)}>
               {number !== undefined && <span aria-hidden="true" className="place-number" style={{ background: group.day?.color }}>{number}</span>}
-              <span><strong>{place.name}</strong>
-                <small>{[stay ?? categoryLabels[place.category], place.plannedTime].filter(Boolean).join(' · ')}</small></span>
+              {place.category === 'lodging' && <span className="place-lodging"><Icon name="house" /></span>}
+              {number === undefined && place.category !== 'lodging' && <span className="place-candidate" aria-hidden="true" />}
+              <span className="place-row-name">{place.name}</span>
+              {(stay || place.category !== 'lodging' && place.plannedTime) && <small>{stay ?? place.plannedTime}</small>}
             </button>
             {editable && index >= 0 && ordered.length > 1 && <div className="place-reorder">
               <button className="drag-place" aria-label={`拖曳排序 ${place.name}`} onPointerDown={event => start(event, row, group)}
                 onPointerMove={move} onPointerUp={() => finish(true)} onPointerCancel={() => finish(false)}
-                onLostPointerCapture={() => finish(false)}>⠿</button>
-              <button disabled={index === 0} aria-label={`上移 ${place.name}`}
+                onLostPointerCapture={() => finish(false)}><Icon name="grip" /></button>
+              <button className="keyboard-reorder" disabled={index === 0} aria-label={`上移 ${place.name}`}
                 onClick={() => reorder(group.rows, place.id, ordered[index - 1].place.id)}>↑</button>
-              <button disabled={index === ordered.length - 1} aria-label={`下移 ${place.name}`}
+              <button className="keyboard-reorder" disabled={index === ordered.length - 1} aria-label={`下移 ${place.name}`}
                 onClick={() => reorder(group.rows, place.id, ordered[index + 1].place.id)}>↓</button>
             </div>}
           </li>
@@ -75,10 +79,10 @@ export function PlaceList({ groups, editable, selected, select, reorder }: {
   </div>
 }
 
-export function PlaceDetails({ place, days, editable, online, location, edit, relocate, move, remove, close, children }: {
+export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, depart, departDisabled, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
-  location?: LocationResult,
-  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>, close: () => void,
+  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>,
+  depart: () => void, departDisabled: boolean, close: () => void,
   children?: ReactNode,
 }) {
   const [moving, setMoving] = useState(false)
@@ -87,6 +91,10 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
   const [deleteMessage, setDeleteMessage] = useNetworkMessage()
   const lodging = place.category === 'lodging'
   const alternatives = days.filter(day => day.id !== place.dayId)
+  const metrics = [!lodging && place.plannedTime && ['預計時間', place.plannedTime],
+    !lodging && place.stayMinutes !== null && ['停留', `${place.stayMinutes} 分鐘`], place.price && ['票價', place.price]].filter(Boolean) as string[][]
+  const missing = [!lodging && !place.plannedTime && '預計時間', !lodging && place.stayMinutes === null && '停留',
+    !place.hours.trim() && '營業時間', !place.price.trim() && '票價', !place.note.trim() && '備註'].filter(Boolean)
 
   async function removePlace() {
     if (!navigator.onLine) { setDeleteMessage(offlineHint); return }
@@ -101,27 +109,26 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
     } finally { setRemoving(false) }
   }
   return <section className="place-detail" aria-label="地點詳情">
-    <header><h2>{place.name}</h2><button onClick={close}>關閉詳情</button></header>
-    <dl>
-      <dt>分類</dt><dd>{categoryLabels[place.category]}</dd>
-      {location && <><dt>位置</dt><dd>
-        {location.address || `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`}
-        <br /><small>{location.source}{location.adjusted && '（已微調）'}
-          {location.address && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}
-        </small>
-      </dd></>}
-      {lodging && <><dt>入住</dt><dd>{place.checkInDate ?? '未填'}</dd><dt>退房</dt><dd>{place.checkOutDate ?? '未填'}</dd></>}
-      <dt>預計時間</dt><dd>{place.plannedTime ?? '未填'}</dd>
-      <dt>停留時間</dt><dd>{place.stayMinutes === null ? '未填' : place.stayMinutes + ' 分鐘'}</dd>
-      <dt>營業時間</dt><dd>{place.hours || '未填'}</dd>
-      <dt>票價</dt><dd>{place.price || '未填'}</dd>
-      <dt>備註</dt><dd className="place-note">{place.note || '未填'}</dd>
-      <dt>連結</dt><dd>{place.links.length ? <ul>{place.links.map((link, index) => <li key={index}>
+    <TopBar leading={<ActionButton variant="icon" onClick={close} aria-label="返回地點清單"><Icon name="back" /></ActionButton>}
+      title={<h2>{place.name}</h2>} subtitle={categoryLabels[place.category]} actions={editable && <MoreMenu label="地點選單">
+        <button className={!online ? 'needs-network' : ''} aria-disabled={!online} onClick={relocate}>重新定位{!online && <small>需要網路</small>}</button>
+        {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
+        {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
+        <a href={googleLink(place)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
+        <button className={'danger' + (!online ? ' needs-network' : '')} disabled={removing} aria-disabled={!online}
+          onClick={() => void removePlace()}>刪除地點{!online && <small>需要網路</small>}</button>
+      </MoreMenu>} />
+    {metrics.length > 0 && <dl className="place-metrics">{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+    {(place.hours || place.note || place.links.length > 0 || lodging && place.checkInDate) && <dl>
+      {lodging && place.checkInDate && <><dt>入住</dt><dd>{place.checkInDate}</dd></>}
+      {lodging && place.checkOutDate && <><dt>退房</dt><dd>{place.checkOutDate}</dd></>}
+      {place.hours && <><dt>營業時間</dt><dd>{place.hours}</dd></>}
+      {place.note && <><dt>備註</dt><dd className="place-note">{place.note}</dd></>}
+      {place.links.length > 0 && <><dt>連結</dt><dd><ul>{place.links.map((link, index) => <li key={index}>
         <a href={/^https?:\/\//.test(link.url) ? link.url : undefined} target="_blank" rel="noreferrer">{link.label || link.url}</a>
-      </li>)}</ul> : '未填'}</dd>
-    </dl>
-    <a className="map-link" href={googleLink(place)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
-    {editable && (moving && !lodging ? <form onSubmit={event => {
+      </li>)}</ul></dd></>}
+    </dl>}
+    {editable && moving && !lodging && <form onSubmit={event => {
       event.preventDefault()
       if (dayId && alternatives.some(day => day.id === dayId)) { move(dayId); setMoving(false) }
     }}>
@@ -129,15 +136,12 @@ export function PlaceDetails({ place, days, editable, online, location, edit, re
         <option value="">選擇天數</option>{alternatives.map(day => <option key={day.id} value={day.id}>{dayLabel(day)}</option>)}
       </select></label>
       <div className="buttons"><button type="button" onClick={() => setMoving(false)}>取消</button><button className="primary">移動</button></div>
-    </form> : <div className="buttons">
-      <button onClick={edit}>編輯</button>
-      {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
-      {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
-      <button className={!online ? 'needs-network' : ''} aria-disabled={!online} title={!online ? offlineHint : undefined} onClick={relocate}>重新定位</button>
-      <button className={!online ? 'needs-network' : ''} disabled={removing} aria-disabled={!online}
-        onClick={() => void removePlace()}>刪除地點</button>
-    </div>)}
+    </form>}
     {deleteMessage && <p role="status">{deleteMessage}</p>}
     {children}
+    <div className="place-detail-actions">{editable ? <>
+      <ActionButton className="text-action" onClick={edit}>編輯資訊{missing.length > 0 && `（${missing.length} 項未填）`}</ActionButton>
+      <ActionButton variant="primary" disabled={departDisabled} onClick={depart}>從這裡出發 →</ActionButton>
+    </> : <a className="ui-button ui-primary" href={googleLink(place)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>}</div>
   </section>
 }

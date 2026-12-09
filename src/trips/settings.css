@@ -1,0 +1,96 @@
+.settings-sheet {
+  --settings-content-width: 560px;
+  gap: .8rem;
+  padding-inline: max(1.25rem, calc((100% - var(--settings-content-width)) / 2));
+}
+.settings-sheet > .page-topbar, .settings-sheet .ui-top-bar, .offline-maps .ui-top-bar { border: 0; }
+.sheet .ui-top-bar { display: grid; }
+.sheet .ui-top-bar-title :is(h1, h2) { margin: 0; font-size: var(--text-title); }
+.sheet button:where(.ui-primary) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.sheet button:where(.ui-icon-button, .text-action) { border-color: transparent; background: transparent; padding: 0; }
+.sheet .ui-menu button { border: 0; background: transparent; }
+.sheet .list-topbar .ui-top-bar-title { grid-column: 1 / 3; text-align: start; align-self: center; }
+.list-actions, .profile-line { display: flex; align-items: center; gap: .45rem; }
+.login-page { display: grid; margin: auto 0; text-align: center; }
+.login-page > h1 { margin: .5rem 0; font-size: calc(var(--text-title) * 1.7); }
+.settings-sheet .account-actions { margin: .45rem 0; }
+.account-actions .ui-warning { margin: 0; text-align: start; }
+.sheet .account-popup { color: var(--muted); font-size: var(--text-small); text-decoration: underline; }
+.account-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); font-weight: 700;
+}
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-line { gap: .75rem; }
+.profile-line .account-avatar { width: 52px; height: 52px; }
+.settings-sheet .account-footer label { display: flex; gap: .5rem; flex-direction: row; align-items: center; min-height: 44px; }
+.font-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; padding: .22rem; border-radius: 10px; background: var(--paper); }
+.sheet .font-switch button { padding-inline: .25rem; border-color: transparent; }
+.sheet .font-switch [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.font-preview { display: grid; padding: .55rem; }
+.font-preview strong { font-size: var(--text-title); }
+.font-preview small { color: var(--muted); }
+.settings-sheet .ui-group, .offline-maps .ui-group { padding-block: .3rem; }
+.settings-sheet .ui-group > div, .offline-maps .ui-group > div { padding: .65rem .8rem; }
+.settings-sheet .ui-group > h2 { font-size: var(--text-small); margin: 0 .8rem .25rem; }
+.settings-sheet .ui-group dl { margin: .65rem 0 .2rem; }
+.settings-sheet .ui-group dt { color: var(--muted); }
+.settings-sheet .members { margin: 0; }
+.settings-sheet .members li { gap: .35rem; flex-wrap: nowrap; line-height: 1.35; }
+.settings-sheet .members li:last-child { border-bottom: 0; }
+#invite-traveler { scroll-margin-top: 1rem; }
+.settings-sheet .ui-group > div > .settings-row, .offline-maps .settings-row, .country-picker button.settings-row {
+  width: 100%; text-align: start; justify-content: space-between; border: 0; border-radius: 0;
+}
+.settings-sheet .settings-row + .settings-row, .map-files li + li { border-top: 1px solid var(--line); }
+.settings-sheet .settings-row small, .sheet .ui-menu small { display: block; color: var(--muted); }
+.settings-sheet button.danger, .offline-maps button.danger, .danger-text { color: var(--danger); }
+.settings-sheet button.danger { margin-top: 0; }
+.settings-sheet .ui-group form { margin: .5rem 0; }
+.sheet-form { display: grid; gap: .7rem; margin: .55rem 0; }
+.sheet-form :is(input:not([type=checkbox]), select, textarea) {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px;
+  border: 1px solid var(--muted); border-radius: 8px; padding: .4rem .6rem; background: var(--surface); color: var(--ink);
+}
+.sheet-form label { display: grid; gap: .25rem; }
+.country-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .45rem; }
+.country-tags > span { display: inline-flex; align-items: center; padding-inline-start: .65rem; border-radius: 8px; background: var(--sand); }
+.country-tags button { min-width: 36px; }
+.country-tags .ui-icon { width: 16px; height: 16px; }
+.country-picker .ui-group > div { padding-block: .2rem; }
+.country-picker :is(li, p) { margin-block: .25rem; }
+.country-picker [aria-pressed=true] { font-weight: 700; background: var(--paper); }
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.ticket-list { margin-block: 0; }
+.ticket-list a {
+  --ticket-base: var(--surface);
+  display: grid; gap: .4rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--ticket-base); padding: .85rem .95rem; text-decoration: none;
+}
+.ticket-list a.in-progress { --ticket-base: var(--sand); }
+.ticket-list strong { font-size: var(--text-title); }
+.ticket-meta, .ticket-details { display: flex; justify-content: space-between; gap: .5rem; font-size: var(--text-small); }
+.ticket-meta > :last-child { flex: none; }
+.ticket-outline { color: var(--muted); }
+.ticket-divider { position: relative; display: block; border-top: 1px dashed var(--muted); margin: .25rem -.95rem; }
+.ticket-divider::before, .ticket-divider::after {
+  position: absolute; top: -6px; content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--paper);
+}
+.ticket-divider::before { left: -6px; }
+.ticket-divider::after { right: -6px; }
+.ticket-list .ticket-status { color: var(--ink); font-size: var(--text-small); font-weight: 700; }
+.archived-trips { margin-top: .3rem; }
+.empty-trip-list > p { margin-block: .25rem .65rem; }
+.offline-maps .page-topbar { margin-bottom: .45rem; }
+.map-file-state { display: block; color: var(--muted); }
+.map-file-actions { display: flex; align-items: center; gap: .25rem; }
+.map-file-actions small { display: block; }
+.map-files li { padding-block: .55rem; }
+.prepare-steps { display: grid; gap: .65rem; }
+.prepare-steps > div { display: grid; grid-template-columns: 1.2rem 1fr; gap: .5rem; }
+.prepare-steps small { display: block; color: var(--muted); }
+.prepare-steps progress { display: block; width: 100%; margin-top: .3rem; }
+[data-standalone] body:has(.settings-sheet)::before {
+  position: fixed; z-index: 4; inset: 0 0 auto; pointer-events: none; content: ''; height: var(--safe-top);
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}

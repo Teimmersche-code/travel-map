@@ -103,6 +103,33 @@ test('a successful join consumes the invitation', async () => {
   assert.equal((await getDoc(invite(db))).exists(), false, 'a used invite must be absent')
 })
 
+const tenCountries = ['AT', 'DE', 'CZ', 'SK', 'HU', 'SI', 'FR', 'IT', 'GB', 'US']
+const invalidCountries = [['at'], ['AUT'], [4], [...tenCountries, 'JP'], 'AT', [...tenCountries.slice(0, 9), 4]]
+
+test('trip creation accepts omitted, empty and valid country lists and rejects invalid lists', async () => {
+  const db = login(owner)
+  await assertSucceeds(setDoc(trip(db, 'no-countries'), makeTrip()))
+  await assertSucceeds(setDoc(trip(db, 'empty-countries'), { ...makeTrip(), countries: [] }))
+  await assertSucceeds(setDoc(trip(db, 'ten-countries'), { ...makeTrip(), countries: tenCountries }))
+  for (const [index, countries] of invalidCountries.entries()) {
+    await assertFails(setDoc(trip(db, `invalid-country-${index}`), { ...makeTrip(), countries }))
+  }
+})
+
+test('active members can change countries with other metadata and archived members cannot', async () => {
+  await assertSucceeds(join())
+  const ownerTrip = trip(login(owner))
+  const guestTrip = trip(login(guest, 'anonymous'))
+  const updateCountries = (ref, countries) => updateDoc(ref, { countries, updatedAt: serverTimestamp() })
+  await assertSucceeds(updateCountries(ownerTrip, []))
+  await assertSucceeds(updateDoc(guestTrip, { name: '月港散步', countries: tenCountries, updatedAt: serverTimestamp() }))
+  for (const countries of invalidCountries) await assertFails(updateCountries(guestTrip, countries))
+  await assertFails(updateCountries(guestTrip, deleteField()))
+  await assertSucceeds(updateDoc(ownerTrip, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assertFails(updateCountries(ownerTrip, []))
+  await assertFails(updateCountries(guestTrip, []))
+})
+
 test('only an allowlisted Google identity can create a trip with itself as sole owner', async () => {
   for (const [uid, provider] of [[outsider, 'google.com'], [guest, 'anonymous'], [owner, 'anonymous']]) {
     await assertFails(setDoc(trip(login(uid, provider), 'new'), makeTrip(uid)))

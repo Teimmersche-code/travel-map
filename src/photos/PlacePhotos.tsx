@@ -3,6 +3,7 @@ import { offlineHint, useNetworkMessage } from '../trips/online'
 import { addPhotos, changePhotoCaption, photoDownloadReporter, photosRef, removePhoto, reorderPhotos,
   watchCachedPhotos, watchPhotoUpdates, type PhotoEntry } from './data'
 import { photoLimit, processPhoto, type ProcessedPhoto } from './process'
+import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
 
 function PhotoImage({ photo, alt }: { photo: PhotoEntry; alt: string }) {
   const [url, setUrl] = useState<string>()
@@ -26,8 +27,8 @@ function Caption({ photo, save }: { photo: PhotoEntry; save: (caption: string) =
   </label>
 }
 
-function PhotoViewer({ photos, index, editable, online, select, close, caption, move, remove, message }: {
-  photos: PhotoEntry[]; index: number; editable: boolean; online: boolean; select: (id: string) => void; close: () => void;
+function PhotoViewer({ photos, index, place, editable, online, select, close, caption, move, remove, message }: {
+  photos: PhotoEntry[]; index: number; place: string; editable: boolean; online: boolean; select: (id: string) => void; close: () => void;
   caption: (photo: PhotoEntry, value: string) => void; move: (from: number, to: number) => void;
   remove: (photo: PhotoEntry) => void; message: string;
 }) {
@@ -55,8 +56,14 @@ function PhotoViewer({ photos, index, editable, online, select, close, caption, 
   }
   return <dialog className="photo-viewer" ref={dialog} aria-label="照片全螢幕檢視" onClose={close} onKeyDown={key}>
     <div className="photo-viewer-layout">
-      <header className="photo-viewer-header"><span aria-live="polite">{index + 1} / {photos.length}</span>
-        <button onClick={() => dialog.current?.close()}>關閉照片</button></header>
+      <TopBar className="photo-viewer-header" title={<h2>{place}</h2>} subtitle={<span aria-live="polite">第 {index + 1} 張 / 共 {photos.length} 張</span>}
+        leading={<ActionButton variant="icon" aria-label="關閉照片" onClick={() => dialog.current?.close()}><Icon name="close" /></ActionButton>}
+        actions={editable && <MoreMenu label="照片操作">
+          <button disabled={index === 0} onClick={() => move(index, index - 1)}>往前移</button>
+          <button disabled={index === photos.length - 1} onClick={() => move(index, index + 1)}>往後移</button>
+          <button className={'danger' + (!online ? ' needs-network' : '')} aria-disabled={!online}
+            onClick={() => remove(photo)}>刪除照片{!online && <small>需要網路</small>}</button>
+        </MoreMenu>} />
       <div className="photo-viewer-image"
         onPointerDown={event => {
           if (event.pointerType === 'mouse' || !event.isPrimary) return
@@ -68,18 +75,13 @@ function PhotoViewer({ photos, index, editable, online, select, close, caption, 
           if (!start || start.id !== event.pointerId) return
           const x = event.clientX - start.x
           if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(event.clientY - start.y)) step(x < 0 ? 1 : -1)
-        }}><PhotoImage photo={photo} alt={photo.caption || `照片 ${index + 1}`} /></div>
+        }}><PhotoImage photo={photo} alt={photo.caption || `照片 ${index + 1}`} />
+        <ActionButton variant="icon" className="photo-step previous" aria-label="上一張" disabled={index === 0} onClick={() => step(-1)}><Icon name="back" /></ActionButton>
+        <ActionButton variant="icon" className="photo-step next" aria-label="下一張" disabled={index === photos.length - 1} onClick={() => step(1)}><Icon name="back" /></ActionButton>
+      </div>
       <footer className="photo-viewer-footer">
-        <div className="photo-viewer-actions">
-          <button disabled={index === 0} onClick={() => step(-1)}>上一張</button>
-          <button disabled={index === photos.length - 1} onClick={() => step(1)}>下一張</button>
-        </div>
-        {editable ? <><Caption key={photo.id} photo={photo} save={value => caption(photo, value)} />
-          <div className="photo-viewer-actions">
-            <button disabled={index === 0} onClick={() => move(index, index - 1)}>往前移</button>
-            <button disabled={index === photos.length - 1} onClick={() => move(index, index + 1)}>往後移</button>
-            <button className={!online ? 'needs-network' : ''} aria-disabled={!online} onClick={() => remove(photo)}>刪除照片</button>
-          </div></> : photo.caption && <p>{photo.caption}</p>}
+        <div className="photo-dots" aria-hidden="true">{photos.map((item, i) => <span key={item.id} data-current={i === index} />)}</div>
+        {editable ? <Caption key={photo.id} photo={photo} save={value => caption(photo, value)} /> : photo.caption && <p>{photo.caption}</p>}
         {message && <p role="status">{message}</p>}
       </footer>
     </div>
@@ -165,25 +167,26 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
     }
   }
 
+  if (!editable && !photos?.length && !retrying && !cacheError) return null
   return <section className="place-photos" aria-label="地點照片">
-    <header><h3>照片</h3>{editable && <>
+    <h3>照片</h3>{editable &&
       <input type="file" accept="image/*" multiple hidden ref={input} aria-label="選取照片" onChange={event => {
         const files = Array.from(event.currentTarget.files ?? [])
         event.currentTarget.value = ''
         void upload(files)
-      }} />
-      <button disabled={online && atLimit || !!progress || !photos} className={!online ? 'needs-network' : ''} aria-disabled={!online || atLimit}
-        onClick={() => { if (!navigator.onLine) showMessage(offlineHint); else input.current?.click() }}>加入照片</button></>}</header>
-    {!!photos?.length && <ul className="photo-strip">{photos.map((photo, i) => <li key={photo.id}>
+      }} />}
+    <ul className="photo-strip">{photos?.map((photo, i) => <li key={photo.id}>
       <button onClick={() => { showMessage(''); select(photo.id) }} aria-label={`開啟照片 ${i + 1}${photo.caption ? `：${photo.caption}` : ''}`}>
         <PhotoImage photo={photo} alt="" />
       </button>
-    </li>)}</ul>}
+    </li>)}{editable && !atLimit && <li><button disabled={!!progress || !photos} className={!online ? 'needs-network photo-add' : 'photo-add'}
+      aria-label="加入照片" aria-disabled={!online} onClick={() => { if (!navigator.onLine) showMessage(offlineHint); else input.current?.click() }}>
+      ＋{!online && <small>需要網路</small>}</button></li>}</ul>
     {atLimit && editable && <p>已達 5 張照片上限</p>}
     {progress && <p role="status">{progress}</p>}
     {(cacheError || online && retrying) && <p role="status">{cacheError ? '無法讀取本機照片。' : '照片正在重新連線…'}</p>}
     {message && index < 0 && <p role="status">{message}</p>}
-    {photos && index >= 0 && <PhotoViewer photos={photos} index={index} editable={editable} online={online}
+    {photos && index >= 0 && <PhotoViewer photos={photos} index={index} place={place} editable={editable} online={online}
       select={select} close={() => { select(undefined); showMessage('') }} caption={(photo, value) => {
         void changePhotoCaption(ref, photo.id, value, place).catch(() => showMessage('無法儲存照片說明，請稍後重試。'))
       }} move={move} remove={remove} message={message} />}

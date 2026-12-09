@@ -8,15 +8,20 @@ import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
-import { createInvite, deleteTrip, editTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
+import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
 import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
+import { PageDiagnostics } from '../firebase/DiagnosticsPanel'
+import { ActionButton, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { countryName } from './countries'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
+const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
+const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
 
 function lastSeen(time: Timestamp) {
   const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))
@@ -25,7 +30,7 @@ function lastSeen(time: Timestamp) {
   return Math.floor(days / 7) + ' 週前'
 }
 
-function Invites({ id, uid }: { id: string, uid: string }) {
+function Invites({ id, uid, full, online }: { id: string, uid: string, full: boolean, online: boolean }) {
   const [items, setItems] = useState<{ code: string, data: Invite }[]>()
   const [failed, setFailed] = useState(false)
   const [selected, setSelected] = useState('')
@@ -38,54 +43,73 @@ function Invites({ id, uid }: { id: string, uid: string }) {
   const link = inviteLink({ tripId: id, code: selected })
   async function shareLink() {
     try {
-      if (navigator.share) await navigator.share({ title: '旅遊地圖行程邀請', url: link })
+      if (navigator.share) await navigator.share({ title: 'GuideMap 行程邀請', url: link })
       else { await navigator.clipboard.writeText(link); setMessage('已複製邀請連結。') }
     } catch (reason) {
       if (!(reason instanceof DOMException && reason.name === 'AbortError')) setMessage('請選取上方的完整連結手動複製。')
     }
   }
-  return <section><h2>邀請旅伴</h2><p>邀請連結有效七天。每個連結只能讓一個人加入，只傳給要邀請的人。</p>
-    <button disabled={action.busy} onClick={() => void action.run(async () => {
+  return <div id="invite-traveler">
+    {!full && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} disabled={action.busy || !online}
+      onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
-    }, '無法建立邀請，請確認網路與裝置時間後重試。')}>產生邀請連結</button>
+    }, '無法建立邀請，請確認網路與裝置時間後重試。')}>邀請旅伴{!online && <small>需要網路</small>}</ActionButton>}
     {selected && items?.some(item => item.code === selected) && <div className="share">
       <label>邀請連結<input readOnly value={link} onFocus={e => e.target.select()} /></label>
-      <button className="primary" onClick={() => void shareLink()}>{typeof navigator.share === 'function' ? '分享邀請連結' : '複製邀請連結'}</button>
+      <button disabled={!online} onClick={() => void shareLink()}>{typeof navigator.share === 'function' ? '分享邀請連結' : '複製邀請連結'}</button>
+      <small>邀請連結有效七天，只傳給要邀請的人。</small>
       {message && <p role="status">{message}</p>}
     </div>}
     {failed && <p role="alert">無法讀取邀請清單。</p>}
     <ul className="members">{items?.map(({ code, data }) => <li key={code}>
       <div><strong>邀請 · {code.slice(-4)}</strong>
         <small>{data.expiresAt.toMillis() <= Date.now() ? '已到期' : '有效至'} {data.expiresAt.toDate().toLocaleString('zh-TW')}</small></div>
-      <div className="buttons">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
-        <button onClick={() => { setSelected(code); setMessage('') }}>顯示連結</button>}
-        <button disabled={action.busy} onClick={() => void action.run(async () => {
+      <MoreMenu inline label="邀請操作">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
+        <button disabled={!online} onClick={() => { setSelected(code); setMessage('') }}>顯示連結{!online && <small>需要網路</small>}</button>}
+        <button className="danger" disabled={action.busy || !online} onClick={() => void action.run(async () => {
           await observeResult('寫入', doc(tripRef(id), 'invites', code).path, deleteDoc(doc(tripRef(id), 'invites', code)))
           if (selected === code) setSelected('')
-        }, '撤銷失敗，請重試。')}>撤銷邀請</button></div>
+        }, '撤銷失敗，請重試。')}>撤銷{!online && <small>需要網路</small>}</button></MoreMenu>
     </li>)}</ul>
     {action.error && <p role="alert">{action.error}</p>}
-  </section>
+  </div>
 }
 
-function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
+function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: User, restoreError?: string }) {
   const [editing, setEditing] = useState<TripEntry>()
   const [deleted, setDeleted] = useState<number>()
+  const [maps, setMaps] = useState(false)
+  const [prepare, setPrepare] = useState(false)
   const action = useAction()
   const online = useOnline()
   const owner = trip.ownerUid === user.uid
   const editable = trip.status === 'active'
-  return <main className="sheet"><ShellHeader /><a className="action" href={'/trips/' + trip.id}>返回行程地圖</a>
-    <h1>{trip.name}</h1>
-    {!editable && <p role="status">已封存（唯讀）</p>}
-    {editing && editable && online ? <TripForm initial={editing} cancel={() => setEditing(undefined)} save={async details => {
+  useEffect(() => {
+    if (location.hash === '#invite-traveler' && owner && editable && online) document.getElementById('invite-traveler')?.scrollIntoView()
+  }, [owner, editable, online])
+  if (maps || prepare) return <main className="sheet settings-sheet">
+    <Suspense fallback={<p>正在讀取離線資料…</p>}>
+      {maps && <OfflineMaps trip={trip} uid={user.uid} close={() => setMaps(false)} restoreError={restoreError} />}
+      {prepare && <div hidden={maps}><PrepareOffline tripId={trip.id} owner={owner} online={online} fromSettings
+        close={() => setPrepare(false)} openMaps={() => setMaps(true)} restoreError={restoreError} /></div>}
+    </Suspense><PageDiagnostics />
+  </main>
+  if (editing && editable) return <main className="sheet settings-sheet"><TripForm initial={editing} restoreError={restoreError} cancel={() => setEditing(undefined)} save={async details => {
       await editTrip(trip.id, editing, details); setEditing(undefined)
-    }} /> : <section><h2>行程設定</h2>
-      <dl><dt>出發日期</dt><dd>{trip.startDate ?? '未定'}</dd><dt>結束日期</dt><dd>{trip.endDate ?? '未定'}</dd>
-        <dt>備用時區</dt><dd>{trip.timezone}<br /><small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small></dd></dl>
-      {editable && online && <button onClick={() => setEditing(trip)}>編輯行程</button>}
-    </section>}
-    <section><h2>成員（{trip.memberUids.length}／3）</h2>
+    }} /><PageDiagnostics /></main>
+  const networks = !online && <small>需要網路</small>
+  const networkProps = { className: 'settings-row' + (!online ? ' needs-network' : ''), 'aria-disabled': !online }
+  return <main className="sheet settings-sheet">
+    <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
+      leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} aria-label="返回行程地圖"><Icon name="back" /></a>} />
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
+    <GroupCard title="行程">
+      <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
+      <dl><dt>日期</dt><dd>{[trip.startDate, trip.endDate].filter(Boolean).join(' ～ ') || '未定'}</dd>
+        {trip.countries.length > 0 && <><dt>國家</dt><dd>{trip.countries.map(code => countryName(code)).join('、')}</dd></>}
+        <dt>備用時區</dt><dd>{trip.timezone}</dd></dl>
+    </GroupCard>
+    <GroupCard title={`成員 ${trip.memberUids.length}/3`}>
       <ul className="members">{trip.memberUids.map(uid => {
         const name = trip.memberNames[uid]
         const duplicates = trip.memberUids.filter(id => trip.memberNames[id] === name)
@@ -93,26 +117,32 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
         return <li key={uid}><div><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
           <small>{uid === trip.ownerUid ? '擁有者 · ' : ''}{trip.memberAuth[uid] === 'google' ? 'Google' : '邀請碼'}
           {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div>
-          {owner && editable && online && uid !== user.uid && <button disabled={action.busy} onClick={() => {
+          {owner && editable && uid !== user.uid && <MoreMenu label={`成員 ${name} 操作`} inline><button className="danger"
+            disabled={action.busy || !online} onClick={() => {
             if (window.confirm('確定移除「' + name + identifier + '」？')) {
               void action.run(() => removeMember(trip.id, uid), '移除失敗，請重新確認成員名單。')
             }
-          }}>移除成員</button>}</li>
+          }}>移除{networks}</button></MoreMenu>}</li>
       })}</ul>
-    </section>
-    <TripExport id={trip.id} online={online} action={action} />
-    {owner && <>
-      {editable && online && <Invites id={trip.id} uid={user.uid} />}
-      <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={action.busy} onClick={() => {
+      {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
+    </GroupCard>
+    <GroupCard title="離線">
+      <button className="settings-row" onClick={() => setMaps(true)}>離線地圖</button>
+      <button {...networkProps} onClick={() => online ? setPrepare(true) : action.setError(offlineHint)}>準備離線{networks}</button>
+    </GroupCard>
+    <GroupCard title="資料"><TripExport id={trip.id} online={online} action={action} />
+      {owner && <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>}
+    </GroupCard>
+    {owner && <><GroupCard>
+      <ActionButton variant={editable ? 'secondary' : 'primary'} {...networkProps} disabled={action.busy} onClick={() => {
         if (!online) { action.setError(offlineHint); return }
         if (editable && !window.confirm('封存後行程變為唯讀，所有成員都無法修改，並移到列表底部的「已封存」。照片照常保留。之後可取消封存。')) return
         void action.run(async () => {
           await setTripArchived(trip, editable)
           setEditing(undefined)
         }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
-      }}>{editable ? '封存行程' : '取消封存'}</button>
-      <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>
-      <button className={online ? 'danger' : 'needs-network'} aria-disabled={!online} disabled={action.busy} onClick={() => {
+      }}>{editable ? '封存行程' : '取消封存'}{networks}</ActionButton>
+      <button className={networkProps.className + ' danger'} aria-disabled={!online} disabled={action.busy} onClick={() => {
         if (!online) { action.setError(offlineHint); return }
         if (!window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) return
         let unarchived = false
@@ -127,13 +157,14 @@ function TripSettings({ trip, user }: { trip: TripEntry, user: User }) {
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
           : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
             : '無法取消封存，請確認網路後再試一次。')
-      }}>刪除行程</button>
-      {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</>}
-    {action.error && <p role="alert">{action.error}</p>}
+      }}>刪除行程{networks}</button>
+      {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</GroupCard></>}
+    {action.error && <WarningLine>{action.error}</WarningLine>}
+    <PageDiagnostics />
   </main>
 }
 
-function MemberView({ id, settings, user }: { id: string, settings: boolean, user: User }) {
+function MemberView({ id, settings, user, restoreError }: { id: string, settings: boolean, user: User, restoreError?: string }) {
   const [trip, setTrip] = useState<TripEntry | null>()
   const [visitError, setVisitError] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -145,7 +176,7 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
       onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
       const data = snap.data({ serverTimestamps: 'estimate' }) as TripEntry | undefined
       if (!data?.memberUids.includes(user.uid)) return
-      const entry = { ...data, id }
+      const entry = readTrip(id, data)
       setTrip(entry)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
@@ -168,14 +199,18 @@ function MemberView({ id, settings, user }: { id: string, settings: boolean, use
     return () => { active = false; stop() }
   }, [id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
-    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}</main>
-  return <>{(retrying || visitError) && <div className="visit-error" role="status">{retrying ? '正在重新連線…' : '最後上線時間尚未同步。'}</div>}
-    {settings ? <TripSettings trip={trip} user={user} /> : <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} />}
+    {restoreError && <WarningLine>{restoreError}</WarningLine>}
+    {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}
+    <PageDiagnostics /></main>
+  const notice = retrying ? '正在重新連線…' : visitError ? '最後上線時間尚未同步。' : undefined
+  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} restoreError={restoreError} /></> :
+    <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} restoreError={restoreError} />}
   </>
 }
-export function TripScreen({ user, id, settings }: { user: User | null, id: string, settings: boolean }) {
-  return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} /> : <main className="sheet">
-    <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} />
+export function TripScreen({ user, id, settings, restoreError }: { user: User | null, id: string, settings: boolean, restoreError?: string }) {
+  return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} restoreError={restoreError} /> : <main className="sheet">
+    <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} restoreError={restoreError} />
     <AccountFooter />
+    <PageDiagnostics />
   </main>
 }

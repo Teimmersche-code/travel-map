@@ -11,6 +11,7 @@ import { backupFilename } from './download'
 import { offlineHint } from './online'
 import { serverDocument, serverDocuments } from './server-data'
 import { makeTripBackup, optionWriteBatches, readBackupTimestamp, remapTripBackup, validateTripBackup } from './trip-json'
+import { tripNameLimit } from './import-name'
 
 export async function exportTrip(ref: DocumentReference) {
   async function rows<T>(kind: string) {
@@ -62,8 +63,9 @@ export async function prepareTripImport(user: User, file: File) {
   let step = 0
   let completed = 0
   const total = children.length + plan.legOptions.length + 1
-  async function resume(progress: (done: number, total: number) => void) {
+  async function resume(name: string, progress: (done: number, total: number) => void) {
     if (!navigator.onLine) throw new Error(offlineHint)
+    if (!name.trim() || name.length > tripNameLimit) throw new Error('請輸入 100 字以內的行程名稱。')
     if (!hasTrip) {
       if (createAttempted) {
         const existing = await getDocFromServer(ref).catch(error => {
@@ -73,7 +75,7 @@ export async function prepareTripImport(user: User, file: File) {
       }
       if (!hasTrip) {
         createAttempted = true
-        await createTrip(user, details, ref)
+        await createTrip(user, { ...details, name: name.trim() }, ref)
         hasTrip = true
       }
     }
@@ -81,7 +83,7 @@ export async function prepareTripImport(user: User, file: File) {
       if (offlineRegions.length) await observeResult('寫入', ref.path, runTransaction(ref.firestore, async transaction => {
         await transaction.get(ref)
         transaction.update(ref, { offlineRegions, updatedAt: serverTimestamp() })
-      }), '匯入行程 ' + details.name)
+      }), '匯入行程 ' + name)
       completed = 1
     }
     progress(completed, total)
@@ -97,10 +99,11 @@ export async function prepareTripImport(user: User, file: File) {
           if (!existing[index].exists()) transaction.set(item.ref, item.data)
         }
         transaction.update(ref, { updatedAt: serverTimestamp() })
-      }), '匯入行程 ' + details.name)
+      }), '匯入行程 ' + name)
       step++
       progress(completed += batch.length, total)
     }
   }
-  return { ref, movedPlaces, resume, hasTrip: () => hasTrip }
+  const summary = { ...details, days: plan.days.length, places: plan.places.length, legs: plan.legs.length }
+  return { ref, movedPlaces, summary, resume, hasTrip: () => hasTrip }
 }

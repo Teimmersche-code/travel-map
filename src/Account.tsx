@@ -1,8 +1,10 @@
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { authError, googleAccount, restoreAccount } from './firebase/account'
 import { auth } from './firebase/client'
 import { diagnosticsEnabled } from './firebase/diagnostics'
+import { ActionButton, FinePrint, GroupCard, Icon, TopBar, WarningLine } from './ui/controls'
+import { getFontSize, setFontSize, subscribeFontSize, type FontSize } from './ui/font-size'
 
 export function useAccount() {
   const [user, setUser] = useState<User | null>()
@@ -18,14 +20,18 @@ export function useAccount() {
 
 export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnosticSwitch?: boolean }) {
   return <footer className="account-footer">
-    {showDiagnosticSwitch && <a href={diagnosticsEnabled ? '/?diag=0' : '/?diag=1'}>{diagnosticsEnabled ? '關閉同步診斷' : '開啟同步診斷'}</a>}
-    <p>本 App 受 reCAPTCHA 保護</p>
+    {showDiagnosticSwitch && <label className="diagnostic-switch">
+      <input type="checkbox" role="switch" checked={diagnosticsEnabled}
+        onChange={event => location.assign('/settings?diag=' + (event.currentTarget.checked ? '1' : '0'))} />同步診斷</label>}
+    <FinePrint>本 App 受 reCAPTCHA 保護</FinePrint>
   </footer>
 }
 
-export function AccountActions({ user }: { user: User | null }) {
+export function AccountActions({ user, part = 'both', children, restoreError }: {
+  user: User | null; part?: 'sign-in' | 'sign-out' | 'both'; children?: ReactNode; restoreError?: string;
+}) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string>()
   async function perform(action: () => Promise<void>) {
     setError('')
     setBusy(true)
@@ -33,18 +39,45 @@ export function AccountActions({ user }: { user: User | null }) {
     finally { setBusy(false) }
   }
   const action = user?.isAnonymous ? '改用 Google 帳號保存身分' : '使用 Google 登入'
+  const canSignIn = part !== 'sign-out' && (!user || user.isAnonymous)
+  const signInError = error ?? restoreError
   return <div className="account-actions">
-    {(!user || user.isAnonymous) && <>
-      <button className="primary" disabled={busy} onClick={() => void perform(() => googleAccount('redirect'))}>{action}</button>
-      <details><summary>其他登入方式</summary>
-        <button disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>{action}（彈出視窗）</button>
-      </details>
+    {canSignIn && <>
+      {signInError && <WarningLine>{signInError}</WarningLine>}
+      <ActionButton variant="primary" disabled={busy} onClick={() => void perform(() => googleAccount('redirect'))}>{action}</ActionButton>
+      {children}
+      <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>改用彈出視窗</ActionButton>
     </>}
-    {user && <button disabled={busy} onClick={() => {
+    {part !== 'sign-in' && user && <ActionButton disabled={busy} onClick={() => {
       if (!user.isAnonymous || window.confirm('登出後此身分無法找回，需要請擁有者重新邀請。確定登出？')) {
         void perform(() => signOut(auth))
       }
-    }}>登出</button>}
-    {error && <p role="alert">{error}</p>}
+    }}>登出</ActionButton>}
+    {!canSignIn && error && <WarningLine>{error}</WarningLine>}
   </div>
+}
+
+export function Avatar({ user, name }: { user: User; name?: string }) {
+  const [failed, setFailed] = useState(false)
+  return <span aria-hidden="true" className="account-avatar">{user.photoURL && !failed ?
+    <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> :
+    Array.from(name || user.displayName || user.email || '旅')[0]}</span>
+}
+
+const sizeLabels = { small: '小', standard: '標準', large: '大' }
+export function AccountProfile({ user, restoreError }: { user: User; restoreError?: string }) {
+  const fontSize = useSyncExternalStore(subscribeFontSize, getFontSize)
+  const name = user.displayName ?? (user.isAnonymous ? '邀請碼身分' : 'Google 帳號')
+  return <>
+    <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
+      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
+    {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
+    <GroupCard><div className="profile-line"><Avatar user={user} name={name} /><div><strong>{name}</strong>
+      <div className="ui-fine-print">{user.isAnonymous ? '只存在這支手機' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div></div>
+      {user.isAnonymous && <AccountActions user={user} part="sign-in" restoreError={restoreError} />}</GroupCard>
+    <GroupCard title="字級（這台裝置）"><div role="group" aria-label="字級" className="font-switch">
+      {(Object.keys(sizeLabels) as FontSize[]).map(size => <ActionButton key={size} aria-pressed={size === fontSize}
+        onClick={() => setFontSize(size)}>{sizeLabels[size]}</ActionButton>)}
+    </div><div className="font-preview"><strong>星港散步</strong><span>河岸行程</span><small>09:30 出發</small></div></GroupCard>
+  </>
 }

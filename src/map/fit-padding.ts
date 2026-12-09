@@ -13,3 +13,13 @@ export function measureSafeAreaBottom(document: Document) {
     probe.remove()
   }
 }
+
+export function tripFitPadding(map: DOMRect, header: DOMRect, panel: DOMRect, control?: DOMRect) {
+  const sidebar = panel.right <= map.left + 1
+  const top = sidebar ? 0 : Math.max(0, header.bottom - map.top)
+  const bottom = sidebar ? 0 : Math.max(0, map.bottom - panel.top)
+  const horizontal = Math.min(46, map.width / 6)
+  const right = !sidebar && control ? Math.max(horizontal, Math.min(map.width / 4, map.right - control.left + 18)) : horizontal
+  const vertical = Math.min(42, Math.max(0, (map.height - top - bottom) / 4))
+  return { left: horizontal, right, top: top + vertical, bottom: bottom + vertical }
+}

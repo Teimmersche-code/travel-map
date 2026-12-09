@@ -25,7 +25,7 @@ const option = (id, legId, createdAt) => ({
 })
 const fixture = () => ({
   trip: { name: '星港行程', timezone: 'Asia/Taipei', startDate: '2027-02-10', endDate: '2027-02-12',
-    offlineRegions: [region], ownerUid: 'fictional-owner', status: 'archived', archivedAt: early, photosPurged: true },
+    offlineRegions: [region], countries: ['AT', 'DE'], ownerUid: 'fictional-owner', status: 'archived', archivedAt: early, photosPurged: true },
   days: [{ id: 'd', title: '散步', date: '2027-02-11', color: '#00aa00', order: 0 }],
   places: [place('a', '星港廣場', 'sight', 'd'), place('b', '月港咖啡', 'cafe', null)],
   legs: [route('a', 'b', 'a-primary'), route('b', 'a', null)],
@@ -37,6 +37,7 @@ test('round-trips the trip content with new IDs and server-created option timest
   const first = makeTripBackup(fixture(), new Date('2026-12-05T01:00:00Z'))
   assert.equal(first.trip.ownerUid, undefined)
   assert.equal(first.trip.status, undefined)
+  assert.deepEqual(first.trip.countries, ['AT', 'DE'])
   assert.equal(first.places[0].updatedBy, undefined)
   assert.equal(first.places[0].photos, undefined)
   assert(early.isEqual(readBackupTimestamp(first.legs[0].draftFetchedAt)))
@@ -80,6 +81,16 @@ test('round-trips the trip content with new IDs and server-created option timest
     }
   }
   assert.deepEqual(normalize(first, id => id), normalize(second, oldIds.get.bind(oldIds)))
+})
+
+test('version 1 backups without countries remain readable and malformed country lists fail validation', () => {
+  const backup = makeTripBackup(fixture())
+  delete backup.trip.countries
+  assert.deepEqual(validateTripBackup(backup).backup.trip.countries, [])
+  assert.equal(Object.hasOwn(backup.trip, 'countries'), false)
+  for (const countries of [null, ['at'], ['ZZ'], ['AT', 'AT'], ['AT', 1], Array(11).fill('AT')]) {
+    assert.throws(() => validateTripBackup({ ...backup, trip: { ...backup.trip, countries } }), /trip\.countries/)
+  }
 })
 
 test('moves a place with a missing day to candidates and reports the move', () => {

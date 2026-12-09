@@ -10,6 +10,7 @@ import { canCreate, trips } from './trips/data'
 import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
+import { GroupCard, WarningLine } from './ui/controls'
 
 export default function AccountStorage({ user }: { user: User }) {
   const online = useOnline()
@@ -73,25 +74,26 @@ export default function AccountStorage({ user }: { user: User }) {
 
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
   return <>
-    <section><h2>手機上的離線資料</h2>
+    <GroupCard title="手機上的資料">
       <p>{used === undefined ? '無法估計用量' : '約 ' + formatMB(used)}（包含行程資料、照片與離線地圖）</p>
-      <button {...networkProps} aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
-        清除手機上的離線資料
+      <button {...networkProps} className={'settings-row danger ' + networkProps.className} aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
+        清除手機上的離線資料{!online && <small>需要網路</small>}
       </button>
       {pending === undefined && <p role="status">正在確認未同步的變更…</p>}
       {!!pending && <p role="status">還有 {pending} 筆變更未同步，請連網同步後再清除</p>}
       {clearing && <p role="status">正在清除手機上的離線資料…</p>}
       {cacheClearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
-      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的旅遊地圖頁面，再試一次。</p>}
-    </section>
-    {canCreate(user) && <section><h2>Firestore 儲存用量估計</h2>
-      <button {...networkProps} disabled={action.busy} onClick={calculate}>計算用量</button>
+      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的 GuideMap 頁面，再試一次。</p>}
+    </GroupCard>
+    {canCreate(user) && <GroupCard title="雲端用量">
+      <button {...networkProps} className={'settings-row ' + networkProps.className} disabled={action.busy} onClick={calculate}>
+        {usage ? '重新計算' : '計算'}{!online && <small>需要網路</small>}</button>
       {calculating && <p role="status">正在計算用量…</p>}
-      {usage && <><p role="status">約 {formatMB(usage.bytes)}／1 GiB（{(usage.bytes * 100 / firestoreStorageLimit)
-        .toLocaleString('zh-TW', { maximumFractionDigits: 2 })}%）· 照片 {usage.photos} 張 · 估計值</p>
+      {usage && <details><summary>約 {formatMB(usage.bytes)}／1 GiB（{(usage.bytes * 100 / firestoreStorageLimit)
+        .toLocaleString('zh-TW', { maximumFractionDigits: 2 })}%）· 照片 {usage.photos} 張</summary>
         <ul>{usage.trips.map(trip => <li key={trip.id}>{trip.name} · 約 {formatMB(trip.bytes)} · 照片 {trip.photos} 張</li>)}</ul>
-      </>}
-    </section>}
-    {action.error && <p role="alert">{action.error}</p>}
+      </details>}
+    </GroupCard>}
+    {action.error && <WarningLine>{action.error}</WarningLine>}
   </>
 }
