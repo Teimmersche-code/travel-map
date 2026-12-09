@@ -726,6 +726,11 @@ const firebaseConfig = {
   - 日期採 M/D（週），同年只在出發標籤寫年份。跨年範例為「出發 · 2027」12/28（二）與「回程 · 2028」1/3（一）。
   - `node scripts/design-trial-tickets.mjs --a2` 通過。三張整頁截圖存於 `docs/screenshots/design-trials/`，分別為 `ticket-a2.png`、`ticket-a2-large.png`、`ticket-a2-list.png`。標準與大字級各八張卡；列表依序為一般、進行中、未選國家。三圖均為 390 CSS px 寬、3 倍解析度，頁面與國名欄皆無橫向溢位。已核對日期與星期、跨年標籤及列表順序，正式建置通過。截圖使用 Windows Chrome 微軟正黑體，iPhone 蘋方的字寬可能略有差異。
 
+- 2026-12-09：PR 7b 🎨 3、🎨 22 地圖標記試作。獨立 Vite 頁面 `/design-trials/markers.html` 沿用正式 OpenFreeMap 底圖，在薩爾斯堡放置 16 筆虛構地點。住宿 80 公尺內安排兩個天數地點與兩個候選作重疊對照。網址可用 `zoom`、`center=經度,緯度`、`selected=地點 ID`、`size=standard|large`、`style=old`、`view=icons` 切換情境。
+  - 標準尺寸含外框為 24 px，編號 13 px，外框 1.7 px。大字級放大至 27 px；zoom ≤ 12 縮至 0.8 倍，標準為 19.2 px。選取再放大至 1.3 倍，尖角對準座標；點按區固定 44 × 44 px。新標記以 CSS 疊放層級處理，最上層為選取，其次是住宿，天數地點與候選共層並依緯度由北到南疊放。
+  - [截圖目錄](screenshots/design-trials/)中，`marker-old-z14.png`、`marker-new-z14.png` 為同中心的新舊對照，`marker-new-z12.png`、`marker-new-z16.png` 為縮放對照，`marker-new-selected.png`、`marker-new-selected-candidate.png`、`marker-new-selected-lodging.png` 分別展示選取天數地點、餐廳候選與住宿。另有大字級 `marker-new-z14-large.png` 及包含候選住宿的圖示排列表 `marker-icons.png`。
+  - `node scripts/design-trial-markers.mjs` 通過。Windows Chrome 以 390 × 844 CSS px、裝置像素比 3 擷取九張截圖，實際底圖載入並閒置後截圖。驗證密集區舊版覆蓋、住宿優先、選取層級、縮放尺寸、觸控選取與取消。試作型別檢查及 `npm test`（113/113）通過。試作前後 `npm run build` 的 803 個輸出檔名及內容雜湊一致。iPhone 實機未測。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
