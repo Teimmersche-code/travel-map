@@ -747,6 +747,12 @@ const firebaseConfig = {
   - [截圖目錄](screenshots/design-trials/)中，`marker-old-z14.png`、`marker-new-z14.png` 為同中心的新舊對照，`marker-new-z12.png`、`marker-new-z16.png` 為縮放對照，`marker-new-selected.png`、`marker-new-selected-candidate.png`、`marker-new-selected-lodging.png` 分別展示選取天數地點、餐廳候選與住宿。另有大字級 `marker-new-z14-large.png` 及包含候選住宿的圖示排列表 `marker-icons.png`。
   - `node scripts/design-trial-markers.mjs` 通過。Windows Chrome 以 390 × 844 CSS px、裝置像素比 3 擷取九張截圖，實際底圖載入並閒置後截圖。驗證密集區舊版覆蓋、住宿優先、選取層級、縮放尺寸、觸控選取與取消。試作型別檢查及 `npm test`（113/113）通過。試作前後 `npm run build` 的 803 個輸出檔名及內容雜湊一致。iPhone 實機未測。
 
+- 2026-12-09：PR 7b 🎨 17 天數切換列體驗版。現狀、① 短標記＋總覽、H 三格分段共用同一張地圖與虛構清單。右上角設定可切換版本與標準／大字級，重新整理保留設定，進入行程預設選「全部」。面板由把手拖曳吸附至收合、半開及全開，膠囊與清單保留原生捲動。H 的前後鍵各有 44 px 點按區，按下立即更新天數與清單，地圖約 140 ms 對準地點範圍。
+  - 以 `node node_modules/vite/bin/vite.js build --config design-trials/deploy/vite.config.ts` 獨立建置至 `design-trials/deploy/dist-trial/`，只有 `index.html`、JS 與 CSS 三個檔案。底圖、字形及圖示在開頁後由 OpenFreeMap 載入。
+  - 在 `design-trials/deploy/` 使用試作專用設定執行 `firebase hosting:channel:deploy dayrow-trial --expires 7d --project travel-map-ba5ce`。[預覽網址](https://travel-map-ba5ce--dayrow-trial-3io4hu51.web.app/) 於 2026-12-16 15:56:07（台北時間）到期，版本 `44189023a1468795`。部署後以 `firebase hosting:channel:list --project travel-map-ba5ce` 核對 live 仍為 `a0edc9acc6827f1f`。
+  - 試作型別檢查與 `node scripts/design-trial-dayrow.mjs` 通過。Windows Chrome 觸控模擬驗證選天、候選、空白天數、總覽、三段拖曳及設定保留。公開預覽已開頁驗證，底圖與操作正常、主控台無錯誤，Service Worker 註冊數為 0。iPhone 實機未測。
+  - [六張截圖](screenshots/design-trials/) 為 `dayrow-current.png`、`dayrow-1.png`、`dayrow-h-all.png`、`dayrow-h-day.png`、`dayrow-h-overview.png`、`dayrow-h-large-se.png`。Chrome 以 390 × 844 CSS px、裝置像素比 3 擷取。最後一張改為 375 px 寬及大字級，H 中間格可見「5/12（二）白嶺舊…」，保留完整日期與 3 個標題字。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

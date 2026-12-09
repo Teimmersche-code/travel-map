@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f3ef">
+  <link rel="icon" href="data:,">
+  <title>試作行程｜GuideMap</title>
+</head>
+<body>
+  <main id="workspace" aria-label="試作行程">
+    <div id="map" aria-label="行程地圖" aria-busy="true"></div>
+    <p id="map-error" role="status" hidden>暫時無法載入地圖</p>
+    <div id="map-credit">
+      <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>
+      <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    </div>
+
+    <header id="trip-header">
+      <button type="button" class="icon-button" aria-label="返回" data-icon="back" disabled></button>
+      <div class="trip-heading">
+        <h1>試作行程 <span aria-hidden="true">›</span></h1>
+        <div class="trip-date">
+          <strong id="editing-label" hidden>編輯中</strong>
+          <small>2026 年 5/8（五）～ 5/16（六）</small>
+        </div>
+      </div>
+      <button type="button" class="icon-button" id="edit" aria-pressed="false" aria-label="切換編輯模式" data-icon="pencil"></button>
+    </header>
+
+    <div id="trial-controls">
+      <button type="button" class="icon-button" id="preferences-toggle" aria-expanded="false"
+        aria-controls="preferences" aria-label="體驗設定" data-icon="sliders"></button>
+      <div id="preferences" hidden>
+        <fieldset>
+          <legend>天數列版本</legend>
+          <button type="button" data-version="current">現狀</button>
+          <button type="button" data-version="short">①</button>
+          <button type="button" data-version="h">H</button>
+        </fieldset>
+        <fieldset>
+          <legend>字級</legend>
+          <button type="button" data-size="standard">標準</button>
+          <button type="button" data-size="large">大</button>
+        </fieldset>
+      </div>
+    </div>
+
+    <section id="panel" aria-label="行程面板" data-snap="half">
+      <button type="button" class="grip" id="panel-grip" aria-label="切換面板高度" aria-controls="places"><span></span></button>
+      <nav id="day-row" aria-label="天數切換">
+        <div id="classic">
+          <button type="button" class="icon-button" aria-label="天數總覽" aria-haspopup="dialog"
+            id="open-overview" data-icon="list"></button>
+          <div id="chips" class="day-tabs"></div>
+        </div>
+        <div id="segments">
+          <button type="button" data-filter="all">全部</button>
+          <div id="middle">
+            <button type="button" class="icon-button step" id="previous" data-icon="previous" aria-label="前一天"></button>
+            <button type="button" id="middle-day">
+              <span class="day-dot"></span>
+              <span class="segment-date"></span><span class="segment-title"></span>
+            </button>
+            <button type="button" class="icon-button step" id="next" data-icon="next" aria-label="後一天"></button>
+          </div>
+          <button type="button" data-filter="candidates">候選</button>
+        </div>
+      </nav>
+      <div id="places"><div id="place-list" aria-live="polite"></div></div>
+    </section>
+  </main>
+
+  <dialog id="overview" aria-labelledby="overview-title">
+    <div id="overview-surface">
+      <header class="overview-header">
+        <button type="button" class="grip" id="overview-grip" aria-label="關閉天數總覽"><span></span></button>
+        <h2 id="overview-title" tabindex="-1" autofocus>天數總覽</h2>
+        <button type="button" class="icon-button" id="close-overview" aria-label="關閉天數總覽" data-icon="close"></button>
+      </header>
+      <div id="overview-scroll">
+        <div id="overview-days"></div>
+        <button type="button" id="add-day" hidden>＋ 新增天數</button>
+      </div>
+      <p id="overview-notice" role="status" hidden>試作頁不支援</p>
+    </div>
+  </dialog>
+  <script type="module" src="./dayrow.ts"></script>
+</body>
+</html>
