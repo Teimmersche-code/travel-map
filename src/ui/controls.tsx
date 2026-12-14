@@ -156,10 +156,8 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
     const delta = event.clientY - current.y
     if (!current.moved) {
       const across = Math.abs(event.clientX - current.x)
-      if (!current.scroll) {
-        if (Math.max(Math.abs(delta), across) < 7) return
-        if (delta <= across) { drag.current = null; return }
-      } else if (!delta && !across) return
+      if (Math.max(Math.abs(delta), across) < 7) return
+      if (Math.abs(delta) <= across || (!current.scroll && delta < 0)) { drag.current = null; return }
       current.moved = true
       event.currentTarget.setPointerCapture(event.pointerId)
       surface.current!.dataset.dragging = ''

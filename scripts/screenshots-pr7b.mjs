@@ -30,7 +30,8 @@ const bytes = await readFile(basemapPath)
 const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
 const fix3A = stage === 'fix3-a'
 const fix3B = stage === 'fix3-b'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B
+const bfix = stage === 'fix3-c-bfix'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -114,7 +115,7 @@ async function seed() {
         queryDate: trip.startDate, departuresInWindow: 3, fetchedAt: stamp, lastDeparture: null, lastDepartureDate: null,
         fare: '', googleMapsUrl: null, note: '', createdAt: stamp, ...updated })
     }
-    if (fix3B) {
+    if (fix3B || bfix) {
       const place = { name: '白鷺觀景台', lat: 47.7935, lng: 13.0375, category: 'sight', dayId: null, order: 0,
         plannedTime: null, stayMinutes: null, hours: '', price: '', note: '', links: [], checkInDate: null, checkOutDate: null, ...updated }
       batch.set(doc(db, `trips/${noDaysId}`), { ...trip, name: '紙帆小旅行' })
@@ -574,7 +575,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
       fix3B ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
-    reducedMotion: 'reduce', serviceWorkers: 'block',
+    reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
       iphone && (stage === 'g' || narrowChecks)
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -627,6 +628,45 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (bfix) {
+      await signIn(page)
+      const go = id => page.goto(origin + '/trips/' + id)
+      for (const id of [tripId, archiveId]) {
+        await go(id)
+        const link = page.getByRole('link', { name: /^行程設定 · / })
+        await link.waitFor()
+        await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+        await context.setOffline(true)
+        await link.click()
+        await page.getByRole('heading', { name: '行程設定' }).waitFor()
+        await page.getByRole('button', { name: '離線地圖', exact: true }).click()
+        await page.getByRole('heading', { name: '離線地圖' }).waitFor()
+        assert.equal(await page.evaluate(() => navigator.onLine), false)
+        await context.setOffline(false)
+      }
+      await go(longId)
+      await page.getByRole('button', { name: '編輯行程內容' }).click()
+      await page.locator('.day-middle-label').click()
+      await page.locator('.day-middle-label').click()
+      const row = page.locator('.day-overview-select').filter({ hasText: '山城散步' })
+      const bounds = await row.boundingBox()
+      const cdp = await context.newCDPSession(page)
+      await screenshot('overview')
+      await swipe(cdp, bounds.x + 45, bounds.y + 10, bounds.y + 25)
+      assert.equal(await row.getAttribute('aria-current'), null)
+      await swipe(cdp, bounds.x + 45, bounds.y + 10, bounds.y + 13)
+      await page.locator('.day-overview').waitFor({ state: 'detached' })
+      assert.match(await page.locator('.day-middle-label').innerText(), /山城散步/)
+      await go(emptyId)
+      await page.getByText('地點可以先放候選，之後再排進某一天', { exact: true }).waitFor()
+      await screenshot('empty-edit')
+      await page.getByRole('button', { name: '＋ 新增第一天' }).click()
+      const title = page.getByRole('textbox', { name: '標題' })
+      assert.ok(await title.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle === 'none'))
+      await screenshot('new-day')
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix3B) {
       if (emptyOwner) {
         await signIn(page)

@@ -125,6 +125,8 @@ body {
   font-size: var(--text-small);
 }
 .day-overview .day-overview-select small { flex: none; margin-inline-start: auto; color: var(--muted); }
+.day-overview-select .day-label-title { text-align: start; }
+.ui-field-row :is(input, textarea, select):focus { outline: none; }
 .day-overview .day-overview-select[aria-current=true] { font-weight: 700; }
 .day-overview .ui-sheet-surface:not([data-dragging]) .day-overview-select:active { background: var(--line); }
 .day-overview .ui-sheet-surface[data-dragging] .day-overview-select { pointer-events: none; }

@@ -367,12 +367,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
       guardExit(() => window.location.assign(link.href))
     }}><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
-      title={<h1>{canEdit ? tripTitle : online ?
-        <a className="trip-title-link" href={tripSettings} aria-label={`行程設定 · ${trip.name}`}>{tripTitle}</a> :
-        <button className="trip-title-link needs-network" aria-label="行程設定（需要網路）" aria-disabled="true" onClick={() => {
-          setPanelHeight(height => height === 'collapsed' ? 'half' : height)
-          setMessage(offlineHint)
-        }}>{tripTitle}</button>}</h1>}
+      title={<h1>{canEdit ? tripTitle :
+        <a className="trip-title-link" href={tripSettings} aria-label={`行程設定 · ${trip.name}`}>{tripTitle}</a>}</h1>}
       actions={editable && <ActionButton variant="icon" aria-label={canEdit ? '完成' : '編輯行程內容'}
         onClick={() => guardExit(toggleEdit)}><Icon name={canEdit ? 'check' : 'pencil'} /></ActionButton>} />
       {restoreError && <WarningLine>{restoreError}</WarningLine>}
@@ -446,7 +442,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
           {listView && emptyPlaces ? <div className="trip-empty-guide">
             <p>{emptyTitle}</p>
             {editable && (kind === 'all' ? <>
-              <FinePrint>可以搜尋名稱、地址，或貼上 Google Maps 網址{canEdit ? '，地點可以先放候選，之後再排進某一天' : ''}。</FinePrint>
+              <FinePrint>可以搜尋名稱、地址，或貼上 Google Maps 網址</FinePrint>
+              {canEdit && <FinePrint>地點可以先放候選，之後再排進某一天</FinePrint>}
               {!canEdit && addPlaceButton}
             </> : kind === 'candidates' ? <FinePrint>還沒排進某一天的地點會放在這裡</FinePrint> :
               canEdit && <FinePrint>新增的地點會放進這天</FinePrint>)}
