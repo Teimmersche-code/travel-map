@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { FileSource, PMTiles } from 'pmtiles'
 import { preview } from 'vite'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { Bytes, doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { Bytes, doc, getDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { encodePolyline } from '../src/legs/polyline.ts'
 import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
@@ -70,6 +70,13 @@ async function seed() {
     const db = context.firestore()
     const batch = writeBatch(db)
     const stamp = Timestamp.now()
+    if (fix3D) {
+      for (const [code, age] of [['VALIDFIXTURE', 1], ['EXPIREDFIXTURE', 8]]) {
+        const created = stamp.toMillis() - age * 86400000
+        batch.set(doc(db, 'trips', tripId, 'invites', code), { createdAt: Timestamp.fromMillis(created),
+          expiresAt: Timestamp.fromMillis(created + 7 * 86400000), createdBy: uid })
+      }
+    }
     const trip = { name: '星港散步', startDate: '2027-04-30', endDate: '2027-05-03', timezone: 'Europe/Vienna', ownerUid: uid,
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
@@ -653,6 +660,28 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
         if (role === 'owner') await screenshot('list-menu')
         await page.getByRole('heading', { name: '我的行程' }).click()
         assert.equal(await popup.isVisible(), false)
+        await page.goto(origin + '/trips/' + tripId + '/settings')
+        await page.getByRole('heading', { name: '成員 2/3' }).waitFor()
+        if (role === 'owner') {
+          await page.getByText(/^邀請連結 · .*建立$/).waitFor()
+          assert.equal(await page.locator('#invite-traveler li').count(), 1)
+          await page.getByText(/^有效至 .*\d\d:\d\d$/).waitFor()
+          await env.withSecurityRulesDisabled(async admin => {
+            const expired = doc(admin.firestore(), 'trips', tripId, 'invites', 'EXPIREDFIXTURE')
+            for (let attempt = 0; attempt < 50 && (await getDoc(expired)).exists(); attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 100))
+            }
+            assert.equal((await getDoc(expired)).exists(), false)
+          })
+        } else assert.equal(await page.getByText(/每個邀請連結只供一人使用/).count(), 0)
+        await checkLayout(page, 'settings-' + role)
+        await screenshot('settings-' + role)
+        if (role === 'owner') {
+          await page.goto(origin + '/trips/' + archiveId + '/settings')
+          await page.getByText('已封存 · 唯讀', { exact: true }).waitFor()
+          assert.equal(await page.getByRole('button', { name: '邀請旅伴' }).count(), 0)
+          await screenshot('settings-archived')
+        }
       }
       assert.deepEqual(errors, [])
       return

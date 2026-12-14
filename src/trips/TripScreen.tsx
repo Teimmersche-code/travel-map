@@ -5,7 +5,7 @@ import { finishMembershipUpgrade } from '../firebase/account'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
@@ -15,7 +15,7 @@ import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
-import { formatDateRange, formatDateTime } from '../ui/date-label'
+import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
@@ -35,11 +35,28 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
   const [failed, setFailed] = useState(false)
   const [selected, setSelected] = useState('')
   const [message, setMessage] = useState('')
+  const cleanupOnOpen = useRef(online)
+  const [now, setNow] = useState(Date.now)
   const action = useAction()
   useEffect(() => watchQuery(collection(tripRef(id), 'invites'), tripRef(id).path + '/invites', snapshot => {
     const entries = snapshot.docs.map(snap => ({ code: snap.id, data: snap.data() as Invite }))
+    const time = Date.now()
+    setNow(time)
+    if (cleanupOnOpen.current && !snapshot.metadata.fromCache) {
+      cleanupOnOpen.current = false
+      if (navigator.onLine) for (const entry of entries) {
+        if (entry.data.expiresAt.toMillis() <= time) void deleteDoc(doc(tripRef(id), 'invites', entry.code)).catch(() => {})
+      }
+    }
     setItems(entries.sort((a, b) => b.data.createdAt.toMillis() - a.data.createdAt.toMillis()))
   }, setFailed), [id])
+  useEffect(() => {
+    const next = Math.min(...(items ?? []).map(item => item.data.expiresAt.toMillis()).filter(time => time > now))
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(1, next - Date.now()))
+    return () => clearTimeout(timer)
+  }, [items, now])
+  const valid = items?.filter(item => item.data.expiresAt.toMillis() > now)
   const link = inviteLink({ tripId: id, code: selected })
   async function shareLink() {
     try {
@@ -56,16 +73,16 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
       onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
     }, '無法建立邀請，請確認網路與裝置時間後重試。')}>邀請旅伴{!online && <small>需要網路</small>}</ActionButton>}
-    {selected && items?.some(item => item.code === selected) && <div className="share">
+    {selected && valid?.some(item => item.code === selected) && <div className="share">
       <label>邀請連結<input readOnly value={link} onFocus={e => e.target.select()} /></label>
       <button disabled={!online} onClick={() => void shareLink()}>{typeof navigator.share === 'function' ? '分享邀請連結' : '複製邀請連結'}</button>
       <small>邀請連結有效七天，只傳給要邀請的人。</small>
       {message && <p role="status">{message}</p>}
     </div>}
-    <ul className="members">{items?.map(({ code, data }) => <li key={code}>
-      <div><strong>邀請 · {code.slice(-4)}</strong>
-        <small>{data.expiresAt.toMillis() <= Date.now() ? '已到期' : '有效至'} {formatDateTime(data.expiresAt.toDate())}</small></div>
-      <MoreMenu inline label="邀請操作">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
+    <ul className="members">{valid?.map(({ code, data }) => <li key={code}>
+      <div><strong>邀請連結 · {formatDate(data.createdAt.toDate())}建立</strong>
+        <small>有效至 {formatDateTime(data.expiresAt.toDate())}</small></div>
+      <MoreMenu inline label="邀請操作">{code !== selected &&
         <button disabled={!online} onClick={() => { setSelected(code); setMessage('') }}>顯示連結{!online && <small>需要網路</small>}</button>}
         <button className="danger" disabled={action.busy || !online} onClick={() => void action.run(async () => {
           await observeResult('寫入', doc(tripRef(id), 'invites', code).path, deleteDoc(doc(tripRef(id), 'invites', code)))
@@ -134,6 +151,7 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
       })}</ul>
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
+    {owner && <p className="ui-fine-print">每個邀請連結只供一人使用，7 天內有效；對方加入後會自動從清單移除。</p>}
     <GroupCard title="離線">
       <button className="settings-row" onClick={() => setMaps(true)}>離線地圖</button>
       <button {...networkProps} onClick={() => online ? setPrepare(true) : action.setError(offlineHint)}>準備離線{networks}</button>

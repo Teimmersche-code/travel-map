@@ -855,6 +855,8 @@ const firebaseConfig = {
   - C-1：調整三種網址失敗畫面的小標與步驟清單間距。正式建置與 390 px Chrome／Emulator 回歸通過，逐一量測間距在一行內。[網址定位失敗](screenshots/pr7b/fix3-d-cfix-url-390.png)
   - 🔧 10：列表與底部操作列分開捲動，頭像移到最右上。390 px Chrome／Emulator 驗證建立權限、選單往上展開及點外收起。[擁有者](screenshots/pr7b/fix3-d-list-owner-390.png) · [旅伴](screenshots/pr7b/fix3-d-list-guest-390.png) · [展開選單](screenshots/pr7b/fix3-d-list-menu-390.png)
 
+  - 🔧 17：邀請列顯示建立日期與到期時分，清單隱藏到期項目。連網擁有者開啟未封存行程設定時清理到期邀請。正式建置與 390 px Chrome／Emulator 驗證通過，核對有效邀請仍在、到期文件已刪除及旅伴畫面的權限。[擁有者](screenshots/pr7b/fix3-d-settings-owner-390.png) · [旅伴](screenshots/pr7b/fix3-d-settings-guest-390.png) · [已封存](screenshots/pr7b/fix3-d-settings-archived-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
