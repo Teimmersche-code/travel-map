@@ -1,7 +1,7 @@
 const storageKey = 'travel-map:tips-seen'
 
 export const tipText = {
-  edit: '點「完成」回到檢視。旅伴仍可在自己的裝置編輯。',
+  edit: '點右上角的打勾回到檢視。旅伴仍可在自己的裝置編輯。',
   connection: '點方案可看乘車細節。「現在出發」可查接下來的班次。',
   companion: '這是共享行程。行程變更會同步給旅伴。',
 }

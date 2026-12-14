@@ -1,8 +1,12 @@
 const weekdays = '日一二三四五六'
 const localDate = new Intl.DateTimeFormat('sv-SE')
 
+export function dateInputValue(date: Date) {
+  return localDate.format(date)
+}
+
 export function formatDate(date: string | Date, includeYear = false) {
-  const calendar = typeof date === 'string' ? date : localDate.format(date)
+  const calendar = typeof date === 'string' ? date : dateInputValue(date)
   const [year, month, day] = calendar.split('-')
   const weekday = new Date(calendar + 'T00:00:00Z').getUTCDay()
   return (includeYear ? year + ' 年 ' : '') + `${Number(month)}/${Number(day)}（${weekdays[weekday]}）`

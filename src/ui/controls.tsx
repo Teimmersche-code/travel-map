@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
   pencil: 'm14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z',
+  check: 'm5 12 4 4L19 6',
   close: 'm6 6 12 12M18 6 6 18',
   search: 'M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   undo: 'M9 5 3 11l6 6M3 11h12a5 5 0 0 1 0 10',
@@ -22,7 +23,7 @@ export function Icon({ name }: { name: keyof typeof paths | 'more' }) {
   </svg>
 }
 
-export function ActionButton({ variant = 'secondary', className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+export function ActionButton({ variant = 'secondary', className, ...props }: ComponentPropsWithRef<'button'> & {
   variant?: 'primary' | 'secondary' | 'small' | 'icon'
 }) {
   return <button type="button" {...props} className={['ui-button', variant === 'icon' ? 'ui-icon-button' : `ui-${variant}`, className].filter(Boolean).join(' ')} />
@@ -124,53 +125,80 @@ export function FinePrint({ children }: { children: ReactNode }) {
   return <p className="ui-fine-print">{children}</p>
 }
 
-export function BottomSheet({ title, close, children, backLabel, hideClose, formAction }: {
+export function BottomSheet({ title, close, children, backLabel, hideClose, formAction, initialFocus, className, dragContent }: {
   title: string; close: () => void; children: ReactNode; backLabel?: string; hideClose?: boolean
   formAction?: { formId: string; label: string; disabled?: boolean }
+  initialFocus?: RefObject<HTMLElement | null>; className?: string; dragContent?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
-  const drag = useRef<{ id: number; x: number; y: number; surface: HTMLElement; active: boolean }>(null)
-  useEffect(() => {
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean; offset: number; scroll?: HTMLElement }>(null)
+  const suppressClick = useRef(false)
+  useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
-    heading.current?.focus({ preventScroll: true })
+    const focus = initialFocus?.current ?? heading.current
+    focus?.focus({ preventScroll: true })
     return () => { element?.close() }
-  }, [])
+  }, [initialFocus])
 
+  function startDrag(event: ReactPointerEvent, scroll?: HTMLElement) {
+    if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse') return
+    suppressClick.current = false
+    if (hideClose || (event.target as Element).closest(scroll ? '.ui-menu' : 'button')) return
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, offset: 0, scroll }
+  }
+  function moveDrag(event: ReactPointerEvent<HTMLElement>) {
+    const current = drag.current
+    if (!current || current.id !== event.pointerId) return
+    const delta = event.clientY - current.y
+    if (!current.moved) {
+      const across = Math.abs(event.clientX - current.x)
+      if (!current.scroll) {
+        if (Math.max(Math.abs(delta), across) < 7) return
+        if (delta <= across) { drag.current = null; return }
+      } else if (!delta && !across) return
+      current.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      surface.current!.dataset.dragging = ''
+    }
+    current.y = event.clientY
+    // First scroll the list to its top, then apply the remaining motion to the sheet.
+    const position = (current.scroll?.scrollTop ?? 0) - current.offset - delta
+    current.offset = Math.max(0, -position)
+    if (current.scroll) current.scroll.scrollTop = Math.max(0, position)
+    dialog.current!.style.setProperty('--sheet-drag', `0 ${current.offset}px`)
+  }
   function finishDrag(event: ReactPointerEvent, dismiss: boolean) {
     const current = drag.current
     if (!current || current.id !== event.pointerId) return
     drag.current = null
-    delete current.surface.dataset.dragging
-    current.surface.style.removeProperty('--sheet-drag')
-    if (dismiss && current.active && event.clientY - current.y >= 56) close()
+    delete surface.current!.dataset.dragging
+    dialog.current!.style.removeProperty('--sheet-drag')
+    suppressClick.current = dismiss && current.moved
+    if (dismiss && current.offset >= 56) close()
   }
-  return <dialog ref={dialog} className="ui-sheet" aria-labelledby={titleId} onCancel={event => {
+  const dragEvents = {
+    onPointerMove: moveDrag,
+    onPointerUp: (event: ReactPointerEvent) => finishDrag(event, true),
+    onPointerCancel: (event: ReactPointerEvent) => finishDrag(event, false),
+    onLostPointerCapture: (event: ReactPointerEvent) => {
+      if (event.target === event.currentTarget) finishDrag(event, false)
+    },
+  }
+  return <dialog ref={dialog} className={className ? 'ui-sheet ' + className : 'ui-sheet'} aria-labelledby={titleId} onCancel={event => {
     event.preventDefault()
     close()
   }}>
-    <div className="ui-sheet-surface">
-      <div className="ui-sheet-heading" onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse' || hideClose ||
-          (event.target as Element).closest('button')) return
-        const surface = dialog.current!.querySelector<HTMLElement>('.ui-sheet-surface')!
-        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, surface, active: false }
-      }} onPointerMove={event => {
-        const current = drag.current
-        if (!current || current.id !== event.pointerId) return
-        const delta = event.clientY - current.y
-        if (!current.active) {
-          if (Math.max(Math.abs(delta), Math.abs(event.clientX - current.x)) < 7) return
-          if (delta <= Math.abs(event.clientX - current.x)) { drag.current = null; return }
-          current.active = true
-          event.currentTarget.setPointerCapture(event.pointerId)
-          current.surface.dataset.dragging = ''
-        }
-        current.surface.style.setProperty('--sheet-drag', `${Math.max(0, delta)}px`)
-      }} onPointerUp={event => finishDrag(event, true)} onPointerCancel={event => finishDrag(event, false)}
-        onLostPointerCapture={event => { if (event.target === event.currentTarget) finishDrag(event, false) }}>
+    <div ref={surface} className="ui-sheet-surface" onClickCapture={event => {
+      if (!event.detail || !suppressClick.current) return
+      suppressClick.current = false
+      event.preventDefault()
+      event.stopPropagation()
+    }} onPointerDownCapture={() => { suppressClick.current = false }}>
+      <div className="ui-sheet-heading" onPointerDown={event => startDrag(event)} {...dragEvents}>
         <TopBar className={formAction && 'ui-form-bar'} title={<h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>}
           leading={formAction ? <ActionButton className="ui-text" onClick={close}>取消</ActionButton> :
             backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
@@ -178,7 +206,8 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
             !backLabel && !hideClose && <ActionButton variant="icon" className="ui-sheet-close" aria-label="關閉"
             onClick={close}><Icon name="close" /></ActionButton>} />
       </div>
-      <div className="ui-sheet-content">{children}</div>
+      <div className="ui-sheet-content" data-drag-content={dragContent || undefined}
+        {...(dragContent ? { ...dragEvents, onPointerDown: event => startDrag(event, event.currentTarget) } : {})}>{children}</div>
     </div>
   </dialog>
 }

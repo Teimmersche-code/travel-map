@@ -4,7 +4,8 @@ import { collection, doc, getDocFromServer, getDocsFromServer, query, where } fr
 export async function checkLayout(page, name) {
   const problems = await page.evaluate(() => {
     const containers = 'html,body,#root,.sheet,.trip-workspace,.trip-panel,.trip-panel-scroll,.trip-panel-footer,' +
-      '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.day-controls,.place-form,.place-field-grid,' +
+      '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.place-form,.place-field-grid,' +
+      '.trip-header,.day-tabs,.day-middle,.day-overview-row,.day-editor form,.day-calendar,.day-calendar-grid,.day-palette-colors,' +
       '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row'
     const visible = [...document.querySelectorAll(containers)].filter(element => element.clientWidth > 0)
     const overflow = visible.filter(element => element.scrollWidth > element.clientWidth)
@@ -66,8 +67,7 @@ async function checkAuthWarning(page, origin, tripId, signIn, screenshot) {
   await missingRedirect(`/trips/${tripId}`)
   await page.locator('.trip-heading .ui-warning').waitFor()
   assert.ok(await warn.evaluate(element => element.previousElementSibling?.matches('.trip-header')))
-  await page.getByLabel('行程選單').click()
-  await page.getByRole('link', { name: '行程設定', exact: true }).waitFor()
+  await page.getByRole('link', { name: /^行程設定 · / }).waitFor()
 }
 
 async function openSearch(page, button) {
@@ -307,23 +307,25 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await button('編輯行程內容').click()
   await button('知道了').click()
   await setFull()
+  const middle = page.locator('.day-middle-label')
+  const overview = page.getByRole('dialog', { name: '每一天' })
+  const openOverview = async () => {
+    if (await middle.getAttribute('aria-pressed') === 'false') await middle.click()
+    await middle.click()
+    await overview.waitFor()
+  }
+  await openOverview()
   await button('＋ 新增一天').click()
   await fillDate('標題').fill('星港未排日期')
-  await fillDate('日期（選填）').fill('2027-05-02')
-  await fillDate('日期（選填）').blur()
-  await clear('日期（選填）').evaluate(button => {
-    const scroll = button.closest('.trip-panel-scroll')
-    scroll.scrollTop = 0
-    const clipped = button.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom
-    scroll.scrollTop = Math.max(0, clipped + 8)
-  })
+  await page.locator('.day-date-field').click()
+  await check('day calendar')
   await check('new day form', 'day-create')
-  await clear('日期（選填）').click()
-  assert.equal(await fillDate('日期（選填）').inputValue(), '')
+  await button('未定（之後再排）').click()
+  assert.match(await page.locator('.day-date-field').innerText(), /未定/)
   if (capture) {
     await button('新增').click()
-    await page.locator('.day-tab button.unscheduled').filter({ hasText: '星港未排日期' }).waitFor()
-    await page.getByRole('button', { name: '＋ 新增一天', exact: true, disabled: false }).waitFor()
+    await middle.filter({ hasText: '星港未排日期' }).waitFor()
+    await page.locator('.trip-status-updates').waitFor({ state: 'detached' })
     const day = await findStored(`trips/${tripId}/days`, 'title', '星港未排日期')
     assert.equal(day.date, null)
   } else {
@@ -331,19 +333,15 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
     await button('放棄').click()
   }
 
-  await page.locator('.day-tabs button').filter({ hasText: '河岸' }).click()
-  await page.getByLabel('這天的操作').click()
-  await button('改日期').click()
-  await heading('改日期').waitFor()
-  await check('change required date')
-  assert.equal(await clear('日期').count(), 0)
-  await close()
-  await page.locator('.day-tabs button').filter({ hasText: '散步備案' }).click()
-  await page.getByLabel('這天的操作').click()
-  await button('排入日期').click()
-  await heading('排入日期').waitFor()
-  await check('schedule required date')
-  await close()
+  if (capture) await openOverview()
+  for (const name of ['河岸', '散步備案']) {
+    await overview.getByLabel(name + '的操作', { exact: true }).click()
+    await overview.getByRole('button', { name: '編輯', exact: true }).click()
+    await heading('編輯這天').waitFor()
+    await check('edit day ' + name)
+    await close()
+  }
+  await overview.getByRole('button', { name: '關閉' }).click()
 
   await button('全部').click()
   if (width === 320) await seedPhotos(page)

@@ -9,6 +9,7 @@ import { Bytes, doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore
 import { encodePolyline } from '../src/legs/polyline.ts'
 import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
+import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
@@ -19,13 +20,17 @@ const projectId = 'demo-travel-map'
 const tripId = `pr7b-${randomUUID()}`
 const archiveId = `${tripId}-archive`
 const emptyId = `${tripId}-empty`
+const noDaysId = `${tripId}-no-days`
+const noCandidatesId = `${tripId}-no-candidates`
+const longId = `${tripId}-long`
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
 const args = process.argv.slice(2)
 const [basemapPath = 'dist-tiles/salzburg.pmtiles', baselineRoot] = args.filter(arg => !arg.startsWith('--'))
 const bytes = await readFile(basemapPath)
 const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
 const fix3A = stage === 'fix3-a'
-const narrowChecks = stage === 'fix2' || fix3A
+const fix3B = stage === 'fix3-b'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -108,6 +113,29 @@ async function seed() {
         segments: [segment], durationMin: 12, distanceM: 1800, timeSource: 'transitous', queryBasis: 'weekdayDaytime',
         queryDate: trip.startDate, departuresInWindow: 3, fetchedAt: stamp, lastDeparture: null, lastDepartureDate: null,
         fare: '', googleMapsUrl: null, note: '', createdAt: stamp, ...updated })
+    }
+    if (fix3B) {
+      const place = { name: '白鷺觀景台', lat: 47.7935, lng: 13.0375, category: 'sight', dayId: null, order: 0,
+        plannedTime: null, stayMinutes: null, hours: '', price: '', note: '', links: [], checkInDate: null, checkOutDate: null, ...updated }
+      batch.set(doc(db, `trips/${noDaysId}`), { ...trip, name: '紙帆小旅行' })
+      batch.set(doc(db, `trips/${noDaysId}/places/candidate`), place)
+      batch.set(doc(db, `trips/${noCandidatesId}`), { ...trip, name: '霧港一日' })
+      batch.set(doc(db, `trips/${noCandidatesId}/days/first`), { title: '晨霧散步', date: trip.startDate, color: '#186a96', order: 0 })
+      batch.set(doc(db, `trips/${noCandidatesId}/places/assigned`), { ...place, dayId: 'first' })
+      batch.set(doc(db, `trips/${longId}`), { ...trip, name: '星港與霧丘之間的漫長假期步行筆記與旅行草案' })
+      const extraDays = [
+        ['first', '從日出開始沿著星港河岸走到暮色露臺的一天', trip.startDate],
+        ['second', '山城散步', '2027-05-01'],
+        ['duplicate-a', '紙帆碼頭', '2027-05-05'],
+        ['duplicate-b', '暮色露臺', '2027-05-05'],
+        ...Array.from({ length: 20 }, (_, index) => [`draft-${index}`, `星港散步備案 ${index + 1}`, null]),
+      ]
+      extraDays.forEach(([id, title, date], order) => batch.set(doc(db, `trips/${longId}/days/${id}`),
+        { title, date, order, color: order % 2 ? '#916500' : '#186a96' }))
+      batch.set(doc(db, `trips/${tripId}/places/candidate-lodging`), {
+        ...place, name: '紙帆旅宿', lat: 47.8031, lng: 13.0536, category: 'lodging', order: places.length,
+      })
+      batch.set(doc(db, `trips/${emptyId}-archived`), { ...trip, name: '霧港舊旅程', status: 'archived', archivedAt: stamp })
     }
     await batch.commit()
   })
@@ -477,9 +505,11 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
 
   await currentTip('這是共享行程', 'tip-companion')
   await open('編輯行程內容')
-  await currentTip('點「完成」回到檢視', 'tip-edit')
+  await currentTip('點右上角的打勾回到檢視', 'tip-edit')
   await open('完成')
-  await page.locator('.day-tabs').getByRole('button', { name: /空白的一天/ }).click()
+  await page.locator('.day-middle-label').click()
+  await page.locator('.day-middle-label').click()
+  await page.getByRole('dialog', { name: '每一天' }).getByRole('button', { name: /空白的一天/ }).click()
   await page.getByText('這天還沒有地點', { exact: true }).waitFor()
   await waitForMap()
   await screenshot('empty-day')
@@ -503,8 +533,8 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
 
   await page.goto(`${origin}/trips/${emptyId}`)
   const addPlace = page.getByRole('button', { name: /新增地點/ })
-  await page.locator('.trip-empty-steps li').first().waitFor()
-  assert.equal(await page.locator('.trip-empty-steps li').count(), 3)
+  await page.getByText('這個行程還沒有地點', { exact: true }).waitFor()
+  assert.equal(await page.locator('.trip-empty-guide button').count(), 1)
   assert.equal(await page.getByRole('button', { name: '編輯行程內容', exact: true }).count(), 1)
   await waitForMap()
   await screenshot('empty-trip')
@@ -538,11 +568,15 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
 
 async function verify(browser, serverOrigin, device, emptyOwner = false, stageAOnly = false) {
   const fix2Width = narrowChecks ? Number(device) : undefined
+  const ipad = device === 'ipad'
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
-    viewport: iphone ? { width: fix2Width ?? 390, height: 844 } : { width: 1440, height: 900 },
-    deviceScaleFactor: iphone ? 3 : 1, isMobile: iphone, hasTouch: iphone, reducedMotion: 'reduce', serviceWorkers: 'block',
-    userAgent: iphone && (stage === 'g' || narrowChecks)
+    viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
+      fix3B ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+    deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
+    reducedMotion: 'reduce', serviceWorkers: 'block',
+    userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
+      iphone && (stage === 'g' || narrowChecks)
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
       : undefined,
   })
@@ -556,11 +590,13 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     if (fix3A && !(fix2Width === 390 && ['trip-list', 'trip-create', 'place-form', 'lodging-form', 'discard', 'status-bar',
       'diagnostics-off', 'diagnostics-on', 'place-detail'].includes(name) || fix2Width === 320 &&
       ['trip-list-large', 'trip-create', 'place-form', 'lodging-form'].includes(name))) return
+    if (fix3B && !(device === '390' || device === '320' && name === 'large-header-and-days' ||
+      device === 'desktop' && name === 'overview-edit')) return
     if (!only || only.includes(filename)) await page.screenshot({ path: output + filename })
   }
   let transitCalls = 0
   try {
-    if (iphone) await context.addInitScript(() => {
+    if (iphone || ipad) await context.addInitScript(() => {
       Object.defineProperty(navigator, 'standalone', { value: new URL(location.href).searchParams.get('browser') !== '1' })
       document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--safe-top', '47px')
@@ -591,6 +627,25 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix3B) {
+      if (emptyOwner) {
+        await signIn(page)
+        await page.goto(serverOrigin)
+        await page.getByText('建立行程後，就能安排每天要去的地點與路線。', { exact: true }).waitFor()
+        assert.equal(await page.getByRole('button', { name: '新增行程', exact: true }).count(), 1)
+        await screenshot('empty-owner')
+        await signIn(page, await anonymous())
+        await page.goto(serverOrigin)
+        await page.getByText('請擁有者傳邀請連結給你', { exact: true }).waitFor()
+        await page.locator('.empty-trip-list').getByRole('button', { name: '我有邀請碼' }).waitFor()
+        await screenshot('empty-companion')
+      } else {
+        await signIn(page)
+        await verifyFix3B({ page, context, origin, screenshot, swipe, env, tripId, archiveId, emptyId, noDaysId, noCandidatesId, longId, touch: iphone || ipad })
+      }
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix2Width) {
       if (stageAOnly) {
         await signIn(page)
@@ -724,9 +779,13 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     await choose(/河岸/).click()
     await page.waitForTimeout(360)
     await screenshot('edit')
-    const dayMenu = page.getByLabel('這天的操作')
-    await dayMenu.click()
-    await page.getByRole('button', { name: '編輯這天' }).click()
+    const editDay = async name => {
+      await page.locator('.day-middle-label').click()
+      const overview = page.getByRole('dialog', { name: '每一天' })
+      await overview.getByLabel(name + '的操作').click()
+      await overview.getByRole('button', { name: '編輯', exact: true }).click()
+    }
+    await editDay('河岸')
     await page.getByLabel('標題', { exact: true }).waitFor()
     await page.getByRole('button', { name: '取消', exact: true }).click()
     await page.reload()
@@ -740,18 +799,19 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     await screenshot('offline')
     await context.setOffline(false)
     await page.locator('.trip-status').waitFor({ state: 'detached' })
-    await page.getByLabel('行程選單').click()
+    await page.getByRole('link', { name: /^行程設定 · / }).click()
     await page.getByRole('button', { name: '離線地圖', exact: true }).click()
     await page.getByRole('button', { name: '下載', exact: true }).click()
     await page.locator('.map-file-state').getByText('已下載', { exact: false }).waitFor()
     await page.getByRole('button', { name: '關閉離線地圖' }).click()
+    await page.getByRole('link', { name: '返回行程地圖' }).click()
+    await ready()
     await context.setOffline(true)
     await page.getByText('離線 · 離線地圖 1/1 可用').waitFor()
     await page.waitForTimeout(450)
     await screenshot('offline-map')
     await choose(/河岸/).click()
-    await dayMenu.click()
-    await page.getByRole('button', { name: '編輯這天' }).click()
+    await editDay('河岸')
     await page.getByLabel('標題', { exact: true }).fill('河岸離線驗證')
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await page.getByText('有 1 筆未同步變更').waitFor()
@@ -784,7 +844,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     await page.evaluate(() => localStorage.setItem('travel-map:edit-mode', 'true'))
     await openTrip(archiveId, '?diag=0')
     await ready()
-    await page.getByText('已封存 · 唯讀').waitFor()
+    await page.locator('.trip-subtitle').getByText('已封存 ·', { exact: true }).waitFor()
     assert.equal(await edit.count() + await done.count() + await diag.count(), 0)
     assert.equal(await page.evaluate(() => localStorage.getItem('travel-map:edit-mode')), 'true')
     await screenshot('archived')
@@ -796,7 +856,11 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     await openTrip()
     await ready()
     assert.equal(await page.locator('.trip-header h1').evaluate(h1 => getComputedStyle(h1).fontSize), '22px')
-    assert.equal(await page.locator('.trip-marker').first().evaluate(marker => getComputedStyle(marker).fontSize), '17px')
+    await page.locator('.trip-marker-face').first().waitFor()
+    assert.ok(await page.locator('.trip-marker-face').first().evaluate(marker => {
+      const expected = marker.closest('[data-compact-markers]') ? 21.6 : 27
+      return Math.abs(marker.getBoundingClientRect().width - expected) < .1
+    }))
     await routeToggle.click()
     await page.waitForTimeout(360)
     await screenshot('large')
@@ -827,11 +891,14 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
+  const devices = fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+    : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
+  const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
+  if (fix3B && (!selectedDevice || selectedDevice === '390')) await verify(browser, origin, '390', true)
   await seed()
   if (fix3A) for (const device of devices) await verify(browser, origin, device, false, true)
-  for (const device of devices) await verify(browser, origin, device)
+  for (const device of devices.filter(device => !selectedDevice || device === selectedDevice)) await verify(browser, origin, device)
 } finally {
   await browser?.close()
   await env.cleanup()

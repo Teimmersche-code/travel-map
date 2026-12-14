@@ -47,8 +47,8 @@ export async function verifyFix3A({ page, context, origin, tripId, screenshot, s
   const bounds = await invite.getByRole('heading').boundingBox()
   await swipe(cdp, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, bounds.y + 100)
   await prompt.waitFor()
-  const sheetAfterDrag = await page.locator('.ui-sheet').first().locator('.ui-sheet-surface').evaluate(element => ({
-    dragging: element.hasAttribute('data-dragging'), offset: element.style.getPropertyValue('--sheet-drag'),
+  const sheetAfterDrag = await page.locator('.ui-sheet').first().evaluate(element => ({
+    dragging: element.querySelector('.ui-sheet-surface').hasAttribute('data-dragging'), offset: element.style.getPropertyValue('--sheet-drag'),
   }))
   assert.deepEqual(sheetAfterDrag, { dragging: false, offset: '' })
   await button('繼續編輯').click()
@@ -101,10 +101,12 @@ export async function verifyFix3A({ page, context, origin, tripId, screenshot, s
   })
   await screenshot('status-bar')
   await page.locator('.fixture-status-bar').evaluate(element => element.remove())
-  await page.getByLabel('行程選單').click()
+  await page.getByRole('link', { name: /^行程設定 · / }).click()
   await button('離線地圖').click()
   assert.equal(await button('同步診斷').count(), 0)
   await button('關閉離線地圖').click()
+  await go(`/trips/${tripId}`)
+  await page.locator('.map[aria-busy=false]').waitFor()
 
   await page.locator('.place-row').filter({ hasText: '流光書屋' }).click()
   await page.getByText('抵達 09:30 · 停留 1 小時 30 分 · 票價 €15').waitFor()

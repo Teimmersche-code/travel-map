@@ -808,6 +808,17 @@ const firebaseConfig = {
   - [截圖目錄](screenshots/pr7b/)：390 × 844、裝置像素比 3 的 `fix3-a-trip-list-390.png`、`fix3-a-trip-create-390.png`、`fix3-a-place-form-390.png`、`fix3-a-lodging-form-390.png`、`fix3-a-discard-390.png`、`fix3-a-status-bar-390.png`、`fix3-a-diagnostics-off-390.png`、`fix3-a-diagnostics-on-390.png`、`fix3-a-place-detail-390.png`。320 px 補充 `fix3-a-trip-list-large-320.png`、`fix3-a-trip-create-320.png`、`fix3-a-place-form-320.png`、`fix3-a-lodging-form-320.png`。
   - 📱 實機待測：從 iPhone 主畫面 App 開啟行程及地點表單，填寫、清除日期和時間，確認原生文字上下置中、靠左且可完整顯示，左右滑動頁面時沒有橫捲。在地圖上切到淺色區域，確認漸層止於狀態列底部，時間、訊號與電量依然清楚。
 
+- 2026-12-14：PR 7b 修正 3，階段 B「行程主畫面與天」（🔧 A-1、15、19、20、21、23）。
+  - 🔧 A-1：在共用白卡列樣式對齊標籤與多行輸入的第一行。地點、住宿及方案備註共用單行欄位的左內距。截圖 `fix3-b-place-form-390.png`。
+  - 🔧 15：沿用標記試作的分類圖示與外形，套用同尺寸地點、候選與住宿標記、較細較長的候選虛線、選取放大與實線尖角。依字級及地圖縮放調整圖形，保留 44 × 44 點按區，依選取、住宿與緯度處理疊放。截圖 `fix3-b-workspace-view-390.png`、`fix3-b-marker-selected-390.png`、`fix3-b-marker-candidate-lodging-selected-390.png`。
+  - 🔧 19：頂部列固定兩行，行程名稱與日期整塊通往行程設定。編輯時在日期前顯示「編輯中」，鉛筆換成打勾。封存時僅保留返回與設定入口，第二行套用 §1.9 的共用日期格式「～」。邀請與離線頁面從設定進入。截圖 `fix3-b-workspace-view-390.png`、`fix3-b-workspace-edit-390.png`、`fix3-b-workspace-archived-390.png`、`fix3-b-large-header-and-days-320.png`、`fix3-b-large-header-and-days-390.png`。
+  - 🔧 20：接上 H 三格，開啟行程先選全部，中間格記住最近選擇並依總覽順序切換。總覽分組顯示地點數，編輯模式提供操作選單和新增。清單可從捲動接續拖動窗格，短拉回彈、長拉關閉。重複日期以 ⚠ 開啟提示，依 §7.8 用「編輯這天」直接進表單。沒有天時依模式顯示新增第一天及候選小標。截圖 `fix3-b-workspace-day-390.png`、`fix3-b-workspace-candidates-390.png`、`fix3-b-overview-view-390.png`、`fix3-b-overview-edit-390.png`、`fix3-b-overview-edit-desktop.png`、`fix3-b-duplicate-date-390.png`，及 `fix3-b-no-days-no-places-{view,edit}-390.png`、`fix3-b-no-days-with-places-{view,edit}-390.png`。
+  - 🔧 21：新增與編輯使用同一張底部表單與小月曆。行程期間以淡沙杏標示，日期可跨出行程期間。先說明占用日期改為未定或互換的結果，再同批寫入兩天。新增後直接選取新的一天。表單沿用階段 A 的放棄確認，刪除時先顯示會移到候選的地點數。截圖 `fix3-b-new-day-390.png`、`fix3-b-edit-day-390.png`、`fix3-b-day-calendar-390.png`、`fix3-b-day-calendar-occupied-390.png`、`fix3-b-delete-day-390.png`。
+  - 🔧 23：空白處依行程、選取的天和候選顯示說明。檢視空行程可按「新增地點」直接進入新增，已封存只顯示第一句。行程列表沿用既有的擁有者與旅伴空白引導。截圖 `fix3-b-empty-{owner,companion,day,candidates,archived}-390.png`，空行程的檢視與編輯見 `fix3-b-no-days-no-places-{view,edit}-390.png`。
+  - 依據差異：🔧 23 的 STATUS 摘要列出行程內四種狀況，依 design §4.1 另檢查沒有任何行程時的擁有者與旅伴畫面。已封存日期依 §1.9 與前階段共用日期格式，以「～」呈現，§2.2 該例用「–」。
+  - 驗證：`npm run build`、`npm test`（125/125）、`npm run test:worker`（20/20）通過。Chrome 加 Auth／Firestore Emulator 跑 `scripts/screenshots-pr7b.mjs --stage=fix3-b`，在 320、375、390 px、iPad 直式 820 × 1180、電腦 1280 × 800 通過，驗證橫向溢出、標記疊放、兩種總覽手勢、未儲存表單及日期批次寫入結果。另跑 `--stage=fix3-a --only=none`，階段 A 與 `scripts/pr7b-fix2-checks.mjs` 的回歸在 320、375、390 px 通過。[28 張截圖](screenshots/pr7b/) 使用虛構資料，390 px 圖為 390 × 844、裝置像素比 3。
+  - 📱 實機待測：在 iPhone 主畫面 App 確認檢視、編輯與已封存頂部列等高，長名稱以省略號收尾。新增一天時確認鍵盤跟著焦點開啟，點日期收起鍵盤。iPhone 與 iPad 直放時打開總覽，分別以短清單及可捲動清單驗證短拉回彈、拉到頂後繼續下拉關閉，拖動時列的按下底色解除。實機查看地圖上一般、候選、住宿及選取標記的辨識度。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
