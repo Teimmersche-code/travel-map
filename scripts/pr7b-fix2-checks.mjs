@@ -41,7 +41,7 @@ async function checkBottom(locator, bottom = 844) {
 }
 
 async function checkAuthWarning(page, origin, tripId, signIn, screenshot) {
-  const message = '未收到 Google 登入結果，請重試或改用彈出視窗。'
+  const message = '未收到 Google 登入結果，請重試，或點下方「換一種方式登入」。'
   const warn = page.locator('.ui-warning').filter({ hasText: message })
   const missingRedirect = async (path, value = 'sign-in') => {
     await page.evaluate(value => sessionStorage.setItem('travel-map:google-redirect', value), value)

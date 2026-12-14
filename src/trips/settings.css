@@ -25,6 +25,19 @@
 .settings-sheet .account-actions { margin: .45rem 0; }
 .account-actions .ui-warning { margin: 0; text-align: start; }
 .sheet .account-popup { color: var(--muted); font-size: var(--text-small); text-decoration: underline; }
+.account-popup span { white-space: nowrap; }
+.storage-pair { display: flex; justify-content: space-between; align-items: start; gap: .35rem; }
+.sheet .storage-breakdown { display: block; }
+.storage-usage-row { display: grid; grid-template-columns: 1fr auto; align-items: start; padding-block: .36rem; }
+.storage-usage-row dt { min-width: 0; }
+.storage-breakdown dt { color: var(--ink); }
+.storage-usage-row dd { margin: 0; text-align: end; white-space: nowrap; }
+.storage-usage-row small, .cloud-usage small { display: block; color: var(--muted); font-size: var(--text-small); }
+.storage-usage-row small { white-space: nowrap; }
+.cloud-usage summary { width: 100%; position: relative; padding-right: 1.25rem; list-style: none; }
+.cloud-usage summary::after { content: "›"; position: absolute; right: .3rem; top: .2rem; }
+.cloud-usage[open] summary::after { transform: rotate(90deg); }
+.cloud-warning { color: #895318; font-size: var(--text-small); }
 .account-avatar {
   display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden;
   border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); font-weight: 700;

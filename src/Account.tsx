@@ -47,8 +47,10 @@ export function AccountActions({ user, part = 'both', children, restoreError }: 
     {canSignIn && <>
       {signInError && <WarningLine>{signInError}</WarningLine>}
       <ActionButton variant="primary" disabled={busy} onClick={() => void perform(() => googleAccount('redirect'))}>{action}</ActionButton>
+      <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>
+        <span>登入完又回到這裡？</span><wbr /><span>換一種方式登入</span>
+      </ActionButton>
       {children}
-      <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>改用彈出視窗</ActionButton>
     </>}
     {part !== 'sign-in' && user && <CardAction disabled={busy} onClick={() => {
       if (!user.isAnonymous || window.confirm('登出後此身分無法找回，需要請擁有者重新邀請。確定登出？')) {
@@ -80,6 +82,6 @@ export function AccountProfile({ user, restoreError }: { user: User; restoreErro
     <GroupCard title="字級（這台裝置）"><div role="group" aria-label="字級" className="font-switch">
       {(Object.keys(sizeLabels) as FontSize[]).map(size => <ActionButton key={size} aria-pressed={size === fontSize}
         onClick={() => setFontSize(size)}>{sizeLabels[size]}</ActionButton>)}
-    </div><div className="font-preview"><strong>星港散步</strong><span>河岸行程</span><small>09:30 出發</small></div></GroupCard>
+    </div><div className="font-preview"><strong>標題文字</strong><span>內文文字</span><small>小字說明</small></div></GroupCard>
   </>
 }

@@ -860,6 +860,8 @@ const firebaseConfig = {
 
   - D-1、D-2：底部「⋯」與右上頭像同為 44 × 44 px 圓框。邀請說明只在擁有者的未封存行程顯示。正式建置與 390 px Chrome／Emulator 驗證通過。[擁有者](screenshots/pr7b/fix3-d-list-more-390.png) · [旅伴](screenshots/pr7b/fix3-d-list-more-guest-390.png) · [已封存](screenshots/pr7b/fix3-d-settings-archived-390.png)
 
+  - 🔧 18：依決策 BN、CD 顯示三類手機資料與估算大小，離線地圖列顯示「在行程設定的離線地圖刪除」。備用登入連結置於主要按鈕下方，字級可即時預覽。正式建置及 Chrome／Emulator 通過，含 320 px 大字一行驗證與模擬 80% 以上用量。[登入](screenshots/pr7b/fix3-d-login-large-320.png) · [大字帳號設定](screenshots/pr7b/fix3-d-account-large-320.png) · [未計算](screenshots/pr7b/fix3-d-account-usage-390.png) · [計算後](screenshots/pr7b/fix3-d-account-usage-calculated-390.png) · [高用量](screenshots/pr7b/fix3-d-account-usage-warning-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

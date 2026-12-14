@@ -68,7 +68,7 @@ export async function restoreAccount() {
   const pending = sessionStorage.getItem(redirectKey)
   try {
     const result = await getRedirectResult(auth)
-    if (pending && !result) throw new Error('未收到 Google 登入結果，請重試或改用彈出視窗。')
+    if (pending && !result) throw new Error('未收到 Google 登入結果，請重試，或點下方「換一種方式登入」。')
     if (pending && pending !== 'sign-in' && result?.user.uid !== pending) {
       throw new Error('傳回的帳號與原本身分不同，請重新確認登入帳號。')
     }

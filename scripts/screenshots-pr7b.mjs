@@ -643,6 +643,25 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
       }] } })
     })
     if (fix3D) {
+      const backup = page.getByRole('button', { name: /^登入完又回到這裡？\s*換一種方式登入$/ })
+      if (device === '320') {
+        await page.addInitScript(() => localStorage.setItem('travel-map:font-size', 'large'))
+        await page.goto(origin)
+        await backup.waitFor()
+        const sameLine = () => backup.locator('span').evaluateAll(elements => elements[0].offsetTop === elements[1].offsetTop)
+        assert.ok(await sameLine())
+        await screenshot('login-large')
+        await signIn(page, guest)
+        await page.goto(origin + '/settings')
+        await backup.waitFor()
+        await page.getByText('小字說明', { exact: true }).waitFor()
+        assert.ok(await sameLine())
+        await page.getByText('在行程設定的離線地圖刪除', { exact: true }).waitFor()
+        await checkLayout(page, 'account-large')
+        await screenshot('account-large')
+        assert.deepEqual(errors, [])
+        return
+      }
       for (const [role, identity] of [['owner', auth], ['guest', guest]]) {
         await signIn(page, identity)
         await page.goto(origin)
@@ -688,6 +707,24 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           assert.equal(await page.getByRole('button', { name: '邀請旅伴' }).count(), 0)
           assert.equal(await page.getByText(/每個邀請連結只供一人使用/).count(), 0)
           await screenshot('settings-archived')
+          await page.goto(origin + '/settings')
+          await page.getByText('尚未計算', { exact: true }).waitFor()
+          await checkLayout(page, 'account-usage')
+          await screenshot('account-usage')
+          await page.getByRole('button', { name: '計算', exact: true }).click()
+          await page.locator('.cloud-usage summary').waitFor()
+          await screenshot('account-usage-calculated')
+          let counts = 0
+          await context.route('**/*:runAggregationQuery*', route => {
+            const [{ alias }] = route.request().postDataJSON().structuredAggregationQuery.aggregations
+            return route.fulfill({ json: [{
+              result: { aggregateFields: { [alias]: { integerValue: counts++ === 0 ? '3000' : '0' } } },
+              readTime: new Date().toISOString(),
+            }] })
+          })
+          await page.getByRole('button', { name: '重新計算', exact: true }).click()
+          await page.getByText(/^雲端空間已用 80%/).waitFor()
+          await screenshot('account-usage-warning')
         }
       }
       assert.deepEqual(errors, [])
@@ -1002,7 +1039,7 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = fix3C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+  const devices = fix3D ? ['320', '390'] : fix3C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
