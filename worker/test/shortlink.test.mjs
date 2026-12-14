@@ -54,9 +54,9 @@ test('splits public landmarks from their addresses while preserving the original
   }
 })
 
-test('keeps ambiguous landmark text intact for a single full-text search', () => {
+test('keeps ambiguous text for the first search and separates the town fallback', () => {
   const query = '米拉貝爾宮, Salzburg, 奧地利'
-  assert.deepEqual(parseMapsQuery(publicQuery(query)), { kind: 'text', query, name: query })
+  assert.deepEqual(parseMapsQuery(publicQuery(query)), { kind: 'text', query, name: '米拉貝爾宮', townQuery: 'Salzburg, 奧地利' })
   assert.equal(parseMapsQuery(new URL('https://maps.google.com/?ftid=public-fixture')), undefined)
 })
 

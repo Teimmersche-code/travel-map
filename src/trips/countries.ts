@@ -22,7 +22,7 @@ export function isCountryList(value: unknown): value is string[] {
 }
 
 const names = typeof Intl.DisplayNames === 'function' ? {
-  'zh-Hant': new Intl.DisplayNames(['zh-Hant'], { type: 'region' }),
+  'zh-Hant': new Intl.DisplayNames(['zh-Hant-TW'], { type: 'region' }),
   en: new Intl.DisplayNames(['en'], { type: 'region' }),
 } : undefined
 

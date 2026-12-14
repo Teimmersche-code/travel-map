@@ -1,41 +1,30 @@
 import { distanceMeters, fullMapsUrl, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
   type Coordinates } from './google-maps.ts'
+import { typeName } from './place-types.ts'
 
 const worker = 'https://travel-map-shortlink.viatharos.workers.dev'
-const geocoderOptions = { 'accept-language': 'de,en', namedetails: '1', addressdetails: '1' }
+const geocoderOptions = { extratags: '1', namedetails: '1', addressdetails: '1' }
 export const safariHint = '請在 Google Maps App 分享後選「以 Safari 開啟」，再從網頁版複製完整網址。'
 export type MapView = Coordinates & { zoom: number, bounds?: [number, number, number, number] }
-type Source = '名稱搜尋' | 'Photon 建議' | '地址定位' | 'Google Maps 網址' | 'Google Maps 網址（地址定位）' | '座標'
+type Source = '名稱搜尋' | 'Photon 建議' | '地址定位' | 'Google Maps 網址' | 'Google Maps 網址（地址定位）' | 'Google Maps 網址（城鎮定位）' | '座標'
 type Precision = '門牌' | '街道' | '區域' | '地圖中心'
 export type LocationResult = Coordinates & {
   name: string, chinese?: string, address: string, source: Source,
   type?: string, precision?: Precision, osm?: string, adjusted?: boolean,
+  city?: string, country?: string, wikidata?: string, translationName?: string, machineTranslated?: boolean,
 }
 type Names = Record<string, string | undefined>
 type GeoResult = {
   lat: string, lon: string, name?: string, display_name?: string, category?: string,
-  type?: string, addresstype?: string, osm_type?: string, osm_id?: number, namedetails?: Names, address?: Names,
+  type?: string, addresstype?: string, osm_type?: string, osm_id?: number, namedetails?: Names, address?: Names, extratags?: Names,
 }
 type PhotonProperties = {
   name?: string, osm_key?: string, osm_value?: string, osm_type?: string, osm_id?: number,
   street?: string, housenumber?: string, postcode?: string, city?: string, district?: string,
-  country?: string, extra?: Names, 'name:zh-Hant'?: string, 'name:zh-TW'?: string, 'name:zh'?: string,
+  country?: string, countrycode?: string, county?: string, state?: string, extra?: Names, 'name:zh-Hant'?: string, 'name:zh-TW'?: string, 'name:zh'?: string,
 }
 export type PhotonFeature = { properties: PhotonProperties, geometry: { coordinates: number[] } }
 
-const typeNames: Record<string, string> = {
-  attraction: '景點', palace: '宮殿', castle: '城堡', cathedral: '主教座堂', church: '教堂',
-  place_of_worship: '宗教場所', museum: '博物館', gallery: '美術館', park: '公園', garden: '花園',
-  station: '車站', halt: '車站', tram_stop: '電車站', bus_stop: '公車站', subway_entrance: '地鐵入口',
-  restaurant: '餐廳', cafe: '咖啡廳', bakery: '麵包店', hotel: '飯店', hostel: '旅館',
-  supermarket: '超市', marketplace: '市場', shop: '商店', square: '廣場', city: '城市', village: '村落',
-  town: '城鎮', suburb: '市郊', administrative: '行政區', peak: '山峰', water: '水域',
-  house: '門牌', road: '道路', pedestrian: '步行街',
-}
-
-function typeName(category?: string, type?: string) {
-  return (type && typeNames[type]) || (category && typeNames[category]) || '地點'
-}
 
 export function coordinates(lat: number, lng: number): Coordinates | undefined {
   if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng }
@@ -55,7 +44,9 @@ function addressPrecision(place: GeoResult): Precision {
 export function distinctResults(results: LocationResult[]) {
   const distinct: LocationResult[] = []
   for (const result of results) {
-    if (distinct.some(other => result.osm && result.osm === other.osm || distanceMeters(result, other) <= 20)) continue
+    if (distinct.some(other => result.osm && result.osm === other.osm ||
+      result.name === other.name && result.chinese === other.chinese && result.type === other.type &&
+      result.city === other.city && distanceMeters(result, other) <= 300)) continue
     distinct.push(result)
     if (distinct.length === 5) break
   }
@@ -89,8 +80,9 @@ const day = 86_400_000
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ')
 
 export async function searchPlaces(text: string, view: MapView | undefined, signal: AbortSignal,
-  source: Source = '名稱搜尋') {
+  source: Source = '名稱搜尋', countries: string[] = []) {
   const params = new URLSearchParams({ ...geocoderOptions, q: normalize(text), limit: '10' })
+  if (countries.length) params.set('countrycodes', countries.join(',').toLowerCase())
   if (view?.bounds && view.zoom > 1) {
     const [left, south, right, north] = view.bounds
     const worldShift = 360 * Math.round(((left + right) / 2 - view.lng) / 360)
@@ -107,8 +99,12 @@ export async function searchPlaces(text: string, view: MapView | undefined, sign
   const results = await Promise.all(rows.map(async row => {
     const point = coordinates(Number(row.lat), Number(row.lon))
     if (!point) return
+    const localName = row.namedetails?.name || row.name
+    const address = row.address
     return {
-      ...point, source, name: row.name || row.display_name?.split(',')[0] || '地點',
+      ...point, source, name: localName || row.display_name?.split(',')[0] || '地點', translationName: localName,
+      city: address?.city || address?.town || address?.village || address?.municipality || address?.county || address?.state,
+      country: address?.country_code?.toUpperCase(), wikidata: row.extratags?.wikidata,
       chinese: await chineseName(row.namedetails), address: row.display_name ?? '',
       type: typeName(row.category, row.type), osm: row.osm_type && row.osm_id ? row.osm_type + row.osm_id : undefined,
       precision: source === '名稱搜尋' ? undefined : addressPrecision(row),
@@ -136,9 +132,10 @@ export function rankPhoton(features: PhotonFeature[]) {
     .sort((a, b) => photonRank(a.properties) - photonRank(b.properties))
 }
 
-export async function photonPlaces(text: string, view: MapView | undefined, signal: AbortSignal) {
+export async function photonPlaces(text: string, view: MapView | undefined, signal: AbortSignal, countries: string[] = []) {
   const q = normalize(text)
-  const params = new URLSearchParams({ q, lang: 'de', limit: '10', osm_tag: '!highway' })
+  const params = new URLSearchParams({ q, lang: 'default', limit: '10', osm_tag: '!highway' })
+  for (const code of countries) params.append('countrycode', code.toLowerCase())
   if (view && view.zoom > 2) {
     params.set('lat', view.lat.toFixed(4))
     params.set('lon', view.lng.toFixed(4))
@@ -156,6 +153,8 @@ export async function photonPlaces(text: string, view: MapView | undefined, sign
       .filter(Boolean).join(', ')
     return {
       ...point, name: props.name || props.street || address || '地點', source: 'Photon 建議' as const, address,
+      translationName: props.name, city: props.city || props.district || props.county || props.state,
+      country: props.countrycode?.toUpperCase(), wikidata: props.extra?.wikidata,
       type: typeName(props.osm_key, props.osm_value), chinese: await chineseName({ ...props.extra,
         'name:zh-Hant': props['name:zh-Hant'] ?? props.extra?.['name:zh-Hant'],
         'name:zh-TW': props['name:zh-TW'] ?? props.extra?.['name:zh-TW'],
@@ -172,7 +171,8 @@ export function googleLink({ lat, lng }: Coordinates) {
 }
 
 export async function locateGoogle(value: string, view: MapView | undefined, signal: AbortSignal,
-  search = searchPlaces, simplify = async (text: string) => (await import('./chinese.ts')).simplified(text)): Promise<LocationResult | undefined> {
+  search = searchPlaces, simplify = async (text: string) => (await import('./chinese.ts')).simplified(text),
+  readDetails?: (details: { name: string; address?: string }) => void): Promise<LocationResult | undefined> {
   let url = fullMapsUrl(value)
   if (shortMapsUrl(value)) {
     try {
@@ -184,25 +184,34 @@ export async function locateGoogle(value: string, view: MapView | undefined, sig
       throw new Error('shortlink')
     }
   }
-  if (!url) return
+  if (!url || /^\/maps\/dir(?:\/|$)/.test(url.pathname)) return
   const point = parseMapsPlace(url.href)
   if (point) return { ...point, address: point.address ?? '', source: 'Google Maps 網址',
     precision: point.precision === 'center' ? '地圖中心' : undefined }
   const query = parseMapsQuery(url)
   if (!query) return
   if (query.kind === 'coordinates') return { lat: query.lat, lng: query.lng, name: '', address: '', source: 'Google Maps 網址' }
-  if ('address' in query && query.address) {
+  readDetails?.({ name: query.name, address: query.address ?? query.townQuery })
+  if (query.address) {
     const source = 'Google Maps 網址（地址定位）'
     const [hit] = await search(query.address, view, signal, source)
     const result = hit ?? (await search(query.query, view, signal, source))[0]
-    if (result) return { ...result, name: query.name, chinese: undefined }
+    if (result) return { ...result, source, name: query.name, chinese: undefined, translationName: undefined, wikidata: undefined }
+    return
+  }
+  if (query.townQuery) {
+    const [exact] = await search(query.query, view, signal, 'Google Maps 網址（地址定位）')
+    if (exact) return { ...exact, name: query.name, translationName: undefined, wikidata: undefined, chinese: undefined }
+    const [town] = await search(query.townQuery, view, signal, 'Google Maps 網址（城鎮定位）')
+    if (town) return { ...town, name: query.name, city: town.city || town.name, precision: '區域',
+      translationName: undefined, wikidata: undefined, chinese: undefined }
     return
   }
   const name = withoutCountry(query.name)
   const [hit] = await search(name, view, signal)
   const simpler = hit ? name : await simplify(name)
   const result = hit ?? (simpler !== name ? (await search(simpler, view, signal))[0] : undefined)
-  if (result) return { ...result, source: 'Google Maps 網址', name, chinese: undefined }
+  if (result) return { ...result, source: 'Google Maps 網址', name, translationName: undefined, wikidata: undefined, chinese: undefined }
 }
 
 export function searchMessage(reason: unknown) {

@@ -96,6 +96,22 @@ test('normalizes and shares results for 30 days without consuming slots or daily
   assert.equal(calls.length, 3)
 })
 
+test('country scope and extra tags distinguish cache entries and invalid scopes never dispatch', async t => {
+  let time = 0
+  const { get, calls } = fixture(t, { clock: { now: () => time, wait: async ms => { time += ms } } })
+  const query = search + 'Fixture'
+  for (const suffix of ['', '&extratags=1', '&extratags=1&countrycodes=at,de', '&countrycodes=at,de&extratags=1']) {
+    assert.equal((await get(query + suffix)).status, 200)
+  }
+  assert.equal(calls.length, 3)
+  assert.equal(calls[2].url.searchParams.get('countrycodes'), 'at,de')
+  assert.equal(calls[2].url.searchParams.get('extratags'), '1')
+  for (const invalid of ['', 'de,', 'a1', 'de,,at', 'xyz', Array(11).fill('at').join(',')]) {
+    assert.equal((await get(query + '&countrycodes=' + invalid)).status, 400)
+  }
+  assert.equal(calls.length, 3)
+})
+
 test('counts real dispatches by UTC day, serves cached results after the daily limit', async t => {
   let time = day - 1400
   const clock = { now: () => time, wait: async ms => { time += ms } }

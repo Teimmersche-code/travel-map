@@ -1,6 +1,6 @@
-const common = ['accept-language', 'addressdetails', 'namedetails']
+const common = ['accept-language', 'addressdetails', 'namedetails', 'extratags']
 const routes = new Map([
-  ['/nominatim/search', new Set([...common, 'q', 'limit', 'viewbox', 'bounded'])],
+  ['/nominatim/search', new Set([...common, 'q', 'limit', 'viewbox', 'bounded', 'countrycodes'])],
   ['/nominatim/reverse', new Set([...common, 'lat', 'lon', 'zoom'])]
 ])
 
@@ -16,6 +16,8 @@ export function upstreamUrl(url, base = 'https://nominatim.openstreetmap.org') {
   const params = new URLSearchParams()
   for (const [key, value] of url.searchParams) {
     if (!allowed.has(key) || params.has(key)) return
+    if (key === 'countrycodes' && !/^[a-z]{2}(?:,[a-z]{2}){0,9}$/i.test(value)) return
+    if (key === 'extratags' && value !== '1' && value !== '0') return
     params.set(key, key === 'q' ? value.trim().replace(/\s+/g, ' ') : value)
   }
   if (url.pathname.endsWith('/search')) {
