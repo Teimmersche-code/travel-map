@@ -8,6 +8,7 @@ import { changeTripRegion } from './edit-regions'
 import { isRegionList, regionLimit } from './regions'
 import { deleteArchive, download, listStored, todayUsage, watchArchives, type StoredRegion } from './storage'
 import { ActionButton, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { formatDate } from '../ui/date-label'
 
 export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
   trip: TripEntry; uid: string; close: () => void; onMap?: boolean; restoreError?: string;
@@ -87,7 +88,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
       const remove = () => void perform(region.file, () => deleteArchive(region.file))
       const include = () => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }
       return <li key={region.file}><div className="inline-item"><div><strong>{region.name}</strong>
-        <small className="map-file-state">{[formatMB(region.sizeBytes), new Date(region.builtAt).toLocaleDateString('zh-TW'),
+        <small className="map-file-state">{[formatMB(region.sizeBytes), formatDate(new Date(region.builtAt), true),
           update ? '有新版本' : saved ? '已下載' : '未下載'].join(' · ')}</small>
         {saved && <small className="map-file-state">使用行程 {names.map(t => t.name).join('、') || '無'}</small>}</div>
         <div className="map-file-actions">

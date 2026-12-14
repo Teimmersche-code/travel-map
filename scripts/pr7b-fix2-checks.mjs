@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { collection, doc, getDocFromServer, getDocsFromServer, query, where } from 'firebase/firestore'
 
-async function checkLayout(page, name) {
+export async function checkLayout(page, name) {
   const problems = await page.evaluate(() => {
     const containers = 'html,body,#root,.sheet,.trip-workspace,.trip-panel,.trip-panel-scroll,.trip-panel-footer,' +
-      '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.day-controls,.place-form,.dates,.place-field-grid'
+      '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.day-controls,.place-form,.place-field-grid,' +
+      '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row'
     const visible = [...document.querySelectorAll(containers)].filter(element => element.clientWidth > 0)
     const overflow = visible.filter(element => element.scrollWidth > element.clientWidth)
       .map(element => `${element.tagName}.${element.className}: ${element.scrollWidth} > ${element.clientWidth}`)
@@ -13,7 +14,9 @@ async function checkLayout(page, name) {
       const input = row.querySelector('input').getBoundingClientRect()
       const clear = row.querySelector('button')?.getBoundingClientRect()
       if (input.left < left || input.right > right + .5 || !input.width) overflow.push('Date or time input does not fit its row')
-      if (clear && (input.right > clear.left || clear.right > right + .5 || clear.width < 44 || clear.height < 44)) {
+      const overlaps = clear && input.right > clear.left + .5 && input.left < clear.right - .5 &&
+        input.bottom > clear.top + .5 && input.top < clear.bottom - .5
+      if (clear && (overlaps || clear.right > right + .5 || clear.width < 44 || clear.height < 44)) {
         overflow.push('Clear button overlaps its input or is too small')
       }
     }
@@ -251,7 +254,7 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await check('invite sheet', 'invite-sheet')
   await button('關閉').click()
 
-  const start = '出發日期（選填）', end = '回程日期（選填）'
+  const start = '出發日期', end = '回程日期'
   await button('新增行程').click()
   await fillDate(start).fill('2027-04-30')
   await fillDate(end).fill('2027-05-03')
@@ -270,6 +273,9 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
     await page.getByText(newName, { exact: true }).waitFor()
     const data = await findStored('trips', 'name', newName)
     assert.deepEqual([data.startDate, data.endDate], [null, null])
+  } else {
+    await close()
+    assert.equal(await page.getByRole('dialog').count(), 0)
   }
 
   await go('/settings')
@@ -301,7 +307,7 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await button('編輯行程內容').click()
   await button('知道了').click()
   await setFull()
-  await button('＋ 天數').click()
+  await button('＋ 新增一天').click()
   await fillDate('標題').fill('星港未排日期')
   await fillDate('日期（選填）').fill('2027-05-02')
   await fillDate('日期（選填）').blur()
@@ -317,20 +323,23 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   if (capture) {
     await button('新增').click()
     await page.locator('.day-tab button.unscheduled').filter({ hasText: '星港未排日期' }).waitFor()
-    await page.getByRole('button', { name: '＋ 天數', exact: true, disabled: false }).waitFor()
+    await page.getByRole('button', { name: '＋ 新增一天', exact: true, disabled: false }).waitFor()
     const day = await findStored(`trips/${tripId}/days`, 'title', '星港未排日期')
     assert.equal(day.date, null)
-  } else await close()
+  } else {
+    await close()
+    await button('放棄').click()
+  }
 
   await page.locator('.day-tabs button').filter({ hasText: '河岸' }).click()
-  await page.getByLabel('天數操作').click()
+  await page.getByLabel('這天的操作').click()
   await button('改日期').click()
   await heading('改日期').waitFor()
   await check('change required date')
   assert.equal(await clear('日期').count(), 0)
   await close()
   await page.locator('.day-tabs button').filter({ hasText: '散步備案' }).click()
-  await page.getByLabel('天數操作').click()
+  await page.getByLabel('這天的操作').click()
   await button('排入日期').click()
   await heading('排入日期').waitFor()
   await check('schedule required date')
@@ -351,22 +360,33 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await check('full-screen photo', 'photo')
   await button('關閉照片').click()
   await editPlace.click()
-  await fillDate('停留（分鐘）').fill('45')
-  await fillDate('停留（分鐘）').blur()
+  await fillDate('停留').fill('')
+  await fillDate('停留').blur()
+  assert.ok(await fillDate('停留').evaluate(input => {
+    const style = getComputedStyle(input)
+    const measure = document.createElement('canvas').getContext('2d')
+    measure.font = `${style.fontSize} ${style.fontFamily}`
+    return measure.measureText(input.placeholder).width <= input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  }), 'The stay example must be fully visible')
   await check('ordinary place form', 'place-form')
+  await fillDate('停留').fill('45')
+  await fillDate('停留').blur()
   if (capture) {
     await checkKeyboard(page, fillDate('名稱'), button('儲存'))
     await checkKeyboard(page, fillDate('備註'))
   }
-  await clear('預計時間').click()
-  assert.equal(await fillDate('預計時間').inputValue(), '')
+  await clear('抵達時間').click()
+  assert.equal(await fillDate('抵達時間').inputValue(), '')
   if (capture) {
     await button('儲存').click()
     await editPlace.waitFor()
     await page.locator('.trip-status-updates').waitFor({ state: 'detached' })
     const data = await stored(async db => (await getDocFromServer(doc(db, 'trips', tripId, 'places', 'a'))).data())
     assert.equal(data.plannedTime, null)
-  } else await close()
+  } else {
+    await close()
+    await button('放棄').click()
+  }
 
   await button('返回地點清單').click()
   await button('浮光旅宿 入住').click()
@@ -382,7 +402,10 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
     await page.locator('.trip-status-updates').waitFor({ state: 'detached' })
     const data = await stored(async db => (await getDocFromServer(doc(db, 'trips', tripId, 'places', 'stay'))).data())
     assert.deepEqual([data.checkInDate, data.checkOutDate], [null, null])
-  } else await close()
+  } else {
+    await close()
+    await button('放棄').click()
+  }
 
   if (capture) {
     await button('返回地點清單').click()

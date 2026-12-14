@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { OptionDetails, OptionEntry } from './data'
+import { FormTopBar, GroupCard, WarningLine } from '../ui/controls'
+import { useFormDismiss } from '../ui/form-dismiss'
 
 function routeUrl(text: string) {
   if (text.length > 2048 || !/^https?:\/\/[^\s/?#]+[^\s]*$/.test(text)) return
@@ -13,29 +15,37 @@ export function OptionDetailsEditor({ option, kind, close, save }: {
 }) {
   const [editor] = useState(option)
   const [error, setError] = useState('')
+  const [fareText, setFare] = useState(editor.fare)
+  const [urlText, setUrl] = useState(editor.googleMapsUrl ?? '')
+  const [durationText, setDuration] = useState(String(editor.durationMin ?? ''))
+  const [distanceText, setDistance] = useState(String(editor.distanceM ?? ''))
+  const dismiss = useFormDismiss({ fareText, urlText, durationText, distanceText })
+  const cancel = () => dismiss.request(close)
   function finish(fields: OptionDetails) {
     save(fields)
     close()
   }
-  if (kind === 'details') return <form onSubmit={event => {
+  if (kind === 'details') return <><form onSubmit={event => {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const fare = String(data.get('fare')).trim()
-    const url = String(data.get('routeUrl')).trim()
+    const fare = fareText.trim()
+    const url = urlText.trim()
     const fields: OptionDetails = {}
     if (fare !== editor.fare) fields.fare = fare
     if (url !== (editor.googleMapsUrl ?? '')) {
-      if (url && !routeUrl(url)) { setError('請輸入有效的 http 或 https 網址。'); return }
+      if (url && !routeUrl(url)) { setError('請輸入有效的路線網址。'); return }
       fields.googleMapsUrl = url || null
     }
     finish(fields)
   }}>
-    <label>票價<input name="fare" maxLength={200} defaultValue={editor.fare} /></label>
-    <label>Google Maps 路線連結<input name="routeUrl" type="url" maxLength={2048} defaultValue={editor.googleMapsUrl ?? ''} /></label>
-    {error && <p role="alert">{error}</p>}
-    <div className="buttons"><button type="button" onClick={close}>取消</button><button>儲存</button></div>
-  </form>
-  return <form onSubmit={event => {
+    <FormTopBar title="票價與連結" cancel={cancel} submit="儲存" />
+    <GroupCard rows>
+      <label className="ui-field-row">票價<input maxLength={200} value={fareText} onChange={event => setFare(event.target.value)} /></label>
+      <label className="ui-field-row"><input aria-label="Google Maps 路線連結" placeholder="Google Maps 路線連結" type="url"
+        maxLength={2048} value={urlText} onChange={event => setUrl(event.target.value)} /></label>
+    </GroupCard>
+    {error && <WarningLine>{error}</WarningLine>}
+  </form>{dismiss.confirmation}</>
+  return <><form onSubmit={event => {
     event.preventDefault()
     const form = event.currentTarget
     const duration = (form.elements.namedItem('durationMin') as HTMLInputElement).valueAsNumber
@@ -49,12 +59,16 @@ export function OptionDetailsEditor({ option, kind, close, save }: {
     if (Object.keys(fields).length || option.timeSource !== kind) fields.timeSource = kind
     finish(fields)
   }}>
-    <h4>{kind === 'google' ? 'Google Maps 數值' : '手動修正時間與距離'}</h4>
-    <label>時間（分鐘）<input name="durationMin" type="number" step="any" min="0" inputMode="decimal" defaultValue={editor.durationMin ?? ''} /></label>
-    <label>距離（公尺）<input name="distanceM" type="number" step="any" min="0" inputMode="decimal" defaultValue={editor.distanceM ?? ''} /></label>
-    {error && <p role="alert">{error}</p>}
-    <div className="buttons"><button type="button" onClick={close}>取消</button><button>儲存</button></div>
-  </form>
+    <FormTopBar title={kind === 'google' ? 'Google Maps 數值' : '手動修正時間與距離'}
+      cancel={cancel} submit="儲存" disabled={!durationText && !distanceText} />
+    <GroupCard rows>
+      <label className="ui-field-row">時間（分鐘）<input name="durationMin" type="number" step="any" min="0" inputMode="decimal"
+        value={durationText} onChange={event => setDuration(event.target.value)} /></label>
+      <label className="ui-field-row">距離（公尺）<input name="distanceM" type="number" step="any" min="0" inputMode="decimal"
+        value={distanceText} onChange={event => setDistance(event.target.value)} /></label>
+    </GroupCard>
+    {error && <WarningLine>{error}</WarningLine>}
+  </form>{dismiss.confirmation}</>
 }
 
 export function OptionDetails({ option }: { option: OptionEntry }) {

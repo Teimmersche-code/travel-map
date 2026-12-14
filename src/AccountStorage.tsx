@@ -10,7 +10,7 @@ import { canCreate, trips } from './trips/data'
 import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
-import { GroupCard, WarningLine } from './ui/controls'
+import { CardAction, GroupCard, WarningLine } from './ui/controls'
 
 export default function AccountStorage({ user }: { user: User }) {
   const online = useOnline()
@@ -76,14 +76,14 @@ export default function AccountStorage({ user }: { user: User }) {
   return <>
     <GroupCard title="手機上的資料">
       <p>{used === undefined ? '無法估計用量' : '約 ' + formatMB(used)}（包含行程資料、照片與離線地圖）</p>
-      <button {...networkProps} className={'settings-row danger ' + networkProps.className} aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
+      <CardAction {...networkProps} destructive aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
         清除手機上的離線資料{!online && <small>需要網路</small>}
-      </button>
+      </CardAction>
       {pending === undefined && <p role="status">正在確認未同步的變更…</p>}
       {!!pending && <p role="status">還有 {pending} 筆變更未同步，請連網同步後再清除</p>}
       {clearing && <p role="status">正在清除手機上的離線資料…</p>}
       {cacheClearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
-      {cacheClearResult === 'failed' && <p role="alert">無法清除離線資料。請先關閉其他已開啟的 GuideMap 頁面，再試一次。</p>}
+      {cacheClearResult === 'failed' && <WarningLine>請關閉其他 GuideMap 頁面後重試清除。</WarningLine>}
     </GroupCard>
     {canCreate(user) && <GroupCard title="雲端用量">
       <button {...networkProps} className={'settings-row ' + networkProps.className} disabled={action.busy} onClick={calculate}>

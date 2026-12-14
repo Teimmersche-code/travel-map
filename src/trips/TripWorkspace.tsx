@@ -1,5 +1,7 @@
 import { listStored, readBlob, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { FormDismissContext, type FormExit } from '../ui/form-dismiss'
+import { formatDateRange } from '../ui/date-label'
 import { flushSync } from 'react-dom'
 import type { Map } from 'maplibre-gl'
 import { DayTabs, useDayControls, useDays, type DayFilter } from '../days/Days'
@@ -68,6 +70,12 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const [seenTips, setSeenTips] = useState(readSeenTips)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  const formGuards = useRef(new Set<FormExit>())
+  const guardExit = useCallback<FormExit>(leave => {
+    const guard = Array.from(formGuards.current).at(-1)
+    if (guard) guard(leave)
+    else leave()
+  }, [])
   const online = useOnline()
   const [archives, setArchives] = useState<Set<string> | null>()
   useEffect(() => {
@@ -111,7 +119,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     if (tripId !== trip.id) return
     if (!kind) return '行程 ' + trip.name
     if (kind === 'places') return '地點 ' + (routes.placeById.get(id)?.name ?? id)
-    if (kind === 'days') return '天數 ' + (days?.find(day => day.id === id)?.title ?? id)
+    if (kind === 'days') return '天 ' + (days?.find(day => day.id === id)?.title ?? id)
     if (kind === 'legs') {
       const [from, to] = id.split('_')
       return '連線 ' + (routes.placeById.get(from)?.name ?? from) + ' → ' + (routes.placeById.get(to)?.name ?? to)
@@ -184,8 +192,11 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     setFocus({ route: connectionPoints(leg, routes.optionsFor(leg.id), from, to).concat(extra) })
   }
   function openConnection(leg: LegEntry) {
-    if (routes.openId === leg.id) frameConnection(leg)
-    routes.open(leg.id)
+    guardExit(() => {
+      if (routes.openId === leg.id) frameConnection(leg)
+      routes.open(leg.id)
+      dayControls.reset()
+    })
   }
   function closeEditor() { setMode(undefined); setLocation(undefined); setPickerStage('search') }
   function saveRelocation(place: PlaceEntry, point: LocationResult) {
@@ -203,7 +214,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     setPlaceId(undefined)
     setFocus(undefined)
   }
-  const dayControls = useDayControls({ trip, uid, days: days ?? [], selected, online, editing: canEdit && !startId, choose: chooseDay,
+  const dayControls = useDayControls({ trip, uid, days: days ?? [], selected, online, editing: canEdit && !startId, choose: chooseDay, guardExit,
     reveal: () => setPanelHeight(height => height === 'collapsed' ? 'half' : height) })
   function write(operation: Promise<void>, failure = '無法儲存地點，請確認行程權限後重試。') {
     setMessage('')
@@ -325,46 +336,62 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     setPanelHeight(height => height === 'collapsed' ? 'half' : height)
     action()
   }
+  function openOfflinePage(open: () => void) {
+    const discarding = formGuards.current.size > 0
+    guardExit(() => showPanel(() => {
+      if (discarding) {
+        closeEditor()
+        dayControls.reset()
+        openRoute(undefined)
+        setSketch(undefined)
+      }
+      open()
+    }))
+  }
   const tripSettings = '/trips/' + trip.id + '/settings'
   function networkLink(label: string, href: string) {
     return online ? <a href={href}>{label}</a> : <button className="needs-network" aria-disabled="true"
       onClick={() => showPanel(() => networkAction(() => {}))}>{label}<small>需要網路</small></button>
   }
-  const date = [trip.startDate, trip.endDate !== trip.startDate ? trip.endDate : null].filter(day => day !== null)
+  const date = formatDateRange(trip.startDate, trip.endDate)
   const subpanel = layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
     : undefined
   const hasRouteSources = layer === 'connection' || layer === 'results'
   const LocationPicker = pickerComponent.current
-  return <main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
+  return <FormDismissContext.Provider value={formGuards}><main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
     data-map-tool={tool === 'confirm' || tool === 'adjust' || undefined}>
-    <div className="trip-heading"><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
+    <div className="trip-heading" onClickCapture={event => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+      if (!formGuards.current.size || !link || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      event.preventDefault()
+      guardExit(() => window.location.assign(link.href))
+    }}><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
-      title={<h1 title={trip.name}>{trip.name}</h1>} subtitle={(date.length > 0 || !editable || canEdit) && <>
-        {date.length > 0 && <span className="trip-date"><time dateTime={date[0]}>{date[0]}</time>
-          {date[1] && <> ～ <time dateTime={date[1]}>{date[1]}</time></>}</span>}
+      title={<h1 title={trip.name}>{trip.name}</h1>} subtitle={<>
+        <span className="trip-date">{date}</span>
         {!editable ? <strong>已封存 · 唯讀</strong> : canEdit && <strong>編輯中</strong>}
       </>}
       actions={<div className="trip-header-actions">
-        {editable && (canEdit ? <ActionButton className="trip-mode-done" onClick={toggleEdit}>完成</ActionButton> :
+        {editable && (canEdit ? <ActionButton className="trip-mode-done" onClick={() => guardExit(toggleEdit)}>完成</ActionButton> :
           <ActionButton variant="icon" aria-label="編輯行程內容" onClick={toggleEdit}><Icon name="pencil" /></ActionButton>)}
         <MoreMenu label="行程選單">
           {networkLink('行程設定', tripSettings)}
-          <button onClick={() => showPanel(() => setMapsOpen(true))}>離線地圖</button>
+          <button onClick={() => openOfflinePage(() => setMapsOpen(true))}>離線地圖</button>
           <button className={!online ? 'needs-network' : ''} aria-disabled={!online}
-            onClick={() => showPanel(() => networkAction(() => setPrepareOpen(true)))}>準備離線{!online && <small>需要網路</small>}</button>
+            onClick={() => networkAction(() => openOfflinePage(() => setPrepareOpen(true)))}>準備離線{!online && <small>需要網路</small>}</button>
           {editable && uid === trip.ownerUid && networkLink('邀請旅伴', tripSettings + '#invite-traveler')}
         </MoreMenu>
       </div>} />
       {restoreError && <WarningLine>{restoreError}</WarningLine>}
     </div>
     <TripPanel panel={panel} height={panelHeight} change={setPanelHeight} layer={layer} fixed={!!tool}
-      top={listView && days ? <DayTabs days={days} filter={activeFilter} choose={chooseDay}
+      top={listView && days ? <DayTabs days={days} filter={activeFilter} choose={next => guardExit(() => chooseDay(next))}
         actions={dayControls.actions} add={dayControls.add} /> : subpanel &&
         <TopBar className="trip-panel-bar" leading={<ActionButton variant="icon" aria-label={subpanel.back} onClick={subpanel.close}>
           <Icon name="back" /></ActionButton>} title={<h2>{subpanel.title}</h2>} />}
       footer={hasRouteSources ? <RouteSources /> : listView && editable && (canEdit || emptyTrip) && days && places && <ActionButton variant="primary"
         className={!online ? 'needs-network' : ''} aria-disabled={!online}
-        onClick={() => networkAction(addLocation)}>
+        onClick={() => networkAction(() => guardExit(() => { dayControls.reset(); addLocation() }))}>
         新增地點{!online && <small>需要網路</small>}
       </ActionButton>}>
       {notice && <p role="status">{notice}</p>}
@@ -428,10 +455,10 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
         {(listView || startId) && <>{listView && dayControls.content}
           {listView && emptyTrip && editable ? <ol className="trip-empty-steps">
             <li>點右上角的鉛筆進入編輯。</li>
-            <li>新增天數和地點，也可以貼上 Google Maps 網址。</li>
+            <li>新增一天和地點，也可以貼上 Google Maps 網址。</li>
             <li>在地點按「從這裡出發」查路線。</li>
           </ol> : <PlaceList groups={groups} editable={canEdit && !startId}
-          grouped={kind !== 'day' && !startId} select={selectPlace}
+          grouped={kind !== 'day' && !startId} select={item => guardExit(() => { dayControls.reset(); selectPlace(item) })}
           emptyMessage={kind === 'day' ? '這天還沒有地點' : '這裡還沒有地點。'}
           reorder={(rows, from, to) => {
             const changes = reorderGroup(rows, from, to)
@@ -443,7 +470,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} itinerary /></Suspense>
       {map && days && places && <Suspense fallback={null}>
         <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
-          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={selectPlace}
+          focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={item => guardExit(() => { dayControls.reset(); selectPlace(item) })}
           panel={panel} panelHeight={panelHeight} />
         <TripRoutes map={map} routes={mapRoutes} groups={groups} disabled={editing || !!startId} select={id => {
           const leg = routes.connections.find(item => item.id === id)
@@ -453,6 +480,6 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     </div>
     {days && places && !editing && kind !== 'day' && <ActionButton variant="icon" className="trip-route-toggle"
       aria-label="所有路線" title="所有路線" aria-pressed={showAllRoutes} onClick={() => setShowAllRoutes(value => !value)}><Icon name="routes" /></ActionButton>}
-    <TripStatus uid={uid} online={online} queued={pendingChanges} offlineMaps={offlineMaps} />
-  </main>
+    <TripStatus uid={uid} online={online} queued={pendingChanges} offlineMaps={offlineMaps} showDiagnostics={!tool && !mapsOpen && !prepareOpen} />
+  </main></FormDismissContext.Provider>
 }

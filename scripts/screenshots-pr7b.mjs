@@ -8,6 +8,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { Bytes, doc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { encodePolyline } from '../src/legs/polyline.ts'
 import { verifyFix2 } from './pr7b-fix2-checks.mjs'
+import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
@@ -23,6 +24,8 @@ const args = process.argv.slice(2)
 const [basemapPath = 'dist-tiles/salzburg.pmtiles', baselineRoot] = args.filter(arg => !arg.startsWith('--'))
 const bytes = await readFile(basemapPath)
 const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
+const fix3A = stage === 'fix3-a'
+const narrowChecks = stage === 'fix2' || fix3A
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -44,7 +47,7 @@ async function googleFixture() {
   return authEmulator('accounts:signInWithIdp', { requestUri: origin, returnSecureToken: true,
     postBody: new URLSearchParams({ providerId: 'google.com', id_token: JSON.stringify({ sub: rawId, email, email_verified: true, name: displayName }) }).toString() })
 }
-const useGoogleFixture = ['e', 'g', 'fix2'].includes(stage)
+const useGoogleFixture = ['e', 'g'].includes(stage) || narrowChecks
 const auth = useGoogleFixture ? await googleFixture() : await anonymous()
 const guest = useGoogleFixture ? await anonymous() : undefined
 const uid = auth.localId
@@ -59,14 +62,15 @@ async function seed() {
     const trip = { name: '星港散步', startDate: '2027-04-30', endDate: '2027-05-03', timezone: 'Europe/Vienna', ownerUid: uid,
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
-      memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) }, countries: stage === 'e' ? ['AT', 'DE'] : [],
+      memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) },
+      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : stage === 'e' ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
     if (stage === 'e') {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
       batch.set(doc(db, `trips/${tripId}-current`), { ...trip, name: '月港週末', startDate: today, endDate: today, offlineRegions: [], countries: [] })
     }
-    if (stage === 'g' || stage === 'fix2') {
-      batch.set(doc(db, `trips/${emptyId}`), { ...trip, name: '雲港新旅程', startDate: null, endDate: null })
+    if (stage === 'g' || narrowChecks) {
+      batch.set(doc(db, `trips/${emptyId}`), { ...trip, name: '雲港新旅程', startDate: null, endDate: null, countries: [] })
       batch.set(doc(db, `trips/${tripId}/days/empty`), { title: '空白的一天', date: null, color: '#416255', order: 3 })
     }
     const places = [
@@ -91,7 +95,8 @@ async function seed() {
       places.forEach(([placeId, name, lat, lng, dayId, plannedTime], order) => {
         const stay = placeId === 'stay'
         batch.set(doc(db, `${path}/places/${placeId}`), { name, lat, lng, dayId, order, plannedTime, category: stay ? 'lodging' : 'sight',
-          stayMinutes: null, hours: '', price: '', note: '', links: [], checkInDate: stay ? trip.startDate : null,
+          stayMinutes: fix3A && placeId === 'a' ? 90 : null, hours: '', price: fix3A && placeId === 'a' ? '€15' : '',
+          note: '', links: [], checkInDate: stay ? trip.startDate : null,
           checkOutDate: stay ? trip.endDate : null, ...updated })
       })
       batch.set(doc(db, `${path}/legs/a_b`), { fromPlaceId: 'a', toPlaceId: 'b', draftKind: 'straight', draftPolyline: null,
@@ -269,7 +274,7 @@ async function verifyPlaces(page, context, screenshot, iphone) {
   assert.equal(await savedLocation.count(), 0, 'Relocation status must clear when opening the place form')
   await screenshot('place-form')
   await choose('住宿').click()
-  assert.equal(await page.getByLabel('預計時間').count(), 0)
+  assert.equal(await page.getByLabel('抵達時間').count(), 0)
   await screenshot('lodging-form')
   await choose('取消').click()
   assert.equal(await savedLocation.count(), 0, 'Returning to the detail panel must not restore the status')
@@ -311,7 +316,7 @@ async function verifySettings(page, context, screenshot, iphone) {
   await screenshot('trip-list')
   await button('新增行程').click()
   await screenshot('trip-create')
-  await button('＋ 新增').click()
+  await button('＋ 新增國家').click()
   const countries = page.getByRole('dialog', { name: '選擇國家' })
   await countries.getByLabel('搜尋國家').fill('austria')
   await countries.getByRole('button', { name: /奧地利/ }).click()
@@ -531,13 +536,13 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
   }
 }
 
-async function verify(browser, serverOrigin, device, emptyOwner = false) {
-  const fix2Width = stage === 'fix2' ? Number(device) : undefined
+async function verify(browser, serverOrigin, device, emptyOwner = false, stageAOnly = false) {
+  const fix2Width = narrowChecks ? Number(device) : undefined
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: iphone ? { width: fix2Width ?? 390, height: 844 } : { width: 1440, height: 900 },
     deviceScaleFactor: iphone ? 3 : 1, isMobile: iphone, hasTouch: iphone, reducedMotion: 'reduce', serviceWorkers: 'block',
-    userAgent: iphone && (stage === 'g' || stage === 'fix2')
+    userAgent: iphone && (stage === 'g' || narrowChecks)
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
       : undefined,
   })
@@ -548,6 +553,9 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
   const screenshot = async name => {
     const filename = `${stage}-${name}-${device}.png`
     if (stage === 'fix2' && (fix2Width === 375 || fix2Width === 320 && !['trip-create', 'day-create', 'place-form', 'lodging-form'].includes(name))) return
+    if (fix3A && !(fix2Width === 390 && ['trip-list', 'trip-create', 'place-form', 'lodging-form', 'discard', 'status-bar',
+      'diagnostics-off', 'diagnostics-on', 'place-detail'].includes(name) || fix2Width === 320 &&
+      ['trip-list-large', 'trip-create', 'place-form', 'lodging-form'].includes(name))) return
     if (!only || only.includes(filename)) await page.screenshot({ path: output + filename })
   }
   let transitCalls = 0
@@ -584,7 +592,14 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
       }] } })
     })
     if (fix2Width) {
-      await verifyFix2({ page, context, screenshot, origin, tripId, emptyId, width: fix2Width, seedPhotos, env,
+      if (stageAOnly) {
+        await signIn(page)
+        await verifyFix3A({ page, context, origin, tripId, screenshot, swipe })
+        assert.deepEqual(errors, [])
+        return
+      }
+      const captureFix2 = fix3A ? name => ['trip-create', 'place-form', 'lodging-form'].includes(name) && screenshot(name) : screenshot
+      await verifyFix2({ page, context, screenshot: captureFix2, origin, tripId, emptyId, width: fix2Width, seedPhotos, env,
         signIn: (invited = false) => signIn(page, invited ? guest : auth) })
       assert.deepEqual(errors, [])
       return
@@ -709,9 +724,9 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
     await choose(/河岸/).click()
     await page.waitForTimeout(360)
     await screenshot('edit')
-    const dayMenu = page.getByLabel('天數操作')
+    const dayMenu = page.getByLabel('這天的操作')
     await dayMenu.click()
-    await page.getByRole('button', { name: '編輯天數' }).click()
+    await page.getByRole('button', { name: '編輯這天' }).click()
     await page.getByLabel('標題', { exact: true }).waitFor()
     await page.getByRole('button', { name: '取消', exact: true }).click()
     await page.reload()
@@ -736,7 +751,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
     await screenshot('offline-map')
     await choose(/河岸/).click()
     await dayMenu.click()
-    await page.getByRole('button', { name: '編輯天數' }).click()
+    await page.getByRole('button', { name: '編輯這天' }).click()
     await page.getByLabel('標題', { exact: true }).fill('河岸離線驗證')
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await page.getByText('有 1 筆未同步變更').waitFor()
@@ -763,7 +778,8 @@ async function verify(browser, serverOrigin, device, emptyOwner = false) {
     await dialog.getByRole('button', { name: '關閉', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
     await page.goto(`${serverOrigin}/settings`)
-    assert.equal(await page.locator('.page-diagnostics').getByRole('button', { name: '同步診斷', exact: true }).count(), 1)
+    await page.getByRole('button', { name: '查看診斷內容', exact: true }).waitFor()
+    assert.equal(await page.locator('.diagnostics-button').count(), 0)
 
     await page.evaluate(() => localStorage.setItem('travel-map:edit-mode', 'true'))
     await openTrip(archiveId, '?diag=0')
@@ -811,9 +827,10 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = stage === 'fix2' ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
+  const devices = narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
   await seed()
+  if (fix3A) for (const device of devices) await verify(browser, origin, device, false, true)
   for (const device of devices) await verify(browser, origin, device)
 } finally {
   await browser?.close()

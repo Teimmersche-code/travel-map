@@ -1,20 +1,19 @@
 import { useState, useSyncExternalStore } from 'react'
 import { ActionButton, BottomSheet, Icon } from '../ui/controls'
 import { diagnosticsEnabled, getDiagnostics, subscribeDiagnostics } from './diagnostics'
+import { formatDateTime } from '../ui/date-label'
 
-const time = (value: number) => new Date(value).toLocaleString('zh-TW', { hour12: false })
-export function DiagnosticsButton() {
+const time = (value: number) => formatDateTime(new Date(value), true)
+export function DiagnosticsButton({ inSettings = false }: { inSettings?: boolean }) {
   const [open, setOpen] = useState(false)
   if (!diagnosticsEnabled) return null
   return <>
-    <ActionButton variant="icon" className="diagnostics-button" aria-label="同步診斷" title="同步診斷"
-      aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="diagnostics" /></ActionButton>
+    {inSettings ? <ActionButton className="ui-text diagnostics-link" aria-haspopup="dialog"
+      onClick={() => setOpen(true)}>查看診斷內容</ActionButton> :
+      <ActionButton variant="icon" className="diagnostics-button" aria-label="同步診斷" title="同步診斷"
+        aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="diagnostics" /></ActionButton>}
     {open && <BottomSheet title="同步診斷" close={() => setOpen(false)}><DiagnosticsPanel /></BottomSheet>}
   </>
-}
-
-export function PageDiagnostics() {
-  return diagnosticsEnabled ? <footer className="page-diagnostics"><DiagnosticsButton /></footer> : null
 }
 
 function DiagnosticsPanel() {

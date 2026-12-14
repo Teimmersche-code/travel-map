@@ -105,13 +105,10 @@
 .place-lodging, .place-candidate { display: grid; flex: none; width: 1.6rem; place-items: center; }
 .place-candidate::before { content: ''; width: .65rem; height: .65rem; border: 1px dashed var(--muted); border-radius: 50%; }
 .diagnostics { font-size: var(--text-small); }
-.page-diagnostics { padding-top: .5rem; }
 .standalone-map { height: 100%; overflow-y: auto; }
-.standalone-map .page-diagnostics { padding: .5rem 1rem; }
-.standalone-map:has(.page-diagnostics) > .map { height: calc(100% - 52px); }
 [data-standalone] .trip-workspace::before {
-  content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--safe-top) + 14px); z-index: 3; pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 72%, transparent) max(0px, var(--safe-top) - 14px), transparent);
+  content: ''; position: absolute; inset: 0 0 auto; height: var(--safe-top); z-index: 3; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 44%, transparent) 65%, transparent);
 }
 .trip-empty-steps { display: grid; gap: .45rem; margin: .4rem 0; padding-inline-start: 1.5rem; color: var(--muted); }
 .trip-tip {
@@ -146,8 +143,7 @@
 .trip-workspace .place-detail[aria-label="地點詳情"], .trip-workspace .route-panel {
   padding: 0; margin: 0; border: 0;
 }
-.place-detail .place-metrics { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; }
-.place-metrics dt { font-size: var(--text-small); }
+.place-detail .place-metrics { color: var(--muted); }
 .place-detail-actions { display: grid; gap: .4rem; margin-block: .8rem .2rem; }
 .ui-button.text-action { border-color: transparent; }
 .trip-panel button.danger { color: var(--danger); }
@@ -157,8 +153,34 @@
 .candidate-dot { width: .75rem; height: .75rem; border-radius: 50%; border: 1px dashed var(--muted); }
 .place-day-select { display: flex; gap: .5rem; align-items: center; }
 .place-day-select > span { flex: none; }
-.place-form, .place-form .ui-group > div { display: grid; gap: .65rem; min-width: 0; }
-.place-form .ui-group > div { padding: .65rem; }
+.place-form, .place-form .ui-group:not(.ui-card-rows) > div { display: grid; gap: .65rem; min-width: 0; }
+.place-form .ui-group:not(.ui-card-rows) > div { padding: .65rem; }
+.place-form .place-field-grid { gap: 0 .65rem; }
+.place-form .place-field-grid > .ui-field-row + .ui-field-row { border-block-start: 1px solid var(--line); }
+.place-form .place-field-grid input[type=number] { flex: 1; width: 4.5rem; max-width: 100%; }
+@media (min-width: 390px) and (max-width: 899px) {
+  :root:not([data-font-size=large]) .place-form .place-timing {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .trip-panel .place-timing > .ui-field-row { gap: .25rem; }
+  .place-timing input[type=number] { appearance: textfield; }
+  .place-timing input[type=number]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  :root:not([data-font-size=large]) .place-form .place-lodging-dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :root:not([data-font-size=large]) .place-form :is(.place-timing, .place-lodging-dates) .date-time-row input::-webkit-calendar-picker-indicator {
+    position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; opacity: 0;
+  }
+  :root:not([data-font-size=large]) .place-form :is(.place-timing, .place-lodging-dates) > .ui-field-row + .ui-field-row {
+    border-block-start: 0; border-inline-start: 1px solid var(--line); padding-inline-start: .55rem;
+  }
+  :root:not([data-font-size=large]) .trip-panel .place-lodging-dates .date-time-field {
+    align-items: start; gap: .25rem;
+  }
+  :root:not([data-font-size=large]) .trip-panel .place-lodging-dates .date-time-field label { line-height: 44px; }
+  :root:not([data-font-size=large]) .place-lodging-dates .date-time-row { grid-template-columns: minmax(0, 1fr); }
+  :root:not([data-font-size=large]) .place-lodging-dates .clear-date-time { justify-self: end; }
+}
 .choice-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
 .choice-tags .ui-button { border-radius: 99px; padding-inline: .65rem; }
 .choice-tags [aria-pressed=true] { background: var(--ink); color: var(--surface); }

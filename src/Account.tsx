@@ -3,7 +3,8 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { authError, googleAccount, restoreAccount } from './firebase/account'
 import { auth } from './firebase/client'
 import { diagnosticsEnabled } from './firebase/diagnostics'
-import { ActionButton, FinePrint, GroupCard, Icon, TopBar, WarningLine } from './ui/controls'
+import { DiagnosticsButton } from './firebase/DiagnosticsPanel'
+import { ActionButton, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from './ui/controls'
 import { getFontSize, setFontSize, subscribeFontSize, type FontSize } from './ui/font-size'
 
 export function useAccount() {
@@ -23,6 +24,7 @@ export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnostic
     {showDiagnosticSwitch && <label className="diagnostic-switch">
       <input type="checkbox" role="switch" checked={diagnosticsEnabled}
         onChange={event => location.assign('/settings?diag=' + (event.currentTarget.checked ? '1' : '0'))} />同步診斷</label>}
+    {showDiagnosticSwitch && <DiagnosticsButton inSettings />}
     <FinePrint>本 App 受 reCAPTCHA 保護</FinePrint>
   </footer>
 }
@@ -48,11 +50,11 @@ export function AccountActions({ user, part = 'both', children, restoreError }: 
       {children}
       <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>改用彈出視窗</ActionButton>
     </>}
-    {part !== 'sign-in' && user && <ActionButton disabled={busy} onClick={() => {
+    {part !== 'sign-in' && user && <CardAction disabled={busy} onClick={() => {
       if (!user.isAnonymous || window.confirm('登出後此身分無法找回，需要請擁有者重新邀請。確定登出？')) {
         void perform(() => signOut(auth))
       }
-    }}>登出</ActionButton>}
+    }}>登出</CardAction>}
     {!canSignIn && error && <WarningLine>{error}</WarningLine>}
   </div>
 }

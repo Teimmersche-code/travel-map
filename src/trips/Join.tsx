@@ -2,44 +2,57 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
 import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
 import { useAction } from './ui'
-import { ActionButton, BottomSheet, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
+import { useFormDismiss } from '../ui/form-dismiss'
 
 export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
   const online = useOnline()
   const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
+  const [prefill, setPrefill] = useState('')
+  const [edited, setEdited] = useState<string>()
   const [message, setMessage] = useNetworkMessage()
+  const generation = useRef(0)
+  const value = edited ?? prefill
+  const dismiss = useFormDismiss(value, prefill)
   const invite = parseInvitation(value)
   async function paste() {
+    const requestId = ++generation.current
+    setPrefill('')
+    setEdited(undefined)
+    setMessage('')
     setOpen(true)
     try {
       const text = await navigator.clipboard.readText()
-      if (!parseInvitation(text)) { setMessage('剪貼簿裡沒有有效的邀請，請在下方手動貼上。'); return }
-      setValue(text)
+      if (requestId !== generation.current) return
+      if (!parseInvitation(text)) { setMessage('剪貼簿沒有有效邀請，請手動貼上。'); return }
+      setPrefill(text)
       setMessage('')
-    } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
+    } catch { if (requestId === generation.current) setMessage('無法讀取剪貼簿，請手動貼上。') }
   }
+  const close = () => { generation.current++; setOpen(false); setMessage('') }
   const request = () => online ? void paste() : setMessage(offlineHint)
   return <>
     {trigger ? trigger(request) : <ActionButton className={online ? undefined : 'needs-network'} aria-disabled={!online} onClick={request}>
       我有邀請碼{!online && <small>需要網路</small>}</ActionButton>}
     {!open && message && <WarningLine>{message}</WarningLine>}
-    {open && <BottomSheet title="我有邀請碼" close={() => { setOpen(false); setMessage('') }}><form className="sheet-form" onSubmit={event => {
+    {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
       if (invite) location.assign('/join/' + inviteText(invite))
-      else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
+      else setMessage('請貼上完整邀請連結或邀請碼。')
     }}>
-      <label>邀請連結或邀請碼<input value={value} autoCapitalize="none" spellCheck={false}
-        onChange={event => { setValue(event.target.value); setMessage('') }} /></label>
+      <GroupCard rows><label className="ui-field-row"><input aria-label="邀請連結或邀請碼" placeholder="邀請連結或邀請碼"
+        value={value} autoCapitalize="none" spellCheck={false}
+        onChange={event => { setEdited(event.target.value); setMessage('') }} /></label></GroupCard>
       {message && <WarningLine>{message}</WarningLine>}
       <ActionButton type="submit" variant="primary">確認邀請</ActionButton>
     </form></BottomSheet>}
+    {dismiss.confirmation}
   </>
 }
 

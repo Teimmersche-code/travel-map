@@ -1,6 +1,7 @@
 import type { Leg, LegOption, Segment } from '../model/index.ts'
 import { decodePolyline, routeDistance, storePolyline } from './polyline.ts'
 import { isValidSegments } from './segments.ts'
+import { formatDate } from '../ui/date-label.ts'
 
 export type QueryBasis = NonNullable<LegOption['queryBasis']>
 export const SEARCH_WINDOW_SECONDS = 7200
@@ -132,7 +133,7 @@ export function formatWeekdayHeadway(count: number) {
 
 function queryClockText(date: Date, timezone: string) {
   const parts = Object.fromEntries(calendarClock(timezone).formatToParts(date).map(({ type, value }) => [type, value]))
-  return `${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`
+  return `${formatDate(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`
 }
 
 export function formatNowQuery(date: Date, timezone: string) {
@@ -140,8 +141,7 @@ export function formatNowQuery(date: Date, timezone: string) {
 }
 
 export function formatWeekdayQuery(date: string, timezone: string) {
-  const weekday = new Intl.DateTimeFormat('zh-TW', { timeZone: 'UTC', weekday: 'narrow' }).format(new Date(date + 'T00:00:00Z'))
-  return `依 ${date.slice(5).replace('-', '/')}（${weekday}）平日 10:00–12:00 · ${timezone}`
+  return `依 ${formatDate(date)}平日 10:00–12:00 · ${timezone}`
 }
 
 export function formatNowDepartures(window: QueryWindow, departures: readonly number[], includeQuery = true) {

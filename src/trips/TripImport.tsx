@@ -5,7 +5,9 @@ import { deleteTrip } from './data'
 import { offlineHint } from './online'
 import type { prepareTripImport } from './trip-transfer'
 import { useAction } from './ui'
-import { ActionButton, BottomSheet, FinePrint, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, FinePrint, GroupCard, WarningLine } from '../ui/controls'
+import { formatDateRange } from '../ui/date-label'
+import { useFormDismiss } from '../ui/form-dismiss'
 import { countryName } from './countries'
 import { defaultImportName, tripNameLimit } from './import-name'
 
@@ -23,6 +25,7 @@ export function TripImport({ user, online, children }: {
   const action = useAction()
   const [job, setJob] = useState<Job>()
   const [name, setName] = useState('')
+  const dismiss = useFormDismiss(name, job ? defaultImportName(job.summary.name) : '')
   const [confirming, setConfirming] = useState(false)
   const [completed, setCompleted] = useState(false)
   const [progress, setProgress] = useState<{ value: number; total: number }>()
@@ -76,20 +79,22 @@ export function TripImport({ user, online, children }: {
       event.currentTarget.value = ''
       if (file) start(file)
     }} />
-    {job && confirming && <BottomSheet title="匯入行程" close={() => { setConfirming(false); setJob(undefined) }}>
+    {job && confirming && <BottomSheet title="匯入行程" close={() => dismiss.request(() => { setConfirming(false); setJob(undefined) })}>
       <form className="sheet-form" onSubmit={event => { event.preventDefault(); if (name.trim() && online) {
         setConfirming(false); continueImport(job)
       } }}>
         <strong>{job.summary.name}</strong>
-        {(job.summary.startDate || job.summary.endDate) && <small>{[job.summary.startDate, job.summary.endDate].filter(Boolean).join(' ～ ')}</small>}
+        {(job.summary.startDate || job.summary.endDate) && <small>{formatDateRange(job.summary.startDate, job.summary.endDate)}</small>}
         {job.summary.countries.length > 0 && <small>{job.summary.countries.map(code => countryName(code)).join('、')}</small>}
-        <small>{job.summary.days} 個天數 · {job.summary.places} 個地點 · {job.summary.legs} 條連線</small>
-        <label>匯入後的行程名稱<input required maxLength={tripNameLimit} value={name} onChange={event => setName(event.target.value)} /></label>
+        <small>{job.summary.days} 天 · {job.summary.places} 個地點 · {job.summary.legs} 條連線</small>
+        <GroupCard rows><label className="ui-field-row"><input aria-label="匯入後的行程名稱" placeholder="匯入後的行程名稱"
+          required maxLength={tripNameLimit} value={name} onChange={event => setName(event.target.value)} /></label></GroupCard>
         {!name.trim() && <WarningLine>請輸入行程名稱。</WarningLine>}
         <FinePrint>不含成員與照片</FinePrint>
         <ActionButton variant="primary" type="submit" disabled={!name.trim() || !online || action.busy}>匯入{!online && <small>需要網路</small>}</ActionButton>
       </form>
     </BottomSheet>}
+    {dismiss.confirmation}
     {progress && <p role="status">正在匯入行程{progress.total > 0 && ` · ${progress.value}/${progress.total}`}
       {' '}<progress max={progress.total || undefined} value={progress.total ? progress.value : undefined} /></p>}
     {job && !confirming && !completed && !action.busy && <div className="buttons">
@@ -99,7 +104,7 @@ export function TripImport({ user, online, children }: {
     </div>}
     {deleted !== undefined && <p role="status">正在刪除未完成的行程，已刪除 {deleted} 筆資料…</p>}
     {job && completed && <><p role="status">行程已匯入。<a href={'/trips/' + job.ref.id}>開啟新行程</a></p>
-      {!!job.movedPlaces.length && <section><h2>已移到候選清單的地點</h2>
+      {!!job.movedPlaces.length && <section><h2>已移到候選的地點</h2>
         <ul>{job.movedPlaces.map((name, index) => <li key={index}>{name}</li>)}</ul></section>}
     </>}
     {notice && <p role="status">{notice}</p>}

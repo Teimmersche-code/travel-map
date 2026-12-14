@@ -2,9 +2,8 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { query, where } from 'firebase/firestore'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AccountActions, Avatar } from '../Account'
-import { hasUpdate } from '../offline/catalog'
 import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
 import { canCreate, createTrip, readTrip, trips, type TripEntry } from './data'
 import { InviteEntry } from './Join'
@@ -12,39 +11,73 @@ import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
 import { ActionButton, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { formatDate } from '../ui/date-label'
 
-export function dateRange(trip: TripEntry) {
-  if (trip.startDate && trip.endDate && trip.startDate !== trip.endDate) return trip.startDate + ' 至 ' + trip.endDate
-  return trip.startDate ?? (trip.endDate ? '結束於 ' + trip.endDate : '日期未定')
+function CountriesLine({ names, count }: { names: string[]; count: number }) {
+  return <>{names.slice(0, count).map((name, index) => <span key={name}>
+    {index > 0 && <span className="ticket-country-dot" aria-hidden="true"> · </span>}{name}
+  </span>)}{count < names.length && <>{count > 0 ? ' ' : ''}等 {names.length} 國</>}</>
+}
+
+function TicketCountries({ codes }: { codes: string[] }) {
+  const names = codes.map(code => countryName(code))
+  const shown = useRef<HTMLSpanElement>(null)
+  const measurements = useRef<HTMLSpanElement>(null)
+  const [count, setCount] = useState(names.length)
+  useLayoutEffect(() => {
+    const line = shown.current!
+    const samples = Array.from(measurements.current!.children)
+    const fit = () => {
+      let size = samples.length - 1
+      while (size > 0 && samples[size].getBoundingClientRect().width > line.clientWidth) size--
+      setCount(size)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(line)
+    samples.forEach(sample => observer.observe(sample))
+    return () => observer.disconnect()
+  }, [codes])
+  return <span className="ticket-countries" ref={shown} title={names.join('、')}>
+    <CountriesLine names={names} count={count} />
+    <span className="ticket-country-measure" ref={measurements} aria-hidden="true">
+      {Array.from({ length: names.length + 1 }, (_, size) => <span key={size}><CountriesLine names={names} count={size} /></span>)}
+    </span>
+  </span>
 }
 function tripGroup(trip: TripEntry, today: string) {
   const end = trip.endDate ?? trip.startDate
   return !end ? 2 : end < today ? 1 : 0
 }
 function offlineMapStatus(trip: TripEntry, installed: Map<string, StoredRegion> | undefined) {
-  if (!trip.offlineRegions.length) return '未設定離線地圖'
-  if (!installed) return '離線地圖狀態無法讀取'
-  let downloaded = 0
-  let stale = 0
-  for (const region of trip.offlineRegions) {
-    const saved = installed.get(region.file)
-    if (!saved) continue
-    downloaded++
-    if (hasUpdate(region, saved.region)) stale++
-  }
-  return `離線地圖 ${downloaded}/${trip.offlineRegions.length}` + (stale ? `（需更新 ${stale}）` : '')
+  if (!trip.offlineRegions.length) return '未設定'
+  if (!installed) return '無法讀取'
+  const downloaded = trip.offlineRegions.filter(region => installed.has(region.file)).length
+  return `${downloaded}/${trip.offlineRegions.length}`
 }
 function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: Map<string, StoredRegion> | undefined; today: string }) {
   return <ul className="trip-list ticket-list">{rows.map(trip => {
     const inProgress = trip.status === 'active' && trip.startDate && trip.startDate <= today && today <= (trip.endDate ?? trip.startDate)
     const day = inProgress && Math.round((Date.parse(today) - Date.parse(trip.startDate!)) / 86400000) + 1
-    const countries = trip.countries.map(code => countryName(code, 'en').toUpperCase()).join(' · ')
-    return <li key={trip.id}><a className={inProgress ? 'in-progress' : undefined} href={'/trips/' + trip.id}>
-      <span className="ticket-meta"><span>{countries}</span><span>{trip.memberUids.length} 人</span></span>
-      <strong>{trip.name}</strong>
-      <span className="ticket-divider" aria-hidden="true" />
-      <span className="ticket-details"><span>{dateRange(trip)}</span><span>{offlineMapStatus(trip, installed)}</span></span>
-      {(day || trip.status === 'archived') && <span className="ticket-status">{day ? `進行中 · 第 ${day} 天` : '已封存'}</span>}
+    const startYear = trip.startDate?.slice(0, 4)
+    const endYear = trip.endDate?.slice(0, 4)
+    return <li key={trip.id}><a className={inProgress ? 'in-progress' : trip.status === 'archived' ? 'is-archived' : undefined} href={'/trips/' + trip.id}>
+      <div className="ticket-top">
+        <div className="ticket-meta">
+          {!!trip.countries.length && <TicketCountries codes={trip.countries} />}
+          <span className="ticket-brand">GUIDEMAP</span>
+        </div>
+        <strong>{trip.name}</strong>
+        {(day || trip.status === 'archived') && <span className="ticket-status">{day ? `進行中 · 第 ${day} 天` : '已封存'}</span>}
+      </div>
+      <dl className="ticket-details">
+        {startYear || endYear ? <>
+          <div><dt>出發{startYear && ` · ${startYear}`}</dt><dd>{trip.startDate ? <time dateTime={trip.startDate}>{formatDate(trip.startDate)}</time> : '未定'}</dd></div>
+          <div><dt>回程{endYear && endYear !== startYear && ` · ${endYear}`}</dt><dd>{trip.endDate ? <time dateTime={trip.endDate}>{formatDate(trip.endDate)}</time> : '未定'}</dd></div>
+        </> : <div className="ticket-undated"><dt>出發 / 回程</dt><dd>日期未定</dd></div>}
+        <div><dt>人數</dt><dd>{trip.memberUids.length}</dd></div>
+        <div><dt>離線地圖</dt><dd>{offlineMapStatus(trip, installed)}</dd></div>
+      </dl>
     </a></li>
   })}</ul>
 }

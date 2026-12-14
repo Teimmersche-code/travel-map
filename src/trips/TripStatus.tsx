@@ -4,9 +4,12 @@ import { diagnosticsEnabled } from '../firebase/diagnostics'
 import { dismissNotice, getNotices, subscribeNotices } from '../firebase/write-notices'
 import { ActionButton, Icon } from '../ui/controls'
 
-export function TripStatus({ online, queued, offlineMaps, uid }: { online: boolean; queued: number; offlineMaps: string; uid: string }) {
+export function TripStatus({ online, queued, offlineMaps, uid, showDiagnostics }: {
+  online: boolean; queued: number; offlineMaps: string; uid: string; showDiagnostics: boolean
+}) {
   const failures = useSyncExternalStore(subscribeNotices, () => getNotices(uid))
-  if (online && !queued && !failures.length && !diagnosticsEnabled) return null
+  const diagnostics = showDiagnostics && diagnosticsEnabled
+  if (online && !queued && !failures.length && !diagnostics) return null
   return <aside className="trip-status" aria-label="同步狀態">
     {(!online || queued > 0 || failures.length > 0) && <div className="trip-status-messages">
       {(!online || queued > 0) && <div className="trip-status-updates" role="status">
@@ -20,6 +23,6 @@ export function TripStatus({ online, queued, offlineMaps, uid }: { online: boole
         </div>)}
       </div>}
     </div>}
-    <DiagnosticsButton />
+    {diagnostics && <DiagnosticsButton />}
   </aside>
 }

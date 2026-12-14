@@ -1,5 +1,4 @@
 import { isStandalone } from './trips/invite'
-import { PageDiagnostics } from './firebase/DiagnosticsPanel'
 import { WriteNotices } from './firebase/WriteNotices'
 import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -29,7 +28,7 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   const trip = /^\/trips\/([\w-]{1,128})(\/settings)?\/?$/.exec(path)
   const incoming = path.startsWith('/join/') ? parseInvitation(path.slice(6)) : undefined
   if (path === '/map' || (path === '/' && location.hash.startsWith('#map='))) {
-    return <div className="standalone-map"><Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense><PageDiagnostics /></div>
+    return <div className="standalone-map"><Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense></div>
   }
   if (trip && account.ready) return <TripScreen user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
   return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
@@ -44,7 +43,6 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
       : <><h1>無法開啟連結</h1>{account.error && <WarningLine>{account.error}</WarningLine>}
         <p>請確認網址是否完整，或回到我的行程。</p></>}
     {account.ready && !user && (path === '/' || incoming) && <AccountFooter />}
-    <PageDiagnostics />
   </main>
 }
 

@@ -33,7 +33,7 @@ export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced
     markTripChildCreated(batch, tripId)
   }
   if (displaced) batch.update(dayRef(tripId, displaced.id), { date: existing?.date ?? null })
-  return observeResult('寫入', daysRef(tripId).path, batch.commit(), '天數 ' + day.title + (displaced ? '、' + displaced.title : ''))
+  return observeResult('寫入', daysRef(tripId).path, batch.commit(), '天 ' + day.title + (displaced ? '、' + displaced.title : ''))
 }
 
 export function dayPlaces(tripId: string, id: string) {

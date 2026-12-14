@@ -1,4 +1,5 @@
 import type { Day } from '../model/index.ts'
+import { formatDate } from '../ui/date-label.ts'
 
 export type DayEntry = Day & { id: string }
 export const dayColors = ['#a8283f', '#bb521c', '#916500', '#60751e', '#267349', '#087b76',
@@ -28,8 +29,5 @@ export function occupants(days: DayEntry[], date: string | null, except?: string
 }
 
 export function dayLabel(day: DayEntry) {
-  if (!day.date) return day.title
-  const date = new Date(day.date + 'T00:00:00Z')
-  const weekday = '日一二三四五六'[date.getUTCDay()]
-  return `${date.getUTCMonth() + 1}/${date.getUTCDate()}（${weekday}）${day.title}`
+  return day.date ? formatDate(day.date) + day.title : day.title
 }

@@ -14,8 +14,8 @@ import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
-import { PageDiagnostics } from '../firebase/DiagnosticsPanel'
-import { ActionButton, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
@@ -50,6 +50,8 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
     }
   }
   return <div id="invite-traveler">
+    {failed && <WarningLine>無法讀取邀請清單。</WarningLine>}
+    {action.error && <WarningLine>{action.error}</WarningLine>}
     {!full && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} disabled={action.busy || !online}
       onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
@@ -60,10 +62,9 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
       <small>邀請連結有效七天，只傳給要邀請的人。</small>
       {message && <p role="status">{message}</p>}
     </div>}
-    {failed && <p role="alert">無法讀取邀請清單。</p>}
     <ul className="members">{items?.map(({ code, data }) => <li key={code}>
       <div><strong>邀請 · {code.slice(-4)}</strong>
-        <small>{data.expiresAt.toMillis() <= Date.now() ? '已到期' : '有效至'} {data.expiresAt.toDate().toLocaleString('zh-TW')}</small></div>
+        <small>{data.expiresAt.toMillis() <= Date.now() ? '已到期' : '有效至'} {formatDateTime(data.expiresAt.toDate())}</small></div>
       <MoreMenu inline label="邀請操作">{code !== selected && data.expiresAt.toMillis() > Date.now() &&
         <button disabled={!online} onClick={() => { setSelected(code); setMessage('') }}>顯示連結{!online && <small>需要網路</small>}</button>}
         <button className="danger" disabled={action.busy || !online} onClick={() => void action.run(async () => {
@@ -71,7 +72,6 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
           if (selected === code) setSelected('')
         }, '撤銷失敗，請重試。')}>撤銷{!online && <small>需要網路</small>}</button></MoreMenu>
     </li>)}</ul>
-    {action.error && <p role="alert">{action.error}</p>}
   </div>
 }
 
@@ -92,20 +92,28 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
       {maps && <OfflineMaps trip={trip} uid={user.uid} close={() => setMaps(false)} restoreError={restoreError} />}
       {prepare && <div hidden={maps}><PrepareOffline tripId={trip.id} owner={owner} online={online} fromSettings
         close={() => setPrepare(false)} openMaps={() => setMaps(true)} restoreError={restoreError} /></div>}
-    </Suspense><PageDiagnostics />
+    </Suspense>
   </main>
   if (editing && editable) return <main className="sheet settings-sheet"><TripForm initial={editing} restoreError={restoreError} cancel={() => setEditing(undefined)} save={async details => {
       await editTrip(trip.id, editing, details); setEditing(undefined)
-    }} /><PageDiagnostics /></main>
+    }} /></main>
   const networks = !online && <small>需要網路</small>
   const networkProps = { className: 'settings-row' + (!online ? ' needs-network' : ''), 'aria-disabled': !online }
+  function toggleArchived() {
+    if (!online) { action.setError(offlineHint); return }
+    if (editable && !window.confirm('封存後行程變為唯讀，所有成員都無法修改，並移到列表底部的「已封存」。照片照常保留。之後可取消封存。')) return
+    void action.run(async () => {
+      await setTripArchived(trip, editable)
+      setEditing(undefined)
+    }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
+  }
   return <main className="sheet settings-sheet">
     <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
       leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} aria-label="返回行程地圖"><Icon name="back" /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard title="行程">
       <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
-      <dl><dt>日期</dt><dd>{[trip.startDate, trip.endDate].filter(Boolean).join(' ～ ') || '未定'}</dd>
+      <dl><dt>日期</dt><dd>{formatDateRange(trip.startDate, trip.endDate)}</dd>
         {trip.countries.length > 0 && <><dt>國家</dt><dd>{trip.countries.map(code => countryName(code)).join('、')}</dd></>}
         <dt>備用時區</dt><dd>{trip.timezone}</dd></dl>
     </GroupCard>
@@ -133,18 +141,15 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
     <GroupCard title="資料"><TripExport id={trip.id} online={online} action={action} />
       {owner && <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>}
     </GroupCard>
-    {owner && <><GroupCard>
-      <ActionButton variant={editable ? 'secondary' : 'primary'} {...networkProps} disabled={action.busy} onClick={() => {
+    {action.error && <WarningLine>{action.error}</WarningLine>}
+    {owner && !editable && <ActionButton variant="primary" className={!online ? 'needs-network' : undefined} aria-disabled={!online}
+      disabled={action.busy} onClick={toggleArchived}>取消封存{networks}</ActionButton>}
+    {owner && <GroupCard rows>
+      {editable && <CardAction className={!online ? 'needs-network' : undefined} aria-disabled={!online}
+        disabled={action.busy} onClick={toggleArchived}>封存行程{networks}</CardAction>}
+      <CardAction destructive className={!online ? 'needs-network' : undefined} aria-disabled={!online} disabled={action.busy} onClick={() => {
         if (!online) { action.setError(offlineHint); return }
-        if (editable && !window.confirm('封存後行程變為唯讀，所有成員都無法修改，並移到列表底部的「已封存」。照片照常保留。之後可取消封存。')) return
-        void action.run(async () => {
-          await setTripArchived(trip, editable)
-          setEditing(undefined)
-        }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
-      }}>{editable ? '封存行程' : '取消封存'}{networks}</ActionButton>
-      <button className={networkProps.className + ' danger'} aria-disabled={!online} disabled={action.busy} onClick={() => {
-        if (!online) { action.setError(offlineHint); return }
-        if (!window.confirm('確定永久刪除「' + trip.name + '」及其所有天數、地點、照片、連線、方案與邀請？')) return
+        if (!window.confirm('確定永久刪除「' + trip.name + '」及每天的安排、地點、照片、連線、方案與邀請？')) return
         let unarchived = false
         void action.run(async () => {
           setDeleted(0)
@@ -157,10 +162,9 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
           : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
             : '無法取消封存，請確認網路後再試一次。')
-      }}>刪除行程{networks}</button>
-      {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}</GroupCard></>}
-    {action.error && <WarningLine>{action.error}</WarningLine>}
-    <PageDiagnostics />
+      }}>刪除行程{networks}</CardAction>
+      {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}
+    </GroupCard>}
   </main>
 }
 
@@ -201,7 +205,7 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}
-    <PageDiagnostics /></main>
+  </main>
   const notice = retrying ? '正在重新連線…' : visitError ? '最後上線時間尚未同步。' : undefined
   return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} restoreError={restoreError} /></> :
     <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} restoreError={restoreError} />}
@@ -211,6 +215,5 @@ export function TripScreen({ user, id, settings, restoreError }: { user: User | 
   return user ? <MemberView key={user.uid + '/' + id} id={id} settings={settings} user={user} restoreError={restoreError} /> : <main className="sheet">
     <ShellHeader /><h1>開啟行程</h1><p>請使用已加入此行程的 Google 帳號登入。</p><AccountActions user={null} restoreError={restoreError} />
     <AccountFooter />
-    <PageDiagnostics />
   </main>
 }

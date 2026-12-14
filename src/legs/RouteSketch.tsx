@@ -6,7 +6,8 @@ import type { PlaceEntry } from '../places/data'
 import { buildSketch, MAX_SKETCH_STATIONS, sketchInterior, updateSketchHistory, type SketchEdit, type SketchPoint } from './route-sketch'
 import { RouteSketchMap } from './RouteSketchMap'
 import { formatDistance, modeLabels } from './route-view'
-import { ActionButton, BottomSheet, Icon, TopBar, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, FormTopBar, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
+import { useFormDismiss } from '../ui/form-dismiss'
 
 type ManualMode = NonNullable<LegOption['manualMode']>
 const manualModes = ['walk', 'transit', 'taxi', 'other'] as const
@@ -20,12 +21,25 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
   const [form, setForm] = useState<'station' | 'details'>()
   const [error, setError] = useState('')
   const [manualMode, setManualMode] = useState<ManualMode>()
+  const [durationText, setDuration] = useState('')
+  const [stationName, setStationName] = useState('')
   const turns = history[history.length - 1]
   const selectedTurn = selected === undefined ? undefined : turns[selected]
+  const dismiss = useFormDismiss(form === 'station' ? stationName : form === 'details' ? [manualMode, durationText] : '',
+    form === 'station' ? selectedTurn?.station ?? '' : form === 'details' ? [undefined, ''] : '')
   const atStationLimit = turns.filter(point => point.station).length >= MAX_SKETCH_STATIONS
   const walking = option?.kind === 'walk' || option?.manualMode === 'walk'
   const built = useMemo(() => buildSketch(from, to, turns, walking), [from, to, turns, walking])
   const workspace = map?.getContainer().closest('.trip-workspace')
+
+  function backToSketch() {
+    dismiss.request(() => {
+      setForm(undefined)
+      setError('')
+      setManualMode(undefined)
+      setDuration('')
+    })
+  }
 
   function edit(action: SketchEdit) {
     setHistory(current => updateSketchHistory(current, action))
@@ -49,22 +63,22 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
     <RouteSketchMap map={map} from={from} to={to} turns={turns} walking={walking}
       complete={!!option || form === 'details'} editable={!form} selected={selected} edit={edit}
       select={index => { setSelected(index); setError('') }} />
-    {workspace && createPortal(<TopBar className="trip-header sketch-top" leading={<ActionButton onClick={cancel}>取消</ActionButton>}
+    {workspace && createPortal(<TopBar className="trip-header sketch-top" leading={<ActionButton className="ui-text" onClick={() => dismiss.request(cancel)}>取消</ActionButton>}
       title={<h2>{from.name} → {to.name}</h2>} actions={<ActionButton variant="icon" aria-label="復原" disabled={history.length === 1 || !!form}
         onClick={() => edit({ type: 'undo' })}><Icon name="undo" /></ActionButton>} />, workspace)}
     {form === 'station' ? <form onSubmit={event => {
       event.preventDefault()
       if (selected === undefined) return
-      const name = String(new FormData(event.currentTarget).get('station')).trim()
+      const name = stationName.trim()
       if (!name) { setError('請輸入站名。'); return }
       edit({ type: 'station', index: selected, name })
       setSelected(selected)
       setForm(undefined)
     }}>
-      <label>站名<input name="station" defaultValue={selectedTurn?.station} maxLength={200} required /></label>
-      <div className="buttons"><button type="button" onClick={() => { setForm(undefined); setError('') }}>返回描線</button>
-        <button className="primary">儲存站點</button></div>
-    </form> : form === 'details' ? <BottomSheet title="新增手動方案" backLabel="返回描線" close={() => { setForm(undefined); setError('') }}>
+      <FormTopBar title={selectedTurn?.station ? '修改站名' : '標記為站點'} cancel={backToSketch} submit="儲存" disabled={!stationName.trim()} />
+      <GroupCard rows><label className="ui-field-row">站名<input value={stationName} onChange={event => setStationName(event.target.value)}
+        maxLength={200} required /></label></GroupCard>
+    </form> : form === 'details' ? <BottomSheet title="新增手動方案" backLabel="返回描線" close={backToSketch}>
       <form className="place-form" onSubmit={event => {
         event.preventDefault()
         const durationMin = (event.currentTarget.elements.namedItem('durationMin') as HTMLInputElement).valueAsNumber
@@ -72,15 +86,18 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
       }}>
         <div className="choice-tags" role="group" aria-label="交通方式">{manualModes.map(mode =>
           <ActionButton key={mode} aria-pressed={manualMode === mode} onClick={() => setManualMode(mode)}>{modeLabels[mode]}</ActionButton>)}</div>
-        <label>時間（分鐘）<input name="durationMin" type="number" min="0" step="any" inputMode="decimal" required /></label>
-        <p className="route-meta">路線距離 {formatDistance(built.distanceM)}</p>
+        <GroupCard rows>
+          <label className="ui-field-row">時間（分鐘）<input name="durationMin" type="number" min="0" step="any" inputMode="decimal"
+            value={durationText} onChange={event => setDuration(event.target.value)} required /></label>
+          <div className="ui-field-row"><span>路線距離</span><span>{formatDistance(built.distanceM)}</span></div>
+        </GroupCard>
         {error && <WarningLine>{error}</WarningLine>}
-        <ActionButton variant="primary" type="submit" disabled={!manualMode}>儲存方案</ActionButton>
+        <ActionButton variant="primary" type="submit" disabled={!manualMode || !durationText}>儲存方案</ActionButton>
       </form>
     </BottomSheet> : selected !== undefined && selectedTurn ? <>
       <header><strong>轉折點</strong><ActionButton variant="icon" aria-label="取消選取轉折點" onClick={() => setSelected(undefined)}><Icon name="close" /></ActionButton></header>
       <div className="buttons">
-        {(!atStationLimit || selectedTurn.station) && <button onClick={() => setForm('station')}>
+        {(!atStationLimit || selectedTurn.station) && <button onClick={() => { setStationName(selectedTurn.station ?? ''); setForm('station') }}>
           {selectedTurn.station ? '修改站名' : '標記為站點'}</button>}
         {selectedTurn.station && <button onClick={() => {
           edit({ type: 'station', index: selected })
@@ -98,5 +115,6 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
       }}>完成</ActionButton>
     </>}
     {error && form !== 'details' && <WarningLine>{error}</WarningLine>}
+    {dismiss.confirmation}
   </section>
 }

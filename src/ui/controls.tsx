@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
@@ -37,8 +37,12 @@ export function TopBar({ leading, title, subtitle, actions, className }: {
 }
 
 export function FormTopBar({ title, cancel, submit, disabled }: { title: string; cancel: () => void; submit: string; disabled?: boolean }) {
-  return <TopBar leading={<ActionButton onClick={cancel}>取消</ActionButton>} title={<h1>{title}</h1>}
-    actions={<ActionButton variant="primary" type="submit" disabled={disabled}>{submit}</ActionButton>} />
+  return <TopBar className="ui-form-bar" leading={<ActionButton className="ui-text" onClick={cancel}>取消</ActionButton>} title={<h1>{title}</h1>}
+    actions={<FormSubmit label={submit} disabled={disabled} />} />
+}
+
+function FormSubmit({ label, formId, disabled }: { label: string; formId?: string; disabled?: boolean }) {
+  return <ActionButton className="ui-text ui-form-submit" type="submit" form={formId} disabled={disabled}>{label}</ActionButton>
 }
 
 export function DateTimeField({ label, type = 'date', value, onChange, required, min, max }: {
@@ -46,11 +50,14 @@ export function DateTimeField({ label, type = 'date', value, onChange, required,
   required?: boolean; min?: string; max?: string;
 }) {
   const id = useId()
-  return <div className="date-time-field">
+  return <div className="date-time-field ui-field-row">
     <label htmlFor={id}>{label}</label>
     <div className="date-time-row">
-      <input id={id} type={type} value={value} required={required} min={min} max={max}
-        onChange={event => onChange(event.currentTarget.value)} />
+      <div className="date-time-value" data-empty={!value}>
+        <input id={id} type={type} value={value} required={required} min={min} max={max}
+          onChange={event => onChange(event.currentTarget.value)} />
+        {!value && <span aria-hidden="true">未定</span>}
+      </div>
       {!required && value && <ActionButton className="clear-date-time" aria-label={`清除${label}`} onClick={() => onChange('')}>清除</ActionButton>}
     </div>
   </div>
@@ -99,8 +106,14 @@ export function MoreMenu({ label, children, inline = false }: { label: string; c
   </details>
 }
 
-export function GroupCard({ title, children }: { title?: ReactNode; children: ReactNode }) {
-  return <section className="ui-group">{title && <h2>{title}</h2>}<div>{children}</div></section>
+export function GroupCard({ title, children, rows }: { title?: ReactNode; children: ReactNode; rows?: boolean }) {
+  return <section className={'ui-group' + (rows ? ' ui-card-rows' : '')}>{title && <h2>{title}</h2>}<div>{children}</div></section>
+}
+
+export function CardAction({ add, destructive, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  add?: boolean; destructive?: boolean
+}) {
+  return <ActionButton {...props} className={['ui-card-action', add && 'ui-card-add', destructive && 'ui-card-destructive', className].filter(Boolean).join(' ')} />
 }
 
 export function WarningLine({ children }: { children: ReactNode }) {
@@ -111,16 +124,60 @@ export function FinePrint({ children }: { children: ReactNode }) {
   return <p className="ui-fine-print">{children}</p>
 }
 
-export function BottomSheet({ title, close, children, backLabel }: { title: string; close: () => void; children: ReactNode; backLabel?: string }) {
+export function BottomSheet({ title, close, children, backLabel, hideClose, formAction }: {
+  title: string; close: () => void; children: ReactNode; backLabel?: string; hideClose?: boolean
+  formAction?: { formId: string; label: string; disabled?: boolean }
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog ref={dialog} className="ui-sheet" aria-label={title} onCancel={event => {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const titleId = useId()
+  const drag = useRef<{ id: number; x: number; y: number; surface: HTMLElement; active: boolean }>(null)
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    heading.current?.focus({ preventScroll: true })
+    return () => { element?.close() }
+  }, [])
+
+  function finishDrag(event: ReactPointerEvent, dismiss: boolean) {
+    const current = drag.current
+    if (!current || current.id !== event.pointerId) return
+    drag.current = null
+    delete current.surface.dataset.dragging
+    current.surface.style.removeProperty('--sheet-drag')
+    if (dismiss && current.active && event.clientY - current.y >= 56) close()
+  }
+  return <dialog ref={dialog} className="ui-sheet" aria-labelledby={titleId} onCancel={event => {
     event.preventDefault()
     close()
   }}>
     <div className="ui-sheet-surface">
-      <TopBar title={<h2>{title}</h2>} leading={backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
-        actions={!backLabel && <ActionButton variant="icon" aria-label="關閉" onClick={close}><Icon name="close" /></ActionButton>} />
+      <div className="ui-sheet-heading" onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse' || hideClose ||
+          (event.target as Element).closest('button')) return
+        const surface = dialog.current!.querySelector<HTMLElement>('.ui-sheet-surface')!
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, surface, active: false }
+      }} onPointerMove={event => {
+        const current = drag.current
+        if (!current || current.id !== event.pointerId) return
+        const delta = event.clientY - current.y
+        if (!current.active) {
+          if (Math.max(Math.abs(delta), Math.abs(event.clientX - current.x)) < 7) return
+          if (delta <= Math.abs(event.clientX - current.x)) { drag.current = null; return }
+          current.active = true
+          event.currentTarget.setPointerCapture(event.pointerId)
+          current.surface.dataset.dragging = ''
+        }
+        current.surface.style.setProperty('--sheet-drag', `${Math.max(0, delta)}px`)
+      }} onPointerUp={event => finishDrag(event, true)} onPointerCancel={event => finishDrag(event, false)}
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) finishDrag(event, false) }}>
+        <TopBar className={formAction && 'ui-form-bar'} title={<h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>}
+          leading={formAction ? <ActionButton className="ui-text" onClick={close}>取消</ActionButton> :
+            backLabel && <ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
+          actions={formAction ? <FormSubmit {...formAction} /> :
+            !backLabel && !hideClose && <ActionButton variant="icon" className="ui-sheet-close" aria-label="關閉"
+            onClick={close}><Icon name="close" /></ActionButton>} />
+      </div>
       <div className="ui-sheet-content">{children}</div>
     </div>
   </dialog>

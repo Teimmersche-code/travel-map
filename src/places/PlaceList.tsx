@@ -6,7 +6,9 @@ import { PlaceTooLargeToDelete } from '../firebase/delete-size'
 import { googleLink } from './search'
 import type { PlaceEntry } from './data'
 import { candidate, type PlaceGroup, type PlaceRow } from './itinerary'
-import { ActionButton, Icon, MoreMenu, TopBar } from '../ui/controls'
+import { ActionButton, FormTopBar, GroupCard, Icon, MoreMenu, TopBar } from '../ui/controls'
+import { formatDate } from '../ui/date-label'
+import { useFormDismiss } from '../ui/form-dismiss'
 
 export function PlaceList({ groups, editable, grouped, emptyMessage, select, reorder }: {
   groups: PlaceGroup[], editable: boolean, grouped: boolean,
@@ -50,7 +52,7 @@ export function PlaceList({ groups, editable, grouped, emptyMessage, select, reo
     {groups.filter(group => group.rows.length).map(group => {
       const ordered = group.rows.filter(row => row.number !== undefined)
       return <section key={group.day?.id ?? group.kind} className="place-group">
-        {grouped && <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選清單' : '住宿'}</h2>}
+        {grouped && <h2>{group.day ? dayLabel(group.day) : group.kind === 'candidates' ? '候選' : '住宿'}</h2>}
         <ul>{group.rows.map(row => {
           const { place, number, stay } = row
           const index = number === undefined ? -1 : number - 1
@@ -79,6 +81,14 @@ export function PlaceList({ groups, editable, grouped, emptyMessage, select, reo
   </div>
 }
 
+function stayDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  if (!hours) return `${minutes} 分`
+  const remainder = minutes % 60
+  const fraction = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 10 }).format(remainder)
+  return `${hours} 小時` + (remainder ? ` ${fraction} 分` : '')
+}
+
 export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, depart, departDisabled, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
   edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>,
@@ -87,13 +97,14 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
 }) {
   const [moving, setMoving] = useState(false)
   const [dayId, setDayId] = useState('')
+  const dismiss = useFormDismiss(moving ? dayId : '', '')
   const [removing, setRemoving] = useState(false)
   const [deleteMessage, setDeleteMessage] = useNetworkMessage()
   const lodging = place.category === 'lodging'
   const alternatives = days.filter(day => day.id !== place.dayId)
-  const metrics = [!lodging && place.plannedTime && ['預計時間', place.plannedTime],
-    !lodging && place.stayMinutes !== null && ['停留', `${place.stayMinutes} 分鐘`], place.price && ['票價', place.price]].filter(Boolean) as string[][]
-  const missing = [!lodging && !place.plannedTime && '預計時間', !lodging && place.stayMinutes === null && '停留',
+  const metrics = [!lodging && place.plannedTime && '抵達 ' + place.plannedTime,
+    !lodging && place.stayMinutes !== null && '停留 ' + stayDuration(place.stayMinutes), place.price && '票價 ' + place.price].filter(Boolean)
+  const missing = [!lodging && !place.plannedTime && '抵達時間', !lodging && place.stayMinutes === null && '停留',
     !place.hours.trim() && '營業時間', !place.price.trim() && '票價', !place.note.trim() && '備註'].filter(Boolean)
 
   async function removePlace() {
@@ -109,19 +120,19 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
     } finally { setRemoving(false) }
   }
   return <section className="place-detail" aria-label="地點詳情">
-    <TopBar leading={<ActionButton variant="icon" onClick={close} aria-label="返回地點清單"><Icon name="back" /></ActionButton>}
+    <TopBar leading={<ActionButton variant="icon" onClick={() => dismiss.request(close)} aria-label="返回地點清單"><Icon name="back" /></ActionButton>}
       title={<h2>{place.name}</h2>} subtitle={categoryLabels[place.category]} actions={editable && <MoreMenu label="地點選單">
         <button className={!online ? 'needs-network' : ''} aria-disabled={!online} onClick={relocate}>重新定位{!online && <small>需要網路</small>}</button>
         {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
-        {!candidate(place, days) && <button onClick={() => move(null)}>移到候選清單</button>}
+        {!candidate(place, days) && <button onClick={() => move(null)}>移到候選</button>}
         <a href={googleLink(place)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
         <button className={'danger' + (!online ? ' needs-network' : '')} disabled={removing} aria-disabled={!online}
           onClick={() => void removePlace()}>刪除地點{!online && <small>需要網路</small>}</button>
       </MoreMenu>} />
-    {metrics.length > 0 && <dl className="place-metrics">{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+    {metrics.length > 0 && <p className="place-metrics">{metrics.join(' · ')}</p>}
     {(place.hours || place.note || place.links.length > 0 || lodging && place.checkInDate) && <dl>
-      {lodging && place.checkInDate && <><dt>入住</dt><dd>{place.checkInDate}</dd></>}
-      {lodging && place.checkOutDate && <><dt>退房</dt><dd>{place.checkOutDate}</dd></>}
+      {lodging && place.checkInDate && <><dt>入住</dt><dd>{formatDate(place.checkInDate)}</dd></>}
+      {lodging && place.checkOutDate && <><dt>退房</dt><dd>{formatDate(place.checkOutDate, !!place.checkInDate && place.checkInDate.slice(0, 4) !== place.checkOutDate.slice(0, 4))}</dd></>}
       {place.hours && <><dt>營業時間</dt><dd>{place.hours}</dd></>}
       {place.note && <><dt>備註</dt><dd className="place-note">{place.note}</dd></>}
       {place.links.length > 0 && <><dt>連結</dt><dd><ul>{place.links.map((link, index) => <li key={index}>
@@ -132,11 +143,12 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
       event.preventDefault()
       if (dayId && alternatives.some(day => day.id === dayId)) { move(dayId); setMoving(false) }
     }}>
-      <label>移到其他天<select required value={dayId} onChange={event => setDayId(event.target.value)}>
-        <option value="">選擇天數</option>{alternatives.map(day => <option key={day.id} value={day.id}>{dayLabel(day)}</option>)}
-      </select></label>
-      <div className="buttons"><button type="button" onClick={() => setMoving(false)}>取消</button><button className="primary">移動</button></div>
+      <FormTopBar title="移到其他天" cancel={() => dismiss.request(() => setMoving(false))} submit="移動" disabled={!dayId} />
+      <GroupCard rows><label className="ui-field-row"><select aria-label="選擇日期" required value={dayId} onChange={event => setDayId(event.target.value)}>
+        <option value="">選擇日期</option>{alternatives.map(day => <option key={day.id} value={day.id}>{dayLabel(day)}</option>)}
+      </select></label></GroupCard>
     </form>}
+    {dismiss.confirmation}
     {deleteMessage && <p role="status">{deleteMessage}</p>}
     {children}
     <div className="place-detail-actions">{editable ? <>

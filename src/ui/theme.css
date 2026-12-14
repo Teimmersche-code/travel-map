@@ -58,7 +58,39 @@ small { font-size: var(--text-small); }
 .ui-fine-print, .ui-group > h2 { color: var(--muted); font-size: var(--text-small); }
 .ui-group > h2 { margin: 0 .75rem .3rem; }
 .ui-group > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .75rem; }
-.ui-warning { color: var(--danger); }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-group.ui-card-rows > h2 {
+  color: var(--muted); margin: 0 .75rem .3rem; font-size: var(--text-small); font-weight: 400;
+}
+.ui-warning { color: var(--danger); font-size: var(--text-small); }
+.ui-form-bar .ui-button.ui-text, .ui-button.ui-text {
+  padding-inline: .25rem; border-color: transparent; background: transparent; white-space: nowrap;
+}
+.ui-form-bar .ui-form-submit { font-weight: 700; }
+.ui-form-bar .ui-form-submit:disabled { color: var(--muted); opacity: 1; cursor: default; }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-group.ui-card-rows { padding-block: 0; }
+.ui-group.ui-card-rows > div {
+  display: grid; gap: 0; min-width: 0; padding: 0 .75rem;
+}
+.ui-card-rows > div > * + * { border-block-start: 1px solid var(--line); }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-card-rows .ui-field-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px;
+  min-width: 0; margin: 0;
+}
+.ui-field-row > :last-child { min-width: 0; }
+.ui-field-row > :first-child:not(:last-child) { flex: none; white-space: nowrap; }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-card-rows .ui-field-row :is(input, textarea, select) {
+  color: var(--ink); border: 0; background: transparent; border-radius: 0; margin: 0;
+}
+:is(.sheet, .trip-panel, .ui-sheet) .ui-card-rows .ui-field-row :is(input, select) { padding-inline: 0; }
+.ui-field-row :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.ui-field-row > textarea { resize: vertical; }
+.ui-card-rows .ui-field-note { display: block; padding-block: .4rem; border: 0; }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-button.ui-card-action {
+  display: flex; width: 100%; min-width: 0; border: 0; border-radius: 0; background: transparent; margin: 0;
+}
+:is(.sheet, .trip-panel, .ui-sheet) .ui-button.ui-card-add { justify-content: start; padding-inline: 0; }
+:is(.sheet, .trip-panel, .ui-sheet) .ui-button.ui-card-destructive { color: var(--danger); }
+.ui-card-rows > div > .ui-card-action:not(:first-child) { border-block-start: 1px solid var(--line); }
 .ui-more { position: relative; flex: none; }
 .ui-more > summary { display: flex; list-style: none; }
 .ui-more > summary::-webkit-details-marker { display: none; }
@@ -80,9 +112,17 @@ small { font-size: var(--text-small); }
   border: 1px solid var(--line); border-radius: 20px 20px 0 0; overscroll-behavior: contain;
 }
 .ui-sheet[open] { animation: sheet-rise .18s ease-out; }
-.ui-sheet-surface { display: contents; }
+.ui-sheet-surface { display: block; translate: 0 var(--sheet-drag, 0px); transition: translate .18s ease-out; }
+.ui-sheet-surface[data-dragging] { transition: none; }
 .ui-sheet::backdrop { background: var(--scrim); }
-.ui-sheet .ui-top-bar { position: sticky; z-index: 1; top: -.5rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ui-sheet-heading { position: sticky; z-index: 1; top: -.5rem; background: var(--surface); touch-action: pan-x; }
+.ui-sheet .ui-sheet-heading .ui-top-bar { border-bottom: 1px solid var(--line); }
+.ui-sheet-heading h2:focus { outline: none; }
+.ui-sheet .ui-button.ui-sheet-close { position: relative; isolation: isolate; }
+.ui-sheet .ui-sheet-close::before {
+  content: ''; position: absolute; z-index: -1; inset: 8px; border-radius: 50%; background: var(--paper);
+}
+.ui-sheet-close .ui-icon { width: 16px; height: 16px; }
 .ui-sheet-content { overflow-wrap: anywhere; }
 @keyframes sheet-rise { from { transform: translateY(32px); opacity: .75; } }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -103,4 +143,6 @@ small { font-size: var(--text-small); }
     animation: sheet-rise .18s ease-out;
   }
 }
-@media (prefers-reduced-motion: reduce) { .ui-sheet[open], :root[data-standalone] .ui-sheet-surface { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-sheet[open], .ui-sheet-surface, :root[data-standalone] .ui-sheet-surface { animation: none; transition: none; }
+}

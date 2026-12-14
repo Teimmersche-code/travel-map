@@ -11,7 +11,8 @@ import { replacementPrompt, type ReplacementChoice } from './route-replacement'
 import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionLetter, optionMode, primaryOption,
   relocationHint, routeDuration, routeMetrics, routeNeedsRefresh, segmentEndpoints } from './route-view'
 import type { Routes } from './useRoutes'
-import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { ActionButton, FormTopBar, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { useFormDismiss, useFormExit } from '../ui/form-dismiss'
 
 function segmentSummary(segment: Segment) {
   return [segment.line || modeLabels[segment.mode], segment.headsign && '往 ' + segment.headsign,
@@ -30,10 +31,12 @@ export function RouteSources() {
 
 function OptionNote({ option, close, save }: { option: OptionEntry; close: () => void; save: (note: string) => void }) {
   const [edit, setEdit] = useState(option.note)
-  return <form onSubmit={event => { event.preventDefault(); save(edit); close() }}>
-    <label>方案備註<textarea rows={3} maxLength={5000} value={edit} onChange={event => setEdit(event.target.value)} /></label>
-    <div className="buttons"><button type="button" onClick={close}>取消</button><button>儲存備註</button></div>
-  </form>
+  const dismiss = useFormDismiss(edit)
+  return <><form onSubmit={event => { event.preventDefault(); save(edit); close() }}>
+    <FormTopBar title="方案備註" cancel={() => dismiss.request(close)} submit="儲存" />
+    <GroupCard rows><label className="ui-field-row"><textarea aria-label="方案備註" placeholder="方案備註" rows={3}
+      maxLength={5000} value={edit} onChange={event => setEdit(event.target.value)} /></label></GroupCard>
+  </form>{dismiss.confirmation}</>
 }
 
 function ReplaceMetricsDialog({ labels, choose, cancel }: {
@@ -134,6 +137,8 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
   const results = routes.results
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [editor, setEditor] = useState<{ id: string; kind: OptionEditorKind | 'note' }>()
+  const requestExit = useFormExit()
+  const leaveEditor = (action: () => void) => requestExit(() => { setEditor(undefined); action() })
   const { lat, lng } = from
   const needsTimezone = options.some(option => option.queryBasis !== null)
   const [zone, setZone] = useState<{ lat: number; lng: number; fallback: string; timezone: string }>()
@@ -157,13 +162,13 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
     save={(option, variant, choice) => routes.saveResult(leg, option, variant, choice)} />
 
   return <section className="place-detail route-panel" aria-label="連線面板">
-    <TopBar leading={<ActionButton variant="icon" aria-label={backLabel} onClick={close}><Icon name="back" /></ActionButton>}
+    <TopBar leading={<ActionButton variant="icon" aria-label={backLabel} onClick={() => leaveEditor(close)}><Icon name="back" /></ActionButton>}
       title={<h2>{from.name} → {to.name}</h2>} actions={editable && <MoreMenu label="連線操作">
-        {!returnExists && <button disabled={routes.busy} onClick={() => routes.returnTrip(leg)}>建立回程</button>}
+        {!returnExists && <button disabled={routes.busy} onClick={() => leaveEditor(() => routes.returnTrip(leg))}>建立回程</button>}
         {queryButton('重新查詢步行', () => routes.queryDraft(leg))}
-        <button className="danger" onClick={() => {
+        <button className="danger" onClick={() => leaveEditor(() => {
           if (window.confirm('確定刪除這條連線及全部方案？')) routes.removeLeg(leg)
-        }}>刪除連線</button>
+        })}>刪除連線</button>
       </MoreMenu>} />
     {tip}
     {routeNeedsRefresh(leg, options, from, to) && <WarningLine>{relocationHint}</WarningLine>}
@@ -183,26 +188,33 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
         const isOpen = expanded[option.id] ?? selected
         const basis = option.queryBasis
         const openEditor = (kind: OptionEditorKind | 'note') => {
-          setExpanded(current => ({ ...current, [option.id]: true }))
-          setEditor({ id: option.id, kind })
+          if (editor?.id === option.id && editor.kind === kind) return
+          requestExit(() => {
+            setExpanded(current => ({ ...current, [option.id]: true }))
+            setEditor({ id: option.id, kind })
+          })
         }
         return <li key={option.id}>
           <div className="inline-item"><button className="route-option-toggle" aria-expanded={isOpen}
-            onClick={() => setExpanded(current => ({ ...current, [option.id]: !isOpen }))}>
+            onClick={() => {
+              const toggle = () => setExpanded(current => ({ ...current, [option.id]: !isOpen }))
+              if (isOpen && editor?.id === option.id) leaveEditor(toggle)
+              else toggle()
+            }}>
             <span aria-label={modeLabels[mode]}>{modeIcons[mode]}</span> {routeMetrics(option.durationMin, option.distanceM)}
             {option.timeSource !== 'transitous' && <small>{option.timeSource === 'google' ? 'Google' : '手動'}</small>}
             {selected && <small className="route-primary-badge">主要</small>}
           </button>{editable && <MoreMenu label={`方案 ${optionLetter(index)} 操作`} inline>
             {!selected && <button onClick={() => { setExpanded(current => ({ ...current, [option.id]: true })); routes.choosePrimary(leg, option) }}>設為主要</button>}
-            {option.kind !== 'transit' && <button onClick={() => sketch(option)}>修改路線</button>}
-            {basis && queryButton('重新查詢', () => routes.query(leg, basis, option.id))}
+            {option.kind !== 'transit' && <button onClick={() => leaveEditor(() => sketch(option))}>修改路線</button>}
+            {basis && queryButton('重新查詢', () => leaveEditor(() => routes.query(leg, basis, option.id)))}
             <button onClick={() => openEditor('manual')}>手動修正</button>
             <button onClick={() => openEditor('google')}>Google 數值</button>
             <button onClick={() => openEditor('details')}>票價與連結</button>
             <button onClick={() => openEditor('note')}>備註</button>
-            <button className="danger" onClick={() => {
+            <button className="danger" onClick={() => leaveEditor(() => {
               if (window.confirm(`確定刪除方案 ${optionLetter(index)}？`)) routes.removeOptions(leg, [option.id])
-            }}>刪除方案</button>
+            })}>刪除方案</button>
           </MoreMenu>}</div>
           {isOpen && <>
           {option.kind === 'walk' && option.routeEdited && <p className="route-meta">手動修改</p>}
@@ -240,9 +252,9 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
       }}>刪除格式錯誤的方案</button>}
     </div>}
     <div className="buttons route-actions">
-      {editable && queryButton('查詢大眾運輸', () => routes.query(leg, 'weekdayDaytime'))}
-      {queryButton('現在出發', () => routes.query(leg, 'now'))}
-      {editable && <button onClick={() => sketch()}>手動描線</button>}
+      {editable && queryButton('查詢大眾運輸', () => leaveEditor(() => routes.query(leg, 'weekdayDaytime')))}
+      {queryButton('現在出發', () => leaveEditor(() => routes.query(leg, 'now')))}
+      {editable && <ActionButton onClick={() => leaveEditor(() => sketch())}>手動描線</ActionButton>}
     </div>
   </section>
 }

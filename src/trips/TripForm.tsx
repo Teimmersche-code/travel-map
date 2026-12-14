@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { Details } from './data'
 import { useAction } from './ui'
 import { countryLimit, countryName, searchCountries } from './countries'
-import { ActionButton, BottomSheet, DateTimeField, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, CardAction, DateTimeField, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
+import { useFormDismiss } from '../ui/form-dismiss'
 
 function CountryTags({ selected, remove }: { selected: string[]; remove: (code: string) => void }) {
   return <div className="country-tags">{selected.map(code => <span key={code}>{countryName(code)}
@@ -38,6 +39,7 @@ export function TripForm({ initial, save, cancel, restoreError }: {
   const [countryPicker, setCountryPicker] = useState(false)
   const online = useOnline()
   const action = useAction()
+  const dismiss = useFormDismiss({ name, start, end, timezone, countries })
   const toggleCountry = (code: string) => setCountries(list => list.includes(code) ? list.filter(item => item !== code) :
     list.length < countryLimit ? [...list, code] : list)
   return <><form className="sheet-form" onSubmit={event => {
@@ -49,22 +51,32 @@ export function TripForm({ initial, save, cancel, restoreError }: {
     void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone, countries }),
       '儲存失敗，請確認網路與行程權限後重試。')
   }}>
-    <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) cancel() }}
+    <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) dismiss.request(cancel) }}
       submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim()} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!online && <p className="ui-fine-print">需要網路</p>}
-    <label>行程名稱<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
-    <div className="dates">
-      <DateTimeField label="出發日期（選填）" value={start} max={end || undefined} onChange={setStart} />
-      <DateTimeField label="回程日期（選填）" value={end} min={start || undefined} onChange={setEnd} />
-    </div>
-    <GroupCard title="國家"><CountryTags selected={countries} remove={toggleCountry} />
-      <ActionButton variant="small" disabled={countries.length >= countryLimit} onClick={() => setCountryPicker(true)}>＋ 新增</ActionButton>
-      {countries.length >= countryLimit && <small>已選滿 10 個國家。</small>}</GroupCard>
-    {initial && <label>備用時區
-      <input required maxLength={100} autoCapitalize="none" spellCheck={false} value={timezone} onChange={e => setTimezone(e.target.value)} />
-      <small>連線查詢依出發地點自動判斷時區，判斷不出時才使用</small>
-    </label>}
+    <GroupCard rows>
+      <label className="ui-field-row"><input placeholder="行程名稱" aria-label="行程名稱" required maxLength={100}
+        value={name} onChange={e => setName(e.target.value)} /></label>
+      <DateTimeField label="出發日期" value={start} max={end || undefined} onChange={setStart} />
+      <DateTimeField label="回程日期" value={end} min={start || undefined} onChange={setEnd} />
+    </GroupCard>
+    <GroupCard rows title="國家">
+      {countries.map(code => <div key={code} className="ui-field-row"><span>{countryName(code)}</span>
+        <ActionButton variant="icon" aria-label={`移除${countryName(code)}`} onClick={() => toggleCountry(code)}>
+          <Icon name="close" />
+        </ActionButton>
+      </div>)}
+      {countries.length >= countryLimit && <small className="ui-field-note ui-fine-print">已選滿 10 個國家。</small>}
+      <CardAction add disabled={countries.length >= countryLimit} onClick={() => setCountryPicker(true)}>＋ 新增國家</CardAction>
+    </GroupCard>
+    {initial && <GroupCard rows>
+      <label className="ui-field-row"><span>備用時區</span>
+        <input required maxLength={100} autoCapitalize="none" spellCheck={false} value={timezone} onChange={e => setTimezone(e.target.value)} />
+      </label>
+      <small className="ui-field-note ui-fine-print">連線查詢依出發地點自動判斷時區，判斷不出時才使用</small>
+    </GroupCard>}
     {action.error && <WarningLine>{action.error}</WarningLine>}
-  </form>{countryPicker && <CountryPicker selected={countries} toggle={toggleCountry} close={() => setCountryPicker(false)} />}</>
+  </form>{countryPicker && <CountryPicker selected={countries} toggle={toggleCountry} close={() => setCountryPicker(false)} />}
+    {dismiss.confirmation}</>
 }
