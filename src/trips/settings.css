@@ -42,7 +42,17 @@
   display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden;
   border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); font-weight: 700;
 }
-.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-avatar svg { width: 80%; height: 80%; }
+.profile-name { min-width: 0; overflow-wrap: anywhere; }
+.member-profile-line { display: flex; align-items: center; min-width: 0; gap: .55rem; }
+.member-profile-line .account-avatar { width: 36px; height: 36px; }
+.profile-avatar-preview { justify-self: center; }
+.profile-avatar-preview .account-avatar { width: 72px; height: 72px; }
+.portrait-options { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); justify-items: center; }
+.portrait-options .ui-icon-button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: 50%; }
+.portrait-options .account-avatar { width: 38px; height: 38px; }
+.portrait-options .ui-icon-button[aria-pressed=true] { border-color: var(--ink); }
+.portrait-swatch { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); }
 .profile-line { gap: .75rem; }
 .profile-line .account-avatar { width: 52px; height: 52px; }
 .settings-sheet .account-footer label { display: flex; gap: .5rem; flex-direction: row; align-items: center; min-height: 44px; }

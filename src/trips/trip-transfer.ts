@@ -28,7 +28,7 @@ export async function exportTrip(ref: DocumentReference) {
 
 type Write = { ref: DocumentReference; data: DocumentData }
 
-export async function prepareTripImport(user: User, file: File) {
+export async function prepareTripImport(user: User, file: File, profile: { name: string; chosen?: string }) {
   if (!navigator.onLine) throw new Error(offlineHint)
   if (!canCreate(user)) throw new Error('此帳號無法建立行程。')
   let input: unknown
@@ -75,7 +75,7 @@ export async function prepareTripImport(user: User, file: File) {
       }
       if (!hasTrip) {
         createAttempted = true
-        await createTrip(user, { ...details, name: name.trim() }, ref)
+        await createTrip(user, { ...details, name: name.trim() }, profile, ref)
         hasTrip = true
       }
     }

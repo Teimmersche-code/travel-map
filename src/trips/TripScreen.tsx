@@ -18,6 +18,8 @@ import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLin
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
+import { Avatar, useProfileEdit } from './ProfileEditor'
+import { myProfile, tripAvatars, useMemberTrips } from './member-profile'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
@@ -95,6 +97,10 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
 }
 
 function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: User, restoreError?: string }) {
+  const { rows } = useMemberTrips(user.uid)
+  const profile = myProfile(user, rows ?? [trip])
+  const editor = useProfileEdit(user.uid, profile)
+  const avatars = tripAvatars(trip, { uid: user.uid, avatar: profile.avatar })
   const [editing, setEditing] = useState<TripEntry>()
   const [deleted, setDeleted] = useState<number>()
   const [maps, setMaps] = useState(false)
@@ -139,19 +145,22 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
     </GroupCard>
     <GroupCard title={`成員 ${trip.memberUids.length}/3`}>
       <ul className="members">{trip.memberUids.map(uid => {
-        const name = trip.memberNames[uid]
-        const duplicates = trip.memberUids.filter(id => trip.memberNames[id] === name)
+        const nameOf = (id: string) => id === user.uid ? profile.name : trip.memberNames[id]
+        const name = nameOf(uid)
+        const duplicates = trip.memberUids.filter(id => nameOf(id) === name)
         const identifier = duplicates.length > 1 ? '（同名成員 ' + (duplicates.indexOf(uid) + 1) + '）' : ''
-        return <li key={uid}><div><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
+        return <li key={uid}><div className="member-profile-line"><Avatar avatar={avatars.get(uid)!} /><div className="profile-name"><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
           <small>{uid === trip.ownerUid ? '擁有者 · ' : ''}{trip.memberAuth[uid] === 'google' ? 'Google' : '邀請碼'}
-          {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div>
+          {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div></div>
+          {editable && uid === user.uid && editor.button}
           {owner && editable && uid !== user.uid && <MoreMenu label={`成員 ${name} 操作`} inline><button className="danger"
             disabled={action.busy || !online} onClick={() => {
             if (window.confirm('確定移除「' + name + identifier + '」？')) {
-              void action.run(() => removeMember(trip.id, uid), '移除失敗，請重新確認成員名單。')
+              void action.run(() => removeMember(trip, uid), '移除失敗，請重新確認成員名單。')
             }
           }}>移除{networks}</button></MoreMenu>}</li>
       })}</ul>
+      {editor.feedback}
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
     <GroupCard title="離線">

@@ -137,13 +137,26 @@ service cloud.firestore {
         && validCountryAt(countries, 6) && validCountryAt(countries, 7)
         && validCountryAt(countries, 8) && validCountryAt(countries, 9);
     }
+    function avatars(trip) {
+      return trip.get('memberAvatars', {});
+    }
+    function validAvatar(value) {
+      return value is string && value.matches('^p[0-9]{2}-c[0-9]$');
+    }
+    function ownAvatarOnly(old, next, uid) {
+      let prior = avatars(old);
+      let current = avatars(next);
+      return current is map && current.diff(prior).affectedKeys().hasOnly([uid])
+        && (!(uid in current) || validAvatar(current[uid]));
+    }
     function newTrip(t) {
       let uid = request.auth.uid;
       return t.keys().hasOnly(['name', 'startDate', 'endDate', 'timezone', 'countries', 'ownerUid', 'memberUids',
-        'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode', 'offlineRegions', 'status',
+        'memberNames', 'memberAvatars', 'memberAuth', 'memberLastSeen', 'lastJoinCode', 'offlineRegions', 'status',
         'archivedAt', 'photosPurged', 'createdAt', 'updatedAt'])
         && validDetails(t) && (!('countries' in t) || validCountries(t.countries)) && t.ownerUid == uid && t.memberUids == [uid]
         && t.memberNames.keys().hasOnly([uid]) && label(t.memberNames[uid], 60)
+        && ownAvatarOnly({}, t, uid)
         && t.memberAuth.keys().hasOnly([uid]) && t.memberAuth[uid] == 'google'
         && t.memberLastSeen.keys().hasOnly([uid]) && t.memberLastSeen[uid] == request.time
         && t.lastJoinCode == null && t.offlineRegions == [] && t.status == 'active'
@@ -158,10 +171,11 @@ service cloud.firestore {
     function join(tripId, old, next, changed) {
       let uid = request.auth.uid;
       return !member(old) && old.status == 'active'
-        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode'])
+        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen', 'lastJoinCode', 'memberAvatars'])
         && next.memberUids == old.memberUids.concat([uid]) && next.memberUids.size() <= 3
         && next.memberNames.diff(old.memberNames).affectedKeys().hasOnly([uid])
         && label(next.memberNames[uid], 60)
+        && ownAvatarOnly(old, next, uid)
         && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
         && ((provider() == 'anonymous' && next.memberAuth[uid] == 'code')
           || (provider() == 'google.com' && next.memberAuth[uid] == 'google'))
@@ -175,12 +189,13 @@ service cloud.firestore {
     function removeMember(old, next, changed) {
       let removed = old.memberUids.toSet().difference(next.memberUids.toSet());
       return owner(old) && old.status == 'active'
-        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen'])
+        && changed.hasOnly(['memberUids', 'memberNames', 'memberAuth', 'memberLastSeen', 'memberAvatars'])
         && removed.size() == 1 && !(old.ownerUid in removed)
         && next.memberUids.size() == old.memberUids.size() - 1 && next.memberUids[0] == old.ownerUid
         && removedOnly(old.memberNames, next.memberNames, removed)
         && removedOnly(old.memberAuth, next.memberAuth, removed)
-        && removedOnly(old.memberLastSeen, next.memberLastSeen, removed);
+        && removedOnly(old.memberLastSeen, next.memberLastSeen, removed)
+        && removedOnly(avatars(old), avatars(next), avatars(old).keys().toSet().intersection(removed));
     }
     function editMemberTrip(old, next, changed) {
       let uid = request.auth.uid;
@@ -190,6 +205,11 @@ service cloud.firestore {
         || (old.status == 'active' && changed.hasOnly(['memberAuth']) && provider() == 'google.com'
           && next.memberAuth.diff(old.memberAuth).affectedKeys().hasOnly([uid])
           && old.memberAuth[uid] == 'code' && next.memberAuth[uid] == 'google')
+        || (old.status == 'active' && changed.hasOnly(['memberNames', 'memberAvatars'])
+          && next.memberNames.diff(old.memberNames).affectedKeys().hasOnly([uid])
+          && label(next.memberNames[uid], 60)
+          && ownAvatarOnly(old, next, uid)
+          && (!avatars(old).keys().hasAny([uid]) || uid in avatars(next)))
         || (old.status == 'active' && changed.hasOnly(['name', 'startDate', 'endDate', 'timezone', 'countries', 'updatedAt'])
           && validDetails(next) && (!changed.hasAny(['countries']) || validCountries(next.countries)) && next.updatedAt == request.time)
         || (owner(old) && old.status == 'active' && changed.hasOnly(['offlineRegions', 'updatedAt'])

@@ -6,6 +6,8 @@ import { diagnosticsEnabled } from './firebase/diagnostics'
 import { DiagnosticsButton } from './firebase/DiagnosticsPanel'
 import { ActionButton, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from './ui/controls'
 import { getFontSize, setFontSize, subscribeFontSize, type FontSize } from './ui/font-size'
+import { Avatar, useProfileEdit } from './trips/ProfileEditor'
+import { myProfile, useMemberTrips } from './trips/member-profile'
 
 export function useAccount() {
   const [user, setUser] = useState<User | null>()
@@ -61,23 +63,20 @@ export function AccountActions({ user, part = 'both', children, restoreError }: 
   </div>
 }
 
-export function Avatar({ user, name }: { user: User; name?: string }) {
-  const [failed, setFailed] = useState(false)
-  return <span aria-hidden="true" className="account-avatar">{user.photoURL && !failed ?
-    <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> :
-    Array.from(name || user.displayName || user.email || '旅')[0]}</span>
-}
-
 const sizeLabels = { small: '小', standard: '標準', large: '大' }
 export function AccountProfile({ user, restoreError }: { user: User; restoreError?: string }) {
   const fontSize = useSyncExternalStore(subscribeFontSize, getFontSize)
-  const name = user.displayName ?? (user.isAnonymous ? '邀請碼身分' : 'Google 帳號')
+  const { rows } = useMemberTrips(user.uid)
+  const profile = myProfile(user, rows)
+  const editor = useProfileEdit(user.uid, profile)
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
     {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
-    <GroupCard><div className="profile-line"><Avatar user={user} name={name} /><div><strong>{name}</strong>
-      <div className="ui-fine-print">{user.isAnonymous ? '只存在這支手機' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div></div>
+    <GroupCard><div className="profile-line"><Avatar avatar={profile.avatar} /><div className="profile-name"><strong>{profile.name}</strong>
+      <div className="ui-fine-print">{user.isAnonymous ? '只存在這支手機' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div>
+      {!!rows?.length && editor.button}</div>
+      {editor.feedback}
       {user.isAnonymous && <AccountActions user={user} part="sign-in" restoreError={restoreError} />}</GroupCard>
     <GroupCard title="字級（這台裝置）"><div role="group" aria-label="字級" className="font-switch">
       {(Object.keys(sizeLabels) as FontSize[]).map(size => <ActionButton key={size} aria-pressed={size === fontSize}

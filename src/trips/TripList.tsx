@@ -1,11 +1,11 @@
 import { offlineHint, useNetworkMessage, useOnline } from './online'
-import { watchQuery } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
-import { query, where } from 'firebase/firestore'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AccountActions, Avatar } from '../Account'
+import { AccountActions } from '../Account'
 import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
-import { canCreate, createTrip, readTrip, trips, type TripEntry } from './data'
+import { canCreate, createTrip, type TripEntry } from './data'
+import { Avatar } from './ProfileEditor'
+import { myProfile, sortMemberTrips, useMemberTrips } from './member-profile'
 import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
@@ -45,10 +45,6 @@ function TicketCountries({ codes }: { codes: string[] }) {
     </span>
   </span>
 }
-function tripGroup(trip: TripEntry, today: string) {
-  const end = trip.endDate ?? trip.startDate
-  return !end ? 2 : end < today ? 1 : 0
-}
 function offlineMapStatus(trip: TripEntry, installed: Map<string, StoredRegion> | undefined) {
   if (!trip.offlineRegions.length) return '未設定'
   if (!installed) return '無法讀取'
@@ -82,15 +78,11 @@ function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: M
   })}</ul>
 }
 function MembersTrips({ user, restoreError }: { user: User; restoreError?: string }) {
-  const [rows, setRows] = useState<TripEntry[]>()
+  const { rows, error } = useMemberTrips(user.uid)
   const [installed, setInstalled] = useState<Map<string, StoredRegion>>()
-  const [error, setError] = useState(false)
   const online = useOnline()
   const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
-  useEffect(() => watchQuery(query(trips, where('memberUids', 'array-contains', user.uid)), trips.path, snapshot => {
-    setRows(snapshot.docs.map(doc => readTrip(doc.id, doc.data())))
-  }, setError), [user.uid])
   useEffect(() => {
     let current = true
     const refresh = () => { void listStored().then(items => {
@@ -101,12 +93,12 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
     return () => { current = false; stop() }
   }, [])
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
-  const sorted = rows?.slice().sort((a, b) => tripGroup(a, today) - tripGroup(b, today)
-    || (a.startDate ?? a.endDate ?? '').localeCompare(b.startDate ?? b.endDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
+  const sorted = rows && sortMemberTrips(rows, today)
+  const profile = myProfile(user, rows)
   const active = sorted?.filter(trip => trip.status === 'active') ?? []
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
-    const ref = await createTrip(user, details)
+    const ref = await createTrip(user, details, profile)
     location.assign('/trips/' + ref.id + '/settings')
   }} />
   const canAdd = canCreate(user)
@@ -122,7 +114,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   return <InviteEntry trigger={invite => <div className="trip-list-page">
     <div className="trip-list-scroll">
     <TopBar className="page-topbar list-topbar" title={<h1>我的行程</h1>} actions={
-      <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定"><Avatar user={user} name={rows?.[0]?.memberNames[user.uid]} /></a>} />
+      <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定" title={profile.name}><Avatar avatar={profile.avatar} /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="status">正在重新連線…</p>}
@@ -140,7 +132,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
       <TripCards rows={archived} installed={installed} today={today} />
     </details>}
     </div>
-    {canAdd ? <TripImport user={user} online={online}>{(pick, importing) => footer(invite, pick, importing)}</TripImport> : footer(invite)}
+    {canAdd ? <TripImport user={user} online={online} profile={profile}>{(pick, importing) => footer(invite, pick, importing)}</TripImport> : footer(invite)}
   </div>} />
 }
 export function TripList({ user, restoreError }: { user: User | null; restoreError?: string }) {

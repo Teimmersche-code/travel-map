@@ -864,6 +864,8 @@ const firebaseConfig = {
 
   - 🔧 30：新增與編輯行程共用當地時區挑選，支援國家分組、自動帶入與手選保留，依決策 CC 處理無全部時區清單的瀏覽器。行程設定顯示台灣時差，連線查詢顯示中文時區與星期。正式建置、App 132/132、390 px Chrome／Emulator 通過，測試包含半小時、相同時差及夏令時間切換。[行程卡](screenshots/pr7b/fix3-d-timezone-card-390.png) · [挑選](screenshots/pr7b/fix3-d-timezone-picker-390.png) · [多時區](screenshots/pr7b/fix3-d-timezone-multiple-390.png) · [查詢](screenshots/pr7b/fix3-d-timezone-query-390.png)
 
+  - 🔧 31：加入 12 種人像、6 種底色、個人資料窗格與三處一致顯示。個人資料以一批更新未封存行程，建立、匯入及加入沿用我的名字與已選頭像。正式建置、390 px Chrome／Emulator 與 Rules Emulator 41/41 通過，核對批次更新及封存資料保留。[編輯](screenshots/pr7b/fix3-d-profile-edit-390.png) · [人像總覽](screenshots/pr7b/fix3-d-profile-overview-390.png) · [成員](screenshots/pr7b/fix3-d-profile-members-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

@@ -18,8 +18,8 @@ function reason(error: unknown) {
   return error instanceof Error ? error.message : '請重試。'
 }
 
-export function TripImport({ user, online, children }: {
-  user: User; online: boolean; children: (pick: () => void, busy: boolean) => ReactNode
+export function TripImport({ user, online, profile, children }: {
+  user: User; online: boolean; profile: { name: string; chosen?: string }; children: (pick: () => void, busy: boolean) => ReactNode
 }) {
   const input = useRef<HTMLInputElement>(null)
   const action = useAction()
@@ -45,7 +45,7 @@ export function TripImport({ user, online, children }: {
     void action.run(async () => {
       setNotice('')
       const { prepareTripImport } = await import('./trip-transfer')
-      const next = await prepareTripImport(user, file)
+      const next = await prepareTripImport(user, file, profile)
       setJob(next)
       setName(defaultImportName(next.summary.name))
       setCompleted(false)

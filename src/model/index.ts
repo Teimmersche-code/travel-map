@@ -17,6 +17,7 @@ export interface Trip {
   ownerUid: string
   memberUids: string[]
   memberNames: Record<string, string>
+  memberAvatars?: Record<string, string>
   memberAuth: Record<string, MemberAuth>
   memberLastSeen: Record<string, Timestamp>
   lastJoinCode: string | null

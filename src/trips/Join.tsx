@@ -10,6 +10,7 @@ import { inviteText, isStandalone, parseInvitation, type Invitation } from './in
 import { useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
 import { useFormDismiss } from '../ui/form-dismiss'
+import { myProfile, useMemberTrips } from './member-profile'
 
 export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
   const online = useOnline()
@@ -60,7 +61,10 @@ const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面�
 export function Join({ invitation, user, restoreError }: { invitation: Invitation, user: User | null, restoreError?: string }) {
   const online = useOnline()
   const standalone = isStandalone()
-  const [name, setName] = useState(user?.displayName?.slice(0, 60) ?? '')
+  const { rows } = useMemberTrips(user?.uid)
+  const profile = user && myProfile(user, rows)
+  const [editedName, setName] = useState<string>()
+  const name = editedName ?? profile?.name.slice(0, 60) ?? ''
   const [confirmed, setConfirmed] = useState(false)
   const [copied, setCopied] = useState('')
   const [joined, setJoined] = useState(false)
@@ -72,7 +76,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     if (!confirmed || !name.trim() || (!google && !isStandalone())) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
     try {
-      await joinTrip(invitation.tripId, invitation.code, current, name.trim())
+      await joinTrip(invitation.tripId, invitation.code, current, name.trim(), profile?.chosen)
     } catch (reason) {
       // A retried submission may already have reached Firestore.
       const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)

@@ -757,6 +757,59 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.getByRole('button', { name: '現在出發' }).click()
           await page.locator('.route-results .route-meta').getByText(/中歐時間/).waitFor()
           await screenshot('timezone-query')
+          await page.goto(origin + '/trips/' + tripId + '/settings')
+          const editProfile = page.getByRole('button', { name: '編輯個人資料' })
+          await editProfile.click()
+          const editor = page.getByRole('dialog', { name: '編輯個人資料' })
+          const name = editor.getByRole('textbox', { name: '顯示名稱' })
+          assert.equal(await name.inputValue(), '虛構旅人')
+          await editor.getByRole('button', { name: '眼鏡', exact: true }).click()
+          await editor.getByRole('button', { name: '底色 4', exact: true }).click()
+          await name.fill('星港旅伴')
+          await editor.getByRole('heading', { name: '編輯個人資料' }).waitFor()
+          await checkLayout(page, 'profile-edit')
+          await screenshot('profile-edit')
+          await page.evaluate(() => {
+            const people = [...document.querySelectorAll('.portrait-options .account-avatar')]
+            const colors = [...document.querySelectorAll('.portrait-swatch')].map(node => node.style.background)
+            const grid = document.createElement('div')
+            grid.id = 'portrait-overview'
+            grid.style.cssText = 'position:fixed;z-index:5;inset:0;background:var(--paper);display:grid;align-content:center;gap:8px;padding:12px'
+            for (let index = 0; index < people.length; index++) {
+              const row = document.createElement('div')
+              row.style.cssText = 'display:grid;grid-template-columns:repeat(6, 1fr);justify-items:center'
+              for (const color of colors) {
+                const avatar = people[index].cloneNode(true)
+                avatar.style.background = color
+                row.append(avatar)
+              }
+              grid.append(row)
+            }
+            document.querySelector('.profile-editor').closest('dialog').append(grid)
+          })
+          await screenshot('profile-overview')
+          await page.locator('#portrait-overview').evaluate(node => node.remove())
+          await editor.getByRole('button', { name: '儲存', exact: true }).click()
+          await editor.waitFor({ state: 'hidden' })
+          await page.getByText('星港旅伴（你）', { exact: true }).waitFor()
+          const activeAvatar = page.locator('.member-profile-line').filter({ hasText: '星港旅伴（你）' }).locator('[data-avatar]')
+          assert.equal(await activeAvatar.getAttribute('data-avatar'), 'p04-c4')
+          await screenshot('profile-members')
+          await env.withSecurityRulesDisabled(async admin => {
+            const get = id => getDoc(doc(admin.firestore(), 'trips', id))
+            for (const id of [tripId, emptyId]) {
+              const snapshot = await get(id)
+              assert.equal(snapshot.get('memberNames')[uid], '星港旅伴')
+              assert.equal(snapshot.get('memberAvatars')[uid], 'p04-c4')
+            }
+            assert.equal((await get(archiveId)).get('memberNames')[uid], '虛構旅人')
+          })
+          await page.goto(origin + '/settings')
+          await page.locator('.profile-line').getByText('星港旅伴', { exact: true }).waitFor()
+          assert.equal(await page.locator('.profile-line [data-avatar]').getAttribute('data-avatar'), 'p04-c4')
+          await page.goto(origin)
+          await page.locator('.ticket-list a').first().waitFor()
+          assert.equal(await page.locator('.list-topbar [data-avatar]').getAttribute('data-avatar'), 'p04-c4')
         }
       }
       assert.deepEqual(errors, [])
