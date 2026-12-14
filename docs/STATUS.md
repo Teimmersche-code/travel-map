@@ -821,6 +821,34 @@ const firebaseConfig = {
   - 驗證：`npm run build`、`npm test`（125/125）、`npm run test:worker`（20/20）通過。Chrome 加 Auth／Firestore Emulator 跑 `scripts/screenshots-pr7b.mjs --stage=fix3-b`，在 320、375、390 px、iPad 直式 820 × 1180、電腦 1280 × 800 通過，驗證橫向溢出、標記疊放、兩種總覽手勢、未儲存表單及日期批次寫入結果。另跑 `--stage=fix3-a --only=none`，階段 A 與 `scripts/pr7b-fix2-checks.mjs` 的回歸在 320、375、390 px 通過。[28 張截圖](screenshots/pr7b/) 使用虛構資料，390 px 圖為 390 × 844、裝置像素比 3。
   - 📱 實機待測：在 iPhone 主畫面 App 確認檢視、編輯與已封存頂部列等高，長名稱以省略號收尾。新增一天時確認鍵盤跟著焦點開啟，點日期收起鍵盤。iPhone 與 iPad 直放時打開總覽，分別以短清單及可捲動清單驗證短拉回彈、拉到頂後繼續下拉關閉，拖動時列的按下底色解除。實機查看地圖上一般、候選、住宿及選取標記的辨識度。
 
+- 2026-12-14：**PR 7b 修正 3 階段 C**（SPEC v6.7 §7.4、§8.1，design §1.7、§2.6–2.7、§2.11、§2.14、§3、§4.1）。
+  - 🔧 B-1：檢視及已封存行程的名稱都連到行程設定。Chrome 載入正式建置、確認 Service Worker 接管後斷網，兩種行程都能點名稱進設定，再開啟「離線地圖」。
+  - 🔧 B-2：總覽清單的垂直位移達 7 px 才擷取指標、取消按下底色並攔截點按。Chrome 觸控測試在列上移動 3 px 後放開會選取該天並關閉，移動 15 px 後放開則維持原選取。
+  - 🔧 B-3：總覽的長標題換行後各行靠左。截圖 `fix3-c-bfix-overview-390.png`。
+  - 🔧 B-4：空行程編輯時將搜尋與候選的說明分成兩行灰字，檢視與編輯均依 §4.1 移除句號。截圖 `fix3-c-bfix-empty-edit-390.png`。
+  - 🔧 B-5：白卡文字欄聚焦時移除外框，Chrome 已檢查「新增一天」標題欄自動聚焦時的焦點及外框樣式。截圖 `fix3-c-bfix-new-day-390.png`。
+  - 🔧 11：共用搜尋框內有放大鏡及有文字才出現的清除鍵，右側「取消」。可按鍵盤搜尋或建議末列送出。空白時列三種輸入和「改用座標輸入」。截圖 `fix3-c-{input,suggestions}-390.png`。
+  - 🔧 29：搜尋結果和確認位置共用一個畫面。列與編號圖釘連動，多筆先看全部並預選第一筆，單筆直接放大。清單固定兩行，只有選中列展開完整地址、來源與比對連結。正式搜尋與建議共用任務單四層類型對照，依決策 CB 保留同一 OSM 物件一筆，或合併中外名稱、類型、城市皆相同且相距 300 公尺以內的結果。測試涵蓋約 10 公尺的兩個不同名稱，兩筆都保留。返回輸入框與取消微調保留對應的清單、捲動及原搜尋範圍，回歸測試計數無新增搜尋請求。截圖 `fix3-c-{results,third,single,long-name}-390.png`、`fix3-c-results-320.png`、`fix3-c-third-desktop.png`。
+  - 🔧 13：微調面板依內容高度，距離與「改用搜尋或網址」在同一行，取消與完成各佔半寬。新增時完成微調只更新選中列及其地址，重新定位直接儲存。Chrome 以模擬路由核對前者一次 reverse、後者零次。截圖 `fix3-c-{adjust-add,adjust-relocate}-390.png`。
+  - 🔧 25：找不到時提供範圍、改用當地語言的提示、地址入口及 Safari 說明。網址失敗區分定位不到、短網址讀取失敗、沒有地點資訊。能讀到的名稱與地址可接續搜尋或帶入地址表單。截圖 `fix3-c-{missing-scoped,missing,url-no-match,url-short,url-empty}-390.png`。
+  - 🔧 26：Nominatim 使用當地語言、取 `namedetails.name` 與 `extratags`。Google Maps 的 `q` 依內容分流，無法切出街道時先查全文，再以城鎮定位並警告。每次網址最多兩次 Nominatim 查詢。國名依全部 ISO 國碼的繁中顯示名稱及別稱判斷，去除後至少保留三字。中文補名只在按「確認位置」進表單時執行。有 OSM 中文名直接使用，其餘依序查 Wikidata 標籤、匿名以地點名稱查 MyMemory，每個服務各一次、各限 3 秒並使用本機快取。測試涵蓋有 OSM 名稱、Wikidata 成功、逾時後轉用翻譯，以及兩者失敗。截圖 `fix3-c-{town,machine-name}-390.png`。
+  - 🔧 28：行程國家與原地圖範圍在同一請求生效，正式搜尋、地址與建議均有套用。網址解析維持不限國家。「搜尋所有國家」以相同查詢字及原地圖範圍再查，輸入新字恢復行程國家。Worker 檢查最多十個兩字母國碼，前端及 Worker 快取鍵均含新參數。截圖 `fix3-c-worldwide-390.png`。部署時需先更新 Worker，再更新 Hosting。
+  - Photon 公開服務實測：兩個網址各回 HTTP 200。第一次輸出截短，依擁有者指示各重送一次，只擷取名稱與國碼。`lang=default` 回傳 Station（NL）、Station North Arts and Entertainment District（US）、Station South（GB）。指定 AT、DE 的三筆結果均為 Stationstunnel（AT）。App 採用兩個參數。[語言查詢](https://photon.komoot.io/api/?q=station&limit=3&lang=default) · [國家查詢](https://photon.komoot.io/api/?q=station&limit=3&countrycode=at&countrycode=de)
+  - MyMemory 來源語言以 `Intl.Locale('und-' + 國碼).maximize().language` 取當地預設語言，多語國家亦採此規則。以下按語言列出本次執行環境的國碼對照，實際對應取自裝置的 Intl 資料。
+    - af（NA），ak（GH），am（ET），ar（AE、BH、DZ、EG、EH、IQ、JO、KM、KW、LB、LY、MA、MR、OM、PS、QA、SA、SD、SS、SY、TD、TN、YE），az（AZ），bg（BG），bi（VU），bm（ML），bn（BD），bs（BA）。
+    - ca（AD），cs（CZ），da（DK），de（AT、CH、DE、LI），dv（MV），dz（BT），el（CY、GR），en（AG、AI、AQ、AU、BB、BM、BS、BW、BZ、CA、CK、CX、DM、FJ、FK、FM、GB、GD、GG、GI、GM、GS、GU、GY、HM、IE、IM、IO、JE、JM、KI、KN、KY、LC、LR、MH、MP、MS、MW、NF、NG、NR、NU、NZ、PN、SB、SG、SH、SL、SX、SZ、TC、TT、UM、US、VC、VG、VI、ZA、ZM），es（AR、BO、CL、CO、CR、CU、DO、EC、ES、GQ、GT、HN、MX、NI、PA、PE、PR、SV、UY、VE），et（EE）。
+    - fa（AF、IR），fi（FI），fil（PH），fo（FO），fr（BF、BJ、BL、CD、CG、CI、CM、DJ、FR、GA、GF、GN、GP、LU、MC、MF、MQ、MU、NC、PF、PM、RE、SC、TF、TG、WF、YT），gn（PY），ha（NE），he（IL），hi（IN），hr（HR）。
+    - ht（HT），hu（HU），hy（AM），id（ID），is（IS），it（IT、SM、VA），ja（JP），ka（GE），kl（GL），km（KH）。
+    - ko（KP、KR），ky（KG），lo（LA），lt（LT），lv（LV），mg（MG），mk（MK），mn（MN），ms（BN、CC、MY），mt（MT）。
+    - my（MM），nb（NO、SJ），ne（NP），nl（AW、BE、NL、SR），no（BV），pap（BQ、CW），pau（PW），pl（PL），pt（AO、BR、CV、GW、MZ、PT、ST、TL），rn（BI）。
+    - ro（MD、RO），ru（BY、KZ、RU），rw（RW），sg（CF），si（LK），sk（SK），sl（SI），sm（AS、WS），sn（ZW），so（SO）。
+    - sq（AL），sr（ME、RS），st（LS），sv（AX、SE），sw（KE、TZ、UG），tg（TJ），th（TH），ti（ER），tk（TM），tkl（TK）。
+    - to（TO），tpi（PG），tr（TR），tvl（TV），uk（UA），ur（PK），uz（UZ），vi（VN），wo（SN），zh（CN、HK、MO、TW）。
+  - 依據差異：原任務單與 SPEC 的 20 公尺規則歧異，已由擁有者以 v6.7 決策 CB 解決，PR #13「疑問」已標記。依決策 BW，預選及切換結果均不查翻譯。
+  - 驗證：正式建置通過，App 130/130、Worker 21/21。Chrome 搭配 Auth／Firestore Emulator 驗證階段 C 的 320、375、390 px 與電腦 1280 × 800，並以修正 2 的檢查核對橫向溢出及返回時的請求次數。390 px 截圖採 390 × 844、裝置像素比 3。[階段 C 截圖共 21 張](screenshots/pr7b/)
+  - 📱 待實機：iPhone 從主畫面開啟 App，點「新增地點」，確認鍵盤立即出現，三種提示與座標入口在鍵盤上方；用一般及大字級搜尋多筆結果，確認清單可捲、底部按鈕可點，再驗證微調返回。iPhone／iPad 另驗總覽點按與拖曳手感。此階段未部署。
+
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
