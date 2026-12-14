@@ -24,33 +24,40 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
   const invite = parseInvitation(value)
   async function paste() {
     const requestId = ++generation.current
+    setMessage('')
+    try {
+      const text = await navigator.clipboard.readText()
+      if (requestId !== generation.current) return
+      if (!parseInvitation(text)) { setMessage('剪貼簿裡不是邀請連結，請重新複製'); return }
+      setPrefill(text)
+      setEdited(undefined)
+      setMessage('')
+    } catch { if (requestId === generation.current) setMessage('無法讀取剪貼簿，請長按輸入框貼上') }
+  }
+  const close = () => { generation.current++; setOpen(false); setMessage('') }
+  const request = () => {
+    if (!online) { setMessage(offlineHint); return }
     setPrefill('')
     setEdited(undefined)
     setMessage('')
     setOpen(true)
-    try {
-      const text = await navigator.clipboard.readText()
-      if (requestId !== generation.current) return
-      if (!parseInvitation(text)) { setMessage('剪貼簿沒有有效邀請，請手動貼上。'); return }
-      setPrefill(text)
-      setMessage('')
-    } catch { if (requestId === generation.current) setMessage('無法讀取剪貼簿，請手動貼上。') }
   }
-  const close = () => { generation.current++; setOpen(false); setMessage('') }
-  const request = () => online ? void paste() : setMessage(offlineHint)
   return <>
     {trigger ? trigger(request) : <ActionButton className={online ? undefined : 'needs-network'} aria-disabled={!online} onClick={request}>
       我有邀請碼{!online && <small>需要網路</small>}</ActionButton>}
     {!open && message && <WarningLine>{message}</WarningLine>}
     {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
+      generation.current++
       if (invite) location.assign('/join/' + inviteText(invite))
-      else setMessage('請貼上完整邀請連結或邀請碼。')
+      else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
-      <GroupCard rows><label className="ui-field-row"><input aria-label="邀請連結或邀請碼" placeholder="邀請連結或邀請碼"
-        value={value} autoCapitalize="none" spellCheck={false}
-        onChange={event => { setEdited(event.target.value); setMessage('') }} /></label></GroupCard>
-      {message && <WarningLine>{message}</WarningLine>}
+      <GroupCard rows><div className="ui-field-row invite-paste-row">
+        <input aria-label="邀請連結或邀請碼" placeholder="邀請連結或邀請碼"
+          value={value} autoCapitalize="none" spellCheck={false}
+          onChange={event => { generation.current++; setEdited(event.target.value); setMessage('') }} />
+        <ActionButton variant="small" onClick={() => void paste()}>貼上</ActionButton>
+      </div>{message && <WarningLine>{message}</WarningLine>}</GroupCard>
       <ActionButton type="submit" variant="primary">確認邀請</ActionButton>
     </form></BottomSheet>}
     {dismiss.confirmation}

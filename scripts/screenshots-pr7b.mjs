@@ -810,6 +810,40 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.goto(origin)
           await page.locator('.ticket-list a').first().waitFor()
           assert.equal(await page.locator('.list-topbar [data-avatar]').getAttribute('data-avatar'), 'p04-c4')
+          await page.evaluate(() => {
+            window.clipboardCalls = 0
+            window.fixtureClipboard = '虛構的普通文字'
+            Object.defineProperty(navigator.clipboard, 'readText', { value: async () => {
+              window.clipboardCalls++
+              if (window.fixtureClipboard === null) throw new DOMException('Denied', 'NotAllowedError')
+              return window.fixtureClipboard
+            } })
+          })
+          await page.getByLabel('行程列表選單').click()
+          await page.getByRole('button', { name: '我有邀請碼' }).click()
+          const invite = page.getByRole('dialog', { name: '我有邀請碼' })
+          const input = invite.getByRole('textbox', { name: '邀請連結或邀請碼' })
+          await input.waitFor()
+          assert.equal(await page.evaluate(() => window.clipboardCalls), 0)
+          await invite.getByRole('button', { name: '貼上', exact: true }).click()
+          await invite.getByText('剪貼簿裡不是邀請連結，請重新複製').waitFor()
+          assert.equal(await input.inputValue(), '')
+          await checkLayout(page, 'invite-invalid-clipboard')
+          await screenshot('invite-invalid-clipboard')
+          await page.evaluate(() => { window.fixtureClipboard = null })
+          await invite.getByRole('button', { name: '貼上', exact: true }).click()
+          await invite.getByText('無法讀取剪貼簿，請長按輸入框貼上').waitFor()
+          await screenshot('invite-denied-clipboard')
+          await input.fill('無效邀請')
+          assert.equal(await invite.getByRole('alert').count(), 0)
+          await invite.getByRole('button', { name: '確認邀請', exact: true }).click()
+          await invite.getByText('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。').waitFor()
+          await screenshot('invite-invalid-format')
+          await page.evaluate(() => { window.fixtureClipboard = 'fictional-trip/ExampleFixtureCode1234' })
+          await invite.getByRole('button', { name: '貼上', exact: true }).click()
+          await page.waitForFunction(() => document.querySelector('.invite-paste-row input')?.value.startsWith('fictional-trip/'))
+          assert.equal(await invite.getByRole('alert').count(), 0)
+          assert.equal(await page.evaluate(() => window.clipboardCalls), 3)
         }
       }
       assert.deepEqual(errors, [])

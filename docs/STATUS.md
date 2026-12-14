@@ -866,6 +866,8 @@ const firebaseConfig = {
 
   - 🔧 31：加入 12 種人像、6 種底色、個人資料窗格與三處一致顯示。個人資料以一批更新未封存行程，建立、匯入及加入沿用我的名字與已選頭像。正式建置、390 px Chrome／Emulator 與 Rules Emulator 41/41 通過，核對批次更新及封存資料保留。[編輯](screenshots/pr7b/fix3-d-profile-edit-390.png) · [人像總覽](screenshots/pr7b/fix3-d-profile-overview-390.png) · [成員](screenshots/pr7b/fix3-d-profile-members-390.png)
 
+  - 🔧 32（12/15）：邀請窗格開啟時不讀剪貼簿，只有點「貼上」才讀取。Chrome／Emulator 驗證有效邀請可填入、三種提示出現在欄位下方，並在修改或有效貼上後清除。📱 iOS「貼上」泡泡待實機確認。[剪貼簿內容無效](screenshots/pr7b/fix3-d-invite-invalid-clipboard-390.png) · [讀取失敗](screenshots/pr7b/fix3-d-invite-denied-clipboard-390.png) · [確認時格式無效](screenshots/pr7b/fix3-d-invite-invalid-format-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

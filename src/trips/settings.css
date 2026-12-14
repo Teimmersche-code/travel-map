@@ -25,6 +25,8 @@
 .settings-sheet .account-actions { margin: .45rem 0; }
 .account-actions .ui-warning { margin: 0; text-align: start; }
 .sheet .account-popup { color: var(--muted); font-size: var(--text-small); text-decoration: underline; }
+.invite-paste-row > input:first-child:not(:last-child) { flex: 1; min-width: 0; width: auto; }
+.invite-paste-row .ui-button { margin-block: .25rem; flex: none; }
 .account-popup span { white-space: nowrap; }
 .storage-pair { display: flex; justify-content: space-between; align-items: start; gap: .35rem; }
 .sheet .storage-breakdown { display: block; }
