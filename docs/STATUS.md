@@ -862,6 +862,8 @@ const firebaseConfig = {
 
   - 🔧 18：依決策 BN、CD 顯示三類手機資料與估算大小，離線地圖列顯示「在行程設定的離線地圖刪除」。備用登入連結置於主要按鈕下方，字級可即時預覽。正式建置及 Chrome／Emulator 通過，含 320 px 大字一行驗證與模擬 80% 以上用量。[登入](screenshots/pr7b/fix3-d-login-large-320.png) · [大字帳號設定](screenshots/pr7b/fix3-d-account-large-320.png) · [未計算](screenshots/pr7b/fix3-d-account-usage-390.png) · [計算後](screenshots/pr7b/fix3-d-account-usage-calculated-390.png) · [高用量](screenshots/pr7b/fix3-d-account-usage-warning-390.png)
 
+  - 🔧 30：新增與編輯行程共用當地時區挑選，支援國家分組、自動帶入與手選保留，依決策 CC 處理無全部時區清單的瀏覽器。行程設定顯示台灣時差，連線查詢顯示中文時區與星期。正式建置、App 132/132、390 px Chrome／Emulator 通過，測試包含半小時、相同時差及夏令時間切換。[行程卡](screenshots/pr7b/fix3-d-timezone-card-390.png) · [挑選](screenshots/pr7b/fix3-d-timezone-picker-390.png) · [多時區](screenshots/pr7b/fix3-d-timezone-multiple-390.png) · [查詢](screenshots/pr7b/fix3-d-timezone-query-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

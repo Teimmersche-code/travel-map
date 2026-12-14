@@ -81,7 +81,7 @@ async function seed() {
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
       memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) },
-      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C ? ['AT', 'DE', 'FR'] : stage === 'e' ? ['AT', 'DE'] : [],
+      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C ? ['AT', 'DE', 'FR'] : stage === 'e' || fix3D ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
     if (stage === 'e') {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -725,6 +725,38 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.getByRole('button', { name: '重新計算', exact: true }).click()
           await page.getByText(/^雲端空間已用 80%/).waitFor()
           await screenshot('account-usage-warning')
+          await page.goto(origin + '/trips/' + tripId + '/settings')
+          await page.getByText('比台灣慢 6 小時', { exact: true }).waitFor()
+          await screenshot('timezone-card')
+          await page.getByRole('button', { name: '編輯', exact: true }).click()
+          await page.getByRole('button', { name: '選擇當地時區' }).click()
+          const timezone = page.getByRole('dialog', { name: '當地時區' })
+          await timezone.getByRole('heading', { name: '奧地利', exact: true }).waitFor()
+          assert.equal(await timezone.getByRole('heading', { name: '德國', exact: true }).count(), 0)
+          await timezone.getByRole('searchbox').fill('Honolulu')
+          await timezone.getByRole('button', { name: /夏威夷/ }).waitFor()
+          await timezone.getByRole('searchbox').fill('')
+          await screenshot('timezone-picker')
+          await timezone.getByRole('button', { name: '返回行程表單' }).click()
+          await page.evaluate(() => { Intl.supportedValuesOf = undefined })
+          await page.getByRole('button', { name: '選擇當地時區' }).click()
+          await timezone.getByRole('heading', { name: '奧地利', exact: true }).waitFor()
+          assert.equal(await timezone.getByRole('heading', { name: '其他時區' }).count(), 0)
+          await page.goto(origin)
+          await page.getByRole('button', { name: '新增行程', exact: true }).click()
+          await page.getByRole('button', { name: '＋ 新增國家' }).click()
+          const countries = page.getByRole('dialog', { name: '選擇國家' })
+          await countries.getByRole('searchbox').fill('美國')
+          await countries.getByRole('button', { name: '美國 US' }).click()
+          await countries.getByRole('button', { name: '返回行程表單' }).click()
+          await page.getByText('美國有不只一個時區，請選擇').waitFor()
+          await screenshot('timezone-multiple')
+          await page.goto(origin + '/trips/' + tripId)
+          await page.locator('.place-row').filter({ hasText: '流光書屋' }).click()
+          await page.locator('.transport-open').first().click()
+          await page.getByRole('button', { name: '現在出發' }).click()
+          await page.locator('.route-results .route-meta').getByText(/中歐時間/).waitFor()
+          await screenshot('timezone-query')
         }
       }
       assert.deepEqual(errors, [])

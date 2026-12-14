@@ -17,6 +17,7 @@ import { ShellHeader, useAction } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
+import { timezoneDifference, timezoneName } from '../ui/timezone'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
@@ -133,7 +134,8 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
       <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
       <dl><dt>日期</dt><dd>{formatDateRange(trip.startDate, trip.endDate)}</dd>
         {trip.countries.length > 0 && <><dt>國家</dt><dd>{trip.countries.map(code => countryName(code)).join('、')}</dd></>}
-        <dt>備用時區</dt><dd>{trip.timezone}</dd></dl>
+        <dt>當地時區</dt><dd>{timezoneName(trip.timezone)}
+          <small className="settings-timezone-difference">{timezoneDifference(trip.timezone, trip.startDate, trip.endDate)}</small></dd></dl>
     </GroupCard>
     <GroupCard title={`成員 ${trip.memberUids.length}/3`}>
       <ul className="members">{trip.memberUids.map(uid => {

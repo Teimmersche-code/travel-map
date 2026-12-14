@@ -2,6 +2,7 @@ import type { Leg, LegOption, Segment } from '../model/index.ts'
 import { decodePolyline, routeDistance, storePolyline } from './polyline.ts'
 import { isValidSegments } from './segments.ts'
 import { formatDate } from '../ui/date-label.ts'
+import { timezoneName } from '../ui/timezone.ts'
 
 export type QueryBasis = NonNullable<LegOption['queryBasis']>
 export const SEARCH_WINDOW_SECONDS = 7200
@@ -137,11 +138,11 @@ function queryClockText(date: Date, timezone: string) {
 }
 
 export function formatNowQuery(date: Date, timezone: string) {
-  return `依 ${queryClockText(date, timezone)}（${timezone}）查詢`
+  return `依 ${queryClockText(date, timezone)}（${timezoneName(timezone)}）查詢`
 }
 
 export function formatWeekdayQuery(date: string, timezone: string) {
-  return `依 ${formatDate(date)}平日 10:00–12:00 · ${timezone}`
+  return `依 ${formatDate(date)}平日 10:00–12:00 · ${timezoneName(timezone)}`
 }
 
 export function formatNowDepartures(window: QueryWindow, departures: readonly number[], includeQuery = true) {
@@ -151,7 +152,7 @@ export function formatNowDepartures(window: QueryWindow, departures: readonly nu
 
 export function noTransitResults(window: QueryWindow) {
   if (window.basis === 'now') return [
-    `現在起 2 小時內查無班次（依 ${queryClockText(window.start, window.timezone)} 當地時間）。可改按「查詢大眾運輸」看平日白天班次。`,
+    `現在起 2 小時內查無班次（${formatNowQuery(window.start, window.timezone)}）。可改按「查詢大眾運輸」看平日白天班次。`,
   ]
   return [
     '查無大眾運輸路線',

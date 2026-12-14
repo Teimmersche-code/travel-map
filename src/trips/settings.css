@@ -53,6 +53,9 @@
 .font-preview { display: grid; padding: .55rem; }
 .font-preview strong { font-size: var(--text-title); }
 .font-preview small { color: var(--muted); }
+.settings-timezone-difference { display: block; color: var(--muted); font-size: var(--text-small); }
+.sheet .timezone-row, .ui-sheet .timezone-row { text-align: start; width: 100%; justify-content: space-between; }
+.timezone-row small { display: block; color: var(--muted); }
 .settings-sheet .ui-group, .offline-maps .ui-group { padding-block: .3rem; }
 .settings-sheet .ui-group > div, .offline-maps .ui-group > div { padding: .65rem .8rem; }
 .settings-sheet .ui-group > h2 { font-size: var(--text-small); margin: 0 .8rem .25rem; }

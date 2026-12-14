@@ -92,10 +92,10 @@ test('shows distinct no-results guidance and includes the local date and time zo
   const now = queryWindow('now', 'Europe/Vienna', time)
   const weekday = queryWindow('weekdayDaytime', 'Europe/Vienna', time)
   assert.deepEqual(noTransitResults(now), [
-    '現在起 2 小時內查無班次（依 12/3（四） 00:05 當地時間）。可改按「查詢大眾運輸」看平日白天班次。',
+    '現在起 2 小時內查無班次（依 12/3（四） 00:05（中歐時間）查詢）。可改按「查詢大眾運輸」看平日白天班次。',
   ])
   assert.match(noTransitResults(weekday).join(' '), /步行 15 分內可能沒有車站/)
-  assert.equal(formatWeekdayQuery(weekday.date, weekday.timezone), '依 12/4（五）平日 10:00–12:00 · Europe/Vienna')
+  assert.equal(formatWeekdayQuery(weekday.date, weekday.timezone), '依 12/4（五）平日 10:00–12:00 · 中歐時間')
 })
 
 function journey(displayName, minute, duration, patch = {}) {
@@ -165,7 +165,7 @@ test('uses scheduled times for planning and realtime departures for the current 
   assert.equal(groupJourneys([delayed], planned)[0].representative.durationMin, 14)
   assert.deepEqual(groupJourneys([delayed], now), [])
   assert.equal(formatNowDepartures(now, groupJourneys([journey('22', 25, 10)], now)[0].representative.departures),
-    '依 3/29（一） 10:00（Europe/Vienna）查詢 · 接下來 10:25 出發')
+    '依 3/29（一） 10:00（中歐時間）查詢 · 接下來 10:25 出發')
 })
 
 test('counts distinct trips with identical times while deduplicating a repeated trip', () => {
@@ -242,6 +242,6 @@ test('breaks equal variant medians by departure count and then earliest departur
   const [option] = groupJourneys([connect(5, '4'), connect(15, '5'), connect(50, '5'), connect(10, '6'), connect(45, '6')], now)
   assert.equal(option.representative.segments[1].line, '6')
   assert.deepEqual(option.variants.map(variant => variant.segments[1].line), ['5', '4'])
-  assert.equal(formatNowDepartures(now, option.representative.departures), '依 3/29（一） 10:00（Europe/Vienna）查詢 · 接下來 10:10、10:45 出發')
-  assert.equal(formatNowDepartures(now, option.variants[0].departures), '依 3/29（一） 10:00（Europe/Vienna）查詢 · 接下來 10:15、10:50 出發')
+  assert.equal(formatNowDepartures(now, option.representative.departures), '依 3/29（一） 10:00（中歐時間）查詢 · 接下來 10:10、10:45 出發')
+  assert.equal(formatNowDepartures(now, option.variants[0].departures), '依 3/29（一） 10:00（中歐時間）查詢 · 接下來 10:15、10:50 出發')
 })
