@@ -27,7 +27,9 @@ export async function verifyFix3C({ page, context, origin, tripId, emptyId, scre
     assert.equal(params.get('extratags'), '1')
     assert.equal(params.has('accept-language'), false)
     const empty = q.startsWith('Missing') || q.includes('Rue Inconnue') || q.startsWith('不明')
-    return route.fulfill({ json: empty ? [] : geo })
+    const town = { ...geo[0], name: 'Port Fictif', namedetails: { name: 'Port Fictif' },
+      category: 'place', type: 'town', display_name: 'Port Fictif, France' }
+    return route.fulfill({ json: empty ? [] : q === '01000 Port Fictif, France' ? [town] : geo })
   })
   await context.route('**/nominatim/reverse?**', route => {
     calls.reverse++
@@ -85,6 +87,8 @@ export async function verifyFix3C({ page, context, origin, tripId, emptyId, scre
   await button('圖釘 3 · Marché des Lanternes').click()
   assert.equal(await results.nth(2).getAttribute('aria-pressed'), 'true')
   await check('third')
+  await results.nth(3).click()
+  await check('long-name')
   await button('看全部').click()
   await button('搜尋所有國家').click()
   await page.getByText('所有國家', { exact: true }).waitFor()

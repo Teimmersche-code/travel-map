@@ -21,9 +21,10 @@ function viewport(map?: Map): MapView | undefined {
     bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()] }
 }
 
-function Attribution({ photon = false }: { photon?: boolean }) {
+function Attribution({ photon = false, nominatim = !photon }: { photon?: boolean; nominatim?: boolean }) {
   return <small className="search-attribution">
-    <a href={photon ? 'https://photon.komoot.io/' : 'https://nominatim.org/'} target="_blank" rel="noreferrer">{photon ? 'Photon（komoot）' : 'Nominatim'}</a> · {' '}
+    {photon && <><a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon（komoot）</a> · </>}
+    {nominatim && <><a href="https://nominatim.org/" target="_blank" rel="noreferrer">Nominatim</a> · </>}
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
   </small>
 }
@@ -86,7 +87,12 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
   const stage = adjusting ? 'adjust' : pin ? 'confirm' : 'search'
   useLayoutEffect(() => { stageChanged(stage) }, [stage, stageChanged])
   useLayoutEffect(() => {
-    if (stage === 'confirm' && list.current?.parentElement) list.current.parentElement.scrollTop = resultScroll.current
+    if (stage !== 'confirm') return
+    const frame = requestAnimationFrame(() => {
+      const scroller = list.current?.parentElement
+      if (scroller) scroller.scrollTop = resultScroll.current
+    })
+    return () => cancelAnimationFrame(frame)
   }, [stage])
   useLayoutEffect(() => {
     if (stage !== 'search' || !restored || !searchSnapshot.current) return
@@ -367,8 +373,8 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
         </li>)}</ul>
         {expandScope && <ActionButton className="ui-text all-countries" disabled={busy} onClick={() => search(true)}>搜尋所有國家</ActionButton>}
       </div>
-      {(formal || pin.source === 'Photon 建議' || pin.precision === '區域' || pin.source.includes('地址定位') || pin.adjusted) &&
-        <Attribution photon={pin.source === 'Photon 建議' && !pin.adjusted} />}
+      {(pin.geocoder || pin.adjusted) &&
+        <Attribution photon={pin.geocoder === 'Photon'} nominatim={pin.geocoder === 'Nominatim' || pin.adjusted} />}
       {error && <WarningLine>{error}</WarningLine>}
       <div className="location-actions">
         <ActionButton disabled={busy || !map} onClick={() => {

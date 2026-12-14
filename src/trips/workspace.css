@@ -260,6 +260,7 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .see-all-pins { position: absolute; right: .65rem; top: .65rem; z-index: 2; }
 .search-failure { display: grid; gap: .6rem; align-content: start; }
 .search-failure .ui-top-bar-title, .result-heading .ui-top-bar-title { justify-self: stretch; text-align: start; }
+.search-failure .ui-top-bar, .location-confirm .result-heading { grid-template-columns: 44px minmax(0, 1fr); }
 .trip-workspace .adjustment-origin { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .trip-panel button.route-option-toggle { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; border: 0; padding-inline: 0; text-align: start; }
 .route-primary-badge, .route-slower { background: var(--sand); color: var(--ink); border-radius: .4rem; padding: .12rem .4rem; }

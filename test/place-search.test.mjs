@@ -49,7 +49,7 @@ test('expanded coordinates avoid lookup, address failure falls back once, names 
 })
 
 test('results dedupe by OSM id or distance, and Photon ranking keeps order inside groups', () => {
-  assert.deepEqual(distinctResults([hit, { ...hit, name: 'near', lat: hit.lat + 0.0001 },
+  assert.deepEqual(distinctResults([hit, { ...hit, name: 'near', lat: hit.lat + 10 / 111195 },
     { ...hit, name: 'way', osm: 'W10', lat: hit.lat + 0.001 }, { ...hit, osm: 'W10', lat: hit.lat + 1 }])
     .map(place => place.name), ['Fixture', 'near', 'way'])
   const items = ['boundary', 'railway', 'historic', 'highway', 'other', 'tourism', 'place'].map(osm_key => ({
@@ -82,6 +82,14 @@ test('ambiguous non-German address tries full text then town and protects short 
   for (const name of ['西班牙廣場', '英國花園']) assert.equal(withoutCountry(name), name)
   assert.equal(withoutCountry('南韓紙帆車站'), '紙帆車站')
   assert.equal(withoutCountry('紙帆車站，日本'), '紙帆車站')
+})
+
+test('keeps readable place information when a full URL lacks coordinates', async () => {
+  let details
+  const result = await locateGoogle('https://www.google.com/maps/place/Paper+Hall,+Fixture+Lane', undefined, signal,
+    () => assert.fail('Unexpected geocoder request'), undefined, value => { details = value })
+  assert.equal(result, undefined)
+  assert.deepEqual(details, { name: 'Paper Hall', address: 'Fixture Lane' })
 })
 
 test('OSM names skip both services and a Wikidata label skips translation', async t => {

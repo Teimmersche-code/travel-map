@@ -47,11 +47,15 @@ export function parseMapsPlace(input: string) {
   const lat = Number(coords[1])
   const lng = Number(coords[2])
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return
+  const details = mapsPlaceDetails(url)
+  return { lat, lng, ...details, precision: place ? 'place' : 'center' }
+}
+
+export function mapsPlaceDetails(url: URL) {
   const encodedName = url.pathname.match(/\/place\/([^/]+)/)?.[1] ?? ''
   let name = ''
   try { name = decodeURIComponent(encodedName.replaceAll('+', ' ')) } catch { /* Coordinates remain usable. */ }
-  const details = splitFullPlace(name)
-  return { lat, lng, ...details, precision: place ? 'place' : 'center' }
+  return splitFullPlace(name)
 }
 
 const queryCoordinates = /^([+-]?\d+(?:\.\d+)?),\s*([+-]?\d+(?:\.\d+)?)$/

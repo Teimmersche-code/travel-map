@@ -1,4 +1,4 @@
-import { distanceMeters, fullMapsUrl, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
+import { distanceMeters, fullMapsUrl, mapsPlaceDetails, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
   type Coordinates } from './google-maps.ts'
 import { typeName } from './place-types.ts'
 
@@ -12,6 +12,7 @@ export type LocationResult = Coordinates & {
   name: string, chinese?: string, address: string, source: Source,
   type?: string, precision?: Precision, osm?: string, adjusted?: boolean,
   city?: string, country?: string, wikidata?: string, translationName?: string, machineTranslated?: boolean,
+  geocoder?: 'Nominatim' | 'Photon',
 }
 type Names = Record<string, string | undefined>
 type GeoResult = {
@@ -43,9 +44,13 @@ function addressPrecision(place: GeoResult): Precision {
 
 export function distinctResults(results: LocationResult[]) {
   const distinct: LocationResult[] = []
+  const seenOsm = new Set<string>()
   for (const result of results) {
-    if (distinct.some(other => result.osm && result.osm === other.osm ||
-      result.name === other.name && result.chinese === other.chinese && result.type === other.type &&
+    if (result.osm) {
+      if (seenOsm.has(result.osm)) continue
+      seenOsm.add(result.osm)
+    }
+    if (distinct.some(other => result.name === other.name && result.chinese === other.chinese && result.type === other.type &&
       result.city === other.city && distanceMeters(result, other) <= 300)) continue
     distinct.push(result)
     if (distinct.length === 5) break
@@ -102,7 +107,7 @@ export async function searchPlaces(text: string, view: MapView | undefined, sign
     const localName = row.namedetails?.name || row.name
     const address = row.address
     return {
-      ...point, source, name: localName || row.display_name?.split(',')[0] || '地點', translationName: localName,
+      ...point, source, geocoder: 'Nominatim' as const, name: localName || row.display_name?.split(',')[0] || '地點', translationName: localName,
       city: address?.city || address?.town || address?.village || address?.municipality || address?.county || address?.state,
       country: address?.country_code?.toUpperCase(), wikidata: row.extratags?.wikidata,
       chinese: await chineseName(row.namedetails), address: row.display_name ?? '',
@@ -152,7 +157,7 @@ export async function photonPlaces(text: string, view: MapView | undefined, sign
     const address = [[props.street, props.housenumber].filter(Boolean).join(' '), props.postcode, props.city ?? props.district, props.country]
       .filter(Boolean).join(', ')
     return {
-      ...point, name: props.name || props.street || address || '地點', source: 'Photon 建議' as const, address,
+      ...point, name: props.name || props.street || address || '地點', source: 'Photon 建議' as const, geocoder: 'Photon' as const, address,
       translationName: props.name, city: props.city || props.district || props.county || props.state,
       country: props.countrycode?.toUpperCase(), wikidata: props.extra?.wikidata,
       type: typeName(props.osm_key, props.osm_value), chinese: await chineseName({ ...props.extra,
@@ -179,6 +184,7 @@ export async function locateGoogle(value: string, view: MapView | undefined, sig
       const response = await fetch(worker + '/resolve?url=' + encodeURIComponent(value), { signal })
       if (!response.ok) throw new Error('shortlink')
       url = fullMapsUrl(await response.text())
+      if (!url) throw new Error('shortlink')
     } catch {
       signal.throwIfAborted()
       throw new Error('shortlink')
@@ -189,7 +195,11 @@ export async function locateGoogle(value: string, view: MapView | undefined, sig
   if (point) return { ...point, address: point.address ?? '', source: 'Google Maps 網址',
     precision: point.precision === 'center' ? '地圖中心' : undefined }
   const query = parseMapsQuery(url)
-  if (!query) return
+  if (!query) {
+    const details = mapsPlaceDetails(url)
+    if (details.name || details.address) readDetails?.(details)
+    return
+  }
   if (query.kind === 'coordinates') return { lat: query.lat, lng: query.lng, name: '', address: '', source: 'Google Maps 網址' }
   readDetails?.({ name: query.name, address: query.address ?? query.townQuery })
   if (query.address) {

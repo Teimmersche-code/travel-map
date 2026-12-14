@@ -6,10 +6,14 @@ export async function checkLayout(page, name) {
     const containers = 'html,body,#root,.sheet,.trip-workspace,.trip-panel,.trip-panel-scroll,.trip-panel-footer,' +
       '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.place-form,.place-field-grid,' +
       '.trip-header,.day-tabs,.day-middle,.day-overview-row,.day-editor form,.day-calendar,.day-calendar-grid,.day-palette-colors,' +
+      '.location-input,.search-results,.location-confirm,.location-scroll,.location-actions,.search-failure,.coordinates-entry form,' +
       '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row'
     const visible = [...document.querySelectorAll(containers)].filter(element => element.clientWidth > 0)
     const overflow = visible.filter(element => element.scrollWidth > element.clientWidth)
-      .map(element => `${element.tagName}.${element.className}: ${element.scrollWidth} > ${element.clientWidth}`)
+      .map(element => ({
+        container: element.className, width: element.clientWidth, scroll: element.scrollWidth,
+        children: [...element.children].map(child => [child.tagName, child.className, child.clientWidth, child.scrollWidth]),
+      }))
     for (const row of document.querySelectorAll('.date-time-row')) {
       const { left, right } = row.getBoundingClientRect()
       const input = row.querySelector('input').getBoundingClientRect()
@@ -153,7 +157,7 @@ async function checkPicker(page, context, button, screenshot) {
   await checkBottom(page.locator('.trip-panel'))
   await checkLayout(page, 'location input')
   await screenshot('location-input')
-  await checkKeyboard(page, search, button('搜尋'))
+  await checkKeyboard(page, search, button('取消'))
   await search.fill('Stern')
   await rows.last().filter({ hasText: '沒看到？看完整搜尋結果' }).waitFor()
   const suggestions = await rows.allTextContents()
@@ -164,18 +168,17 @@ async function checkPicker(page, context, button, screenshot) {
   await button('確認位置').waitFor()
   await back(suggestions, suggestionsScroll, suggestionCalls)
 
-  await button('搜尋').click()
-  await rows.last().filter({ hasText: geo[4].display_name }).waitFor({ state: 'attached' })
+  await search.press('Enter')
+  await page.locator('.location-confirm .result-select').nth(4).waitFor()
   const results = await rows.allTextContents()
   assert.equal(results.length, 5)
   const initialViewbox = viewboxes.at(-1)
   assert.ok(initialViewbox, 'The fixture map must provide a search bias')
-  await panel.evaluate(element => { element.scrollTop = 60 })
-  await rows.nth(3).scrollIntoViewIfNeeded()
-  const resultScroll = await scroll()
-  assert.ok(resultScroll > 0, 'The fixture results must be scrolled before confirmation')
   await screenshot('search-results')
   await rows.nth(3).click()
+  const scroller = page.locator('.location-scroll')
+  const resultScroll = await scroller.evaluate(el => el.scrollTop)
+  const beforeAdjust = { ...requests }
   await button('確認位置').waitFor()
   await screenshot('location-confirm')
   await button('微調位置').click()
@@ -185,23 +188,31 @@ async function checkPicker(page, context, button, screenshot) {
   await screenshot('location-adjust')
   await button('取消').click()
   await button('確認位置').waitFor()
+  assert.deepEqual(await rows.allTextContents(), results)
+  assert.equal(await rows.nth(3).getAttribute('aria-pressed'), 'true')
+  await page.waitForFunction(offset => document.querySelector('.location-scroll')?.scrollTop === offset, resultScroll)
   await clearCache()
-  await back(results, resultScroll, { ...requests })
+  await back(suggestions, suggestionsScroll, beforeAdjust)
   await checkLayout(page, 'restored search')
   await screenshot('search-return')
-  await button('搜尋').click()
-  await rows.last().filter({ hasText: geo[4].display_name }).waitFor({ state: 'attached' })
+  await search.press('Enter')
+  await page.locator('.location-confirm .result-select').nth(4).waitFor()
   assert.equal(viewboxes.at(-1), initialViewbox, 'An explicit second search must use the original map bounds')
   assert.deepEqual(await rows.allTextContents(), results)
+  await button('返回搜尋').click()
 
   await search.fill('No matching name')
-  await button('搜尋').click()
+  await search.press('Enter')
   await button('用地址建立').click()
   await search.fill('星港測試街 12')
-  await button('定位地址').click()
+  await search.press('Enter')
   await button('確認位置').waitFor()
   await clearCache()
-  await back(results, 0, { ...requests })
+  const beforeReturn = { ...requests }
+  await button('返回搜尋').click()
+  await search.waitFor()
+  await page.waitForTimeout(350)
+  assert.deepEqual(requests, beforeReturn)
   assert.equal(await search.inputValue(), '星港測試街 12')
   await button('取消').click()
   await button('取消').click()
