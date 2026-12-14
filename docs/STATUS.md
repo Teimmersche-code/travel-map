@@ -868,6 +868,8 @@ const firebaseConfig = {
 
   - 🔧 32（12/15）：邀請窗格開啟時不讀剪貼簿，只有點「貼上」才讀取。Chrome／Emulator 驗證有效邀請可填入、三種提示出現在欄位下方，並在修改或有效貼上後清除。📱 iOS「貼上」泡泡待實機確認。[剪貼簿內容無效](screenshots/pr7b/fix3-d-invite-invalid-clipboard-390.png) · [讀取失敗](screenshots/pr7b/fix3-d-invite-denied-clipboard-390.png) · [確認時格式無效](screenshots/pr7b/fix3-d-invite-invalid-format-390.png)
 
+  - 清理（12/15）：移除設計試作資料夾、3 支試作腳本及專用忽略項目，確認建置與測試沒有引用，保留 23 張試作截圖。[設計試作截圖](screenshots/design-trials/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
