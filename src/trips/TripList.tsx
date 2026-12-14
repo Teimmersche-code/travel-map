@@ -110,17 +110,19 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
     location.assign('/trips/' + ref.id + '/settings')
   }} />
   const canAdd = canCreate(user)
-  const header = (invite: () => void, pick?: () => void, importing?: boolean) => <TopBar className="page-topbar list-topbar"
-    title={<h1>我的行程</h1>} actions={<div className="list-actions">
-      <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定"><Avatar user={user} name={rows?.[0]?.memberNames[user.uid]} /></a>
-      <MoreMenu label="行程列表選單">
+  const footer = (invite: () => void, pick?: () => void, importing?: boolean) => <footer className="trip-list-footer">
+      {canAdd && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
+        onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>}
+      <MoreMenu label="行程列表選單" upwards>
         {pick && <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={importing}
           onClick={pick}>匯入行程{!online && <small>需要網路</small>}</button>}
         <button className={!online ? 'needs-network' : ''} aria-disabled={!online}
           onClick={invite}>我有邀請碼{!online && <small>需要網路</small>}</button>
-      </MoreMenu></div>} />
-  return <InviteEntry trigger={invite => <>
-    {canAdd ? <TripImport user={user} online={online}>{(pick, importing) => header(invite, pick, importing)}</TripImport> : header(invite)}
+      </MoreMenu></footer>
+  return <InviteEntry trigger={invite => <div className="trip-list-page">
+    <div className="trip-list-scroll">
+    <TopBar className="page-topbar list-topbar" title={<h1>我的行程</h1>} actions={
+      <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定"><Avatar user={user} name={rows?.[0]?.memberNames[user.uid]} /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="status">正在重新連線…</p>}
@@ -134,12 +136,12 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
           我有邀請碼{!online && <small>需要網路</small>}
         </ActionButton>
       </div>}
-    {canAdd && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
-      onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>}
     {archived.length > 0 && <details className="archived-trips"><summary>已封存（{archived.length}）</summary>
       <TripCards rows={archived} installed={installed} today={today} />
     </details>}
-  </>} />
+    </div>
+    {canAdd ? <TripImport user={user} online={online}>{(pick, importing) => footer(invite, pick, importing)}</TripImport> : footer(invite)}
+  </div>} />
 }
 export function TripList({ user, restoreError }: { user: User | null; restoreError?: string }) {
   return user ? <MembersTrips key={user.uid} user={user} restoreError={restoreError} /> : <div className="login-page">

@@ -11,6 +11,7 @@ import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
+import { checkLayout } from './pr7b-fix2-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
@@ -34,7 +35,8 @@ const fix3B = stage === 'fix3-b'
 const bfix = stage === 'fix3-c-bfix'
 const cfix = stage === 'fix3-d-cfix'
 const fix3C = stage === 'fix3-c' || cfix
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C
+const fix3D = stage === 'fix3-d'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -633,6 +635,28 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix3D) {
+      for (const [role, identity] of [['owner', auth], ['guest', guest]]) {
+        await signIn(page, identity)
+        await page.goto(origin)
+        await page.locator('.ticket-list a').first().waitFor()
+        const menu = page.getByLabel('行程列表選單')
+        assert.equal(await page.getByRole('button', { name: '新增行程' }).count(), role === 'owner' ? 1 : 0)
+        await checkLayout(page, 'list-' + role)
+        await screenshot('list-' + role)
+        await menu.click()
+        const popup = page.locator('.trip-list-footer .ui-menu')
+        await popup.waitFor()
+        const rect = await popup.boundingBox()
+        assert.ok(rect.y + rect.height <= (await menu.boundingBox()).y)
+        assert.equal(await popup.getByRole('button', { name: '匯入行程' }).count(), role === 'owner' ? 1 : 0)
+        if (role === 'owner') await screenshot('list-menu')
+        await page.getByRole('heading', { name: '我的行程' }).click()
+        assert.equal(await popup.isVisible(), false)
+      }
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix3C) {
       await signIn(page)
       await verifyFix3C({ page, context, origin, tripId, emptyId, screenshot })
