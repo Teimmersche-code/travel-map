@@ -10,6 +10,7 @@ import { encodePolyline } from '../src/legs/polyline.ts'
 import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
+import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
@@ -31,7 +32,8 @@ const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
 const fix3A = stage === 'fix3-a'
 const fix3B = stage === 'fix3-b'
 const bfix = stage === 'fix3-c-bfix'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix
+const fix3C = stage === 'fix3-c'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -69,7 +71,7 @@ async function seed() {
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
       memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) },
-      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : stage === 'e' ? ['AT', 'DE'] : [],
+      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C ? ['AT', 'DE', 'FR'] : stage === 'e' ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
     if (stage === 'e') {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -459,7 +461,7 @@ async function verifyRotation(page, screenshot) {
   assert.equal((await panel.boundingBox()).width, 340)
   await screenshot('search-sidebar')
   await search.fill('https://www.google.com/maps/@47.8002,13.0462,17z')
-  await open('搜尋')
+  await search.press('Enter')
   await page.getByRole('button', { name: '確認位置', exact: true }).waitFor()
   assert.equal((await map.boundingBox()).height, 900)
   await page.waitForTimeout(450)
@@ -573,7 +575,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+      fix3B || fix3C ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
     reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
@@ -587,6 +589,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   page.on('pageerror', error => errors.push(error.message))
   const screenshot = async name => {
     const filename = `${stage}-${name}-${device}.png`
+    if (fix3C && !(device === '390' || device === '320' && name === 'results' || device === 'desktop' && name === 'third')) return
     if (stage === 'fix2' && (fix2Width === 375 || fix2Width === 320 && !['trip-create', 'day-create', 'place-form', 'lodging-form'].includes(name))) return
     if (fix3A && !(fix2Width === 390 && ['trip-list', 'trip-create', 'place-form', 'lodging-form', 'discard', 'status-bar',
       'diagnostics-off', 'diagnostics-on', 'place-detail'].includes(name) || fix2Width === 320 &&
@@ -628,6 +631,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix3C) {
+      await signIn(page)
+      await verifyFix3C({ page, context, origin, tripId, emptyId, screenshot })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (bfix) {
       await signIn(page)
       const go = id => page.goto(origin + '/trips/' + id)
@@ -931,7 +940,7 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+  const devices = fix3C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)

@@ -19,8 +19,9 @@ const examples: Record<Place['category'], [string, string, string]> = {
   other: ['開放時段', '費用或免費入場', '要記得的事'],
 }
 
-export function PlaceForm({ initial, days, save, cancel, editing = false }: {
+export function PlaceForm({ initial, days, save, cancel, editing = false, machineTranslated }: {
   initial: PlaceFields, days: DayEntry[], save: (fields: PlaceFields, original: PlaceFields) => Promise<void>, cancel: () => void, editing?: boolean,
+  machineTranslated?: boolean,
 }) {
   const [original] = useState<PlaceFields>(() => ({
     name: initial.name, lat: initial.lat, lng: initial.lng, category: initial.category, dayId: initial.dayId, order: initial.order,
@@ -62,7 +63,9 @@ export function PlaceForm({ initial, days, save, cancel, editing = false }: {
     <FormTopBar title={editing ? '編輯地點' : '新增地點'} cancel={() => { if (!saving) dismiss.request(cancel) }}
       submit={editing ? '儲存' : '新增'} disabled={saving || !fields.name.trim()} />
     <GroupCard rows><label className="ui-field-row"><input aria-label="名稱" placeholder="名稱" required maxLength={200}
-      value={fields.name} onChange={event => change('name', event.target.value)} /></label></GroupCard>
+      value={fields.name} onChange={event => change('name', event.target.value)} /></label>
+      {machineTranslated && fields.name === original.name && <small className="ui-field-note ui-fine-print">中文為機器翻譯</small>}
+    </GroupCard>
     <div className="choice-tags" role="group" aria-label="分類">{(Object.keys(categoryLabels) as Place['category'][]).map(value =>
       <ActionButton key={value} aria-pressed={fields.category === value} onClick={() => change('category', value)}>{categoryLabels[value]}</ActionButton>)}</div>
     <GroupCard rows>

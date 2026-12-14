@@ -401,9 +401,9 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
           lat: location.lat, lng: location.lng, category: 'sight', dayId: selected?.id ?? null,
           order: 0, plannedTime: null, stayMinutes: null, hours: '', price: '', note: '',
           links: [], checkInDate: null, checkOutDate: null,
-        }} save={saveNew} cancel={closeEditor} /> : mode !== 'add' && !place ?
+        }} machineTranslated={location.machineTranslated} save={saveNew} cancel={closeEditor} /> : mode !== 'add' && !place ?
           <button onClick={closeEditor}>返回地點清單</button> : <Suspense fallback={<p>正在開啟地點搜尋…</p>}>
-          <LocationPicker map={map} online={online} stageChanged={setPickerStage} relocate={mode === 'relocate' ? place : undefined} confirm={point => {
+          <LocationPicker map={map} online={online} countries={trip.countries} stageChanged={setPickerStage} relocate={mode === 'relocate' ? place : undefined} confirm={point => {
             if (mode !== 'relocate' || !place) { setLocation(point); return }
             saveRelocation(place, point)
           }} cancel={closeEditor} />
