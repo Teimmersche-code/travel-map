@@ -36,7 +36,7 @@
 .storage-usage-row dd { margin: 0; text-align: end; white-space: nowrap; }
 .storage-usage-row small, .cloud-usage small { display: block; color: var(--muted); font-size: var(--text-small); }
 .storage-usage-row small { white-space: nowrap; }
-.cloud-usage summary { width: 100%; position: relative; padding-right: 1.25rem; list-style: none; }
+.cloud-usage summary { box-sizing: border-box; width: 100%; position: relative; padding-right: 1.25rem; list-style: none; }
 .cloud-usage summary::after { content: "›"; position: absolute; right: .3rem; top: .2rem; }
 .cloud-usage[open] summary::after { transform: rotate(90deg); }
 .cloud-warning { color: #895318; font-size: var(--text-small); }
