@@ -89,6 +89,7 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
           if (selected === code) setSelected('')
         }, '撤銷失敗，請重試。')}>撤銷{!online && <small>需要網路</small>}</button></MoreMenu>
     </li>)}</ul>
+    <p className="ui-fine-print">每個邀請連結只供一人使用，7 天內有效；對方加入後會自動從清單移除。</p>
   </div>
 }
 
@@ -151,7 +152,6 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
       })}</ul>
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
-    {owner && <p className="ui-fine-print">每個邀請連結只供一人使用，7 天內有效；對方加入後會自動從清單移除。</p>}
     <GroupCard title="離線">
       <button className="settings-row" onClick={() => setMaps(true)}>離線地圖</button>
       <button {...networkProps} onClick={() => online ? setPrepare(true) : action.setError(offlineHint)}>準備離線{networks}</button>

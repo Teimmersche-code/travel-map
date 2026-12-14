@@ -858,6 +858,8 @@ const firebaseConfig = {
 
   - 🔧 17：邀請列顯示建立日期與到期時分，清單隱藏到期項目。連網擁有者開啟未封存行程設定時清理到期邀請。正式建置與 390 px Chrome／Emulator 驗證通過，核對有效邀請仍在、到期文件已刪除及旅伴畫面的權限。[擁有者](screenshots/pr7b/fix3-d-settings-owner-390.png) · [旅伴](screenshots/pr7b/fix3-d-settings-guest-390.png) · [已封存](screenshots/pr7b/fix3-d-settings-archived-390.png)
 
+  - D-1、D-2：底部「⋯」與右上頭像同為 44 × 44 px 圓框。邀請說明只在擁有者的未封存行程顯示。正式建置與 390 px Chrome／Emulator 驗證通過。[擁有者](screenshots/pr7b/fix3-d-list-more-390.png) · [旅伴](screenshots/pr7b/fix3-d-list-more-guest-390.png) · [已封存](screenshots/pr7b/fix3-d-settings-archived-390.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

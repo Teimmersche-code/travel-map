@@ -648,9 +648,15 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
         await page.goto(origin)
         await page.locator('.ticket-list a').first().waitFor()
         const menu = page.getByLabel('行程列表選單')
+        const buttonStyle = element => {
+          const css = getComputedStyle(element)
+          return [css.width, css.height, css.borderWidth, css.borderColor, css.borderRadius]
+        }
+        assert.deepEqual(await menu.evaluate(buttonStyle), await page.locator('.list-topbar .account-avatar').evaluate(buttonStyle))
         assert.equal(await page.getByRole('button', { name: '新增行程' }).count(), role === 'owner' ? 1 : 0)
         await checkLayout(page, 'list-' + role)
         await screenshot('list-' + role)
+        await screenshot(role === 'owner' ? 'list-more' : 'list-more-guest')
         await menu.click()
         const popup = page.locator('.trip-list-footer .ui-menu')
         await popup.waitFor()
@@ -680,6 +686,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.goto(origin + '/trips/' + archiveId + '/settings')
           await page.getByText('已封存 · 唯讀', { exact: true }).waitFor()
           assert.equal(await page.getByRole('button', { name: '邀請旅伴' }).count(), 0)
+          assert.equal(await page.getByText(/每個邀請連結只供一人使用/).count(), 0)
           await screenshot('settings-archived')
         }
       }

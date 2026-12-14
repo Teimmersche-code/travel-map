@@ -17,7 +17,9 @@
 .trip-list-scroll { flex: 1; overflow-y: auto; padding-top: calc(max(1rem, var(--screen-safe-top)) + var(--top-clear)); padding-bottom: 1rem; }
 .trip-list-footer { display: flex; justify-content: flex-end; align-items: center; gap: .75rem; padding-block: .6rem max(.6rem, var(--safe-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
 .trip-list-footer > .ui-button { flex: 1; }
-.trip-list-footer .ui-icon-button { border-radius: 50%; }
+.trip-list-footer .ui-icon-button, .list-topbar .account-avatar {
+  width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--paper);
+}
 .login-page { display: grid; margin: auto 0; text-align: center; }
 .login-page > h1 { margin: .5rem 0; font-size: calc(var(--text-title) * 1.7); }
 .settings-sheet .account-actions { margin: .45rem 0; }
