@@ -32,7 +32,8 @@ const stage = args.find(arg => arg.startsWith('--stage='))?.slice(8) ?? 'b'
 const fix3A = stage === 'fix3-a'
 const fix3B = stage === 'fix3-b'
 const bfix = stage === 'fix3-c-bfix'
-const fix3C = stage === 'fix3-c'
+const cfix = stage === 'fix3-d-cfix'
+const fix3C = stage === 'fix3-c' || cfix
 const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
@@ -588,7 +589,8 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const screenshot = async name => {
-    const filename = `${stage}-${name}-${device}.png`
+    if (cfix && (device !== '390' || name !== 'url-no-match')) return
+    const filename = `${stage}-${cfix ? 'url' : name}-${device}.png`
     if (fix3C && !(device === '390' || device === '320' && name === 'results' || device === 'desktop' && name === 'third')) return
     if (stage === 'fix2' && (fix2Width === 375 || fix2Width === 320 && !['trip-create', 'day-create', 'place-form', 'lodging-form'].includes(name))) return
     if (fix3A && !(fix2Width === 390 && ['trip-list', 'trip-create', 'place-form', 'lodging-form', 'discard', 'status-bar',

@@ -259,6 +259,8 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .location-confirm .search-attribution { padding-block: .3rem; font-size: var(--text-small); }
 .see-all-pins { position: absolute; right: .65rem; top: .65rem; z-index: 2; }
 .search-failure { display: grid; gap: .6rem; align-content: start; }
+.search-failure h3 { margin-bottom: 0; }
+.search-failure h3 + ol { margin-top: 0; }
 .search-failure .ui-top-bar-title, .result-heading .ui-top-bar-title { justify-self: stretch; text-align: start; }
 .search-failure .ui-top-bar, .location-confirm .result-heading { grid-template-columns: 44px minmax(0, 1fr); }
 .trip-workspace .adjustment-origin { background: color-mix(in srgb, var(--muted) 45%, transparent); }

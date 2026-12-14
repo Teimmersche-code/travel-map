@@ -52,6 +52,13 @@ export async function verifyFix3C({ page, context, origin, tripId, emptyId, scre
   const results = page.locator('.location-confirm .result-select')
   const first = results.first()
   const check = async name => {
+    if (name.startsWith('url-')) {
+      const spacing = await page.locator('.search-failure ol').evaluate(list => ({
+        gap: list.getBoundingClientRect().top - list.previousElementSibling.getBoundingClientRect().bottom,
+        line: list.firstElementChild.getBoundingClientRect().height,
+      }))
+      assert.ok(spacing.gap <= spacing.line, name + ' instructions spacing')
+    }
     await checkLayout(page, name)
     await screenshot(name)
   }
