@@ -886,6 +886,15 @@ const firebaseConfig = {
   - c Graz 加 `countrycodes=at`，HTTP 200。`[{"place_id":67645118,"licence":"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright","osm_type":"relation","osm_id":34719,"lat":"47.0708678","lon":"15.4382786","category":"boundary","type":"administrative","place_rank":12,"importance":0.6954060425303731,"addresstype":"city","name"`
   - 第一次使用 `Invoke-WebRequest`，查詢字為 Taipei。原網址通過本機 Worker 參數驗證。程式也會轉回上游的 HTTP 400。這輪未重現 400，第一次沒有保存回應本文，無法確認錯誤來源。正式部署繼續暫停。
 
+- 2026-12-15：經擁有者核准，完成 PR 7b 修正 3 正式部署（`pr7b-layout` 的 `f411c2d`，程式交付提交 `644488e`）。
+  - **Worker** `travel-map-shortlink` 維持版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`。擁有者判斷，第一次 HTTP 400 是新版剛發布、仍由舊版處理該請求所致，當時的允許清單沒有 `extratags`。後續 `curl.exe` 的基準、`extratags=1` 與 `countrycodes=at` 皆回 HTTP 200。補驗 `countrycodes=austria` 回 HTTP 400，本文為 `{"error":"invalid_parameters"}`。
+  - **Firestore Rules** 以 `firebase use` 與 `firebase projects:list` 確認 `travel-map-ba5ce`，只發布 Rules。正式規則集 ID `2ecc2926-9481-4c87-80dd-72d3afc92fde`，讀回內容與本機 `firestore.rules` 一致。
+  - **Hosting** 正式版本 `aabb8f246052373b`，臺灣時間 09:20:58 發布。發布包帶入從正式站下載的地圖原檔與清單。部署完成後等至少一分鐘，再完整下載驗證。以下三檔均回 HTTP 200，部署前後長度與 SHA-256 一致。
+    - `salzburg.pmtiles` 為 10,086,006 bytes，SHA-256 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+    - `berchtesgaden.pmtiles` 為 4,641,048 bytes，SHA-256 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+    - `manifest.json` 為 452 bytes，SHA-256 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - PR #13 保持開啟，iPhone 主畫面 App 實機續測待擁有者進行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
