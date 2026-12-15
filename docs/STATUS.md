@@ -879,6 +879,13 @@ const firebaseConfig = {
 - 2026-12-15：PR 7b 修正 3 部署在 Worker 驗證階段中止。以 `pr7b-layout` 的 `879faf8` 為來源，列出 Cloudflare 帳號內的 Workers 並確認只有一個 `travel-map-shortlink`。Wrangler 4.168.0 預檢通過，已發布 Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`。
   - 帶正式站 Origin 的第一次 `/nominatim/search` 驗證使用 `q=Taipei&limit=1&extratags=1`，收到 HTTP 400，預期為 HTTP 200。未保存回應本文，原因待確認。依任務指令立即停止，`countrycodes` 的有效及無效格式尚未驗證，Firestore Rules 與 Hosting 尚未部署。
 
+- 2026-12-15：PR 7b 修正 3 Worker 唯讀診斷。Wrangler 確認版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c` 承接 100% 流量，部署時間 08:23:18（臺灣時間），部署 ID `0bbaa343-e7a7-4633-9a58-749d3b7d9da3`。
+  - PowerShell 以 `curl.exe` 帶正式站 Origin，依序送三次 GET，每次間隔至少 2 秒。以下皆為回應本文前 300 字。
+  - a 基準 Salzburg，HTTP 200。`[{"place_id":70152814,"licence":"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright","osm_type":"relation","osm_id":86538,"lat":"47.7981346","lon":"13.0464806","category":"boundary","type":"administrative","place_rank":12,"importance":0.6958514766295458,"addresstype":"city","name"`
+  - b Vienna 加 `extratags=1`，HTTP 200。`[{"place_id":186758832,"licence":"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright","osm_type":"relation","osm_id":109166,"lat":"48.2083537","lon":"16.3725042","category":"boundary","type":"administrative","place_rank":7,"importance":0.8308606398092985,"addresstype":"city","name`
+  - c Graz 加 `countrycodes=at`，HTTP 200。`[{"place_id":67645118,"licence":"Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright","osm_type":"relation","osm_id":34719,"lat":"47.0708678","lon":"15.4382786","category":"boundary","type":"administrative","place_rank":12,"importance":0.6954060425303731,"addresstype":"city","name"`
+  - 第一次使用 `Invoke-WebRequest`，查詢字為 Taipei。原網址通過本機 Worker 參數驗證。程式也會轉回上游的 HTTP 400。這輪未重現 400，第一次沒有保存回應本文，無法確認錯誤來源。正式部署繼續暫停。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
