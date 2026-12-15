@@ -876,6 +876,9 @@ const firebaseConfig = {
 - 2026-12-15：PR 7b 修正 3 交付。🔧 D-3 將雲端用量四捨五入為整數百分比，80% 提示使用原始用量。Chrome／Emulator 驗證一般用量顯示 28%、實際低於 80% 但顯示 80% 時無提示、約 900 MB 顯示 84% 並出現提示。[計算後](screenshots/pr7b/fix3-d-account-usage-calculated-390.png) · [高用量](screenshots/pr7b/fix3-d-account-usage-warning-390.png)
   - 正式建置、App 132/132、Worker 21/21、Rules Emulator 41/41、修正 2 的 320／375／390 px Chrome 回歸均通過。iPhone 實機續測列於 PR #13。
 
+- 2026-12-15：PR 7b 修正 3 部署在 Worker 驗證階段中止。以 `pr7b-layout` 的 `879faf8` 為來源，列出 Cloudflare 帳號內的 Workers 並確認只有一個 `travel-map-shortlink`。Wrangler 4.168.0 預檢通過，已發布 Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`。
+  - 帶正式站 Origin 的第一次 `/nominatim/search` 驗證使用 `q=Taipei&limit=1&extratags=1`，收到 HTTP 400，預期為 HTTP 200。未保存回應本文，原因待確認。依任務指令立即停止，`countrycodes` 的有效及無效格式尚未驗證，Firestore Rules 與 Hosting 尚未部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
