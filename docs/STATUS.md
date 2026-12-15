@@ -873,6 +873,9 @@ const firebaseConfig = {
 
   - 階段 D 完成（12/15）：正式建置、App 132/132、Worker 21/21、Rules Emulator 41/41，以及修正 2 的 320、375、390 px Chrome 回歸均通過。重測決策 CC，確認不支援時只保留目前時區與行程國家分組，搜尋也不會列出其他時區。補齊階段 D 共 25 張截圖，含 12 × 6 人像總覽與[手機資料三類](screenshots/pr7b/fix3-d-account-storage-390.png)。📱 iOS 剪貼簿泡泡待實機驗證。
 
+- 2026-12-15：PR 7b 修正 3 交付。🔧 D-3 將雲端用量四捨五入為整數百分比，80% 提示使用原始用量。Chrome／Emulator 驗證一般用量顯示 28%、實際低於 80% 但顯示 80% 時無提示、約 900 MB 顯示 84% 並出現提示。[計算後](screenshots/pr7b/fix3-d-account-usage-calculated-390.png) · [高用量](screenshots/pr7b/fix3-d-account-usage-warning-390.png)
+  - 正式建置、App 132/132、Worker 21/21、Rules Emulator 41/41、修正 2 的 320／375／390 px Chrome 回歸均通過。iPhone 實機續測列於 PR #13。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

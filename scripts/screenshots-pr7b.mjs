@@ -718,19 +718,34 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.getByRole('button', { name: '計算', exact: true }).click()
           const usage = page.locator('.cloud-usage summary')
           await usage.waitFor()
+          assert.match(await usage.innerText(), /（0%）/)
           assert.ok(await usage.evaluate(node => node.getBoundingClientRect().right <= node.closest('.ui-group > div').getBoundingClientRect().right - 8))
-          await cloud.evaluate(node => node.closest('section').scrollIntoView({ block: 'center' }))
-          await screenshot('account-usage-calculated')
           let counts = 0
+          let simulatedPhotos = 1000
           await context.route('**/*:runAggregationQuery*', route => {
             const [{ alias }] = route.request().postDataJSON().structuredAggregationQuery.aggregations
             return route.fulfill({ json: [{
-              result: { aggregateFields: { [alias]: { integerValue: counts++ === 0 ? '3000' : '0' } } },
+              result: { aggregateFields: { [alias]: { integerValue: counts++ === 0 ? String(simulatedPhotos) : '0' } } },
               readTime: new Date().toISOString(),
             }] })
           })
+          const warning = page.getByText(/^雲端空間已用 80%/)
           await page.getByRole('button', { name: '重新計算', exact: true }).click()
-          await page.getByText(/^雲端空間已用 80%/).waitFor()
+          await usage.getByText('照片 1000 張', { exact: true }).waitFor()
+          assert.match(await usage.innerText(), /（28%）/)
+          await cloud.evaluate(node => node.closest('section').scrollIntoView({ block: 'center' }))
+          await screenshot('account-usage-calculated')
+          counts = 0
+          simulatedPhotos = 2855
+          await page.getByRole('button', { name: '重新計算', exact: true }).click()
+          await usage.getByText('照片 2855 張', { exact: true }).waitFor()
+          assert.match(await usage.innerText(), /（80%）/)
+          assert.equal(await warning.count(), 0)
+          counts = 0
+          simulatedPhotos = 3000
+          await page.getByRole('button', { name: '重新計算', exact: true }).click()
+          await warning.waitFor()
+          assert.match(await usage.innerText(), /（84%）/)
           await cloud.evaluate(node => node.closest('section').scrollIntoView({ block: 'center' }))
           await screenshot('account-usage-warning')
           await page.goto(origin + '/trips/' + tripId + '/settings')
