@@ -143,6 +143,7 @@
 ---
 
 ## 交付（四階段都通過 Claude 審查後）
+- **先修 🔧 D-3（12/15，Claude 審查 `9dbf0d3`）**：帳號設定雲端用量結果列的百分比改為整數（四捨五入，例「約 900 MB／1 GiB（84%）」，design §2.15「（N%）」）；80% 提示的判斷用未四捨五入的值，其他不變。更新 `fix3-d-account-usage-calculated-390.png`、`fix3-d-account-usage-warning-390.png`。
 - 全部重跑：`npm run build`、`npm test`、`npm run test:worker`、`npm run test:rules`、`scripts/pr7b-fix2-checks.mjs`。
 - PR #13 說明補上修正 3（照 AGENTS.md 格式），「疑問」欄列出 Photon 實測結果與任何與 SPEC 不一致之處。**不要合併。**
 - **停下**，等 Claude 最終確認與擁有者核准部署。
