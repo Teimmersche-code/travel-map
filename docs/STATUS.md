@@ -132,6 +132,7 @@
  41. 〔待討論〕Photon 公開服務長期可靠性（12/19 續測 4-2）：擁有者 iPhone（4G、Wi-Fi）與電腦都連不上 photon.komoot.io，連 `no-cors` 請求都失敗，同時 Transitous、OpenFreeMap 正常；外部回報 12/08 起 /api 卡住、12/12 起拒絕連線，Photon 官方 issue #1170（變慢）12/10 被以 not planned 關閉；OSM Wiki：公開實例大量使用會被限流或封鎖、不保證可用。需討論：換打字建議服務、加備援或接受停用（影響 SPEC 外部服務規則與決策 R、BW）。
  42. 〔待討論〕畫面範圍會排除畫面外結果（12/19 續測 4-2）：Nominatim 帶 `viewbox`＋`bounded=0` 時，只要畫面內有符合的地點就只回畫面內。實測「Igreja da Misericórdia」限葡萄牙：不帶範圍、範圍為全葡萄牙各 10 筆；範圍為里斯本市區只回 1 筆（Conceição Velha）。與決策 BU 10-2「畫面偏向不排除畫面外」的假設不符；「搜尋所有國家」也同樣受限。程式自 PR 2 即如此，非修正 3 造成。
  43. 〔待討論〕Google Maps 網址有名稱與地址時先地址定位（12/19 續測 4-5）：貝倫塔短網址的地址為 Avenida de Brasília，地址定位落在約 2 公里外（街道精度、有 ⚠）；以 Worker 實測 Nominatim 搜「貝倫塔」第 1 筆即為 Torre de Belém（OSM `name:zh`＝貝倫塔，historic=fort）。現行 SPEC §7.4 第 3 點為先地址、失敗才全文；需討論是否改為先名稱（每次貼上仍最多 2 次請求）。
+ 44. 行程列表底部「⋯」圓框內三個點偏左（12/19 續測 5-1，擁有者指出）：iPhone 截圖量得圓框中心與三點中心相差約 11 pt，約等於 20 px 圖示靠左貼齊 44 px 圓框的位移。推測 iOS Safari 的 `<summary>`（`.ui-more > summary`，`display: flex`）沒有套用 `justify-content: center`；Chrome 正常，所以 Chrome 回歸沒抓到。方向：`.ui-more > summary .ui-icon` 加 `margin-inline: auto`（不論 summary 是 flex 或 block 都會置中），或在 summary 內包一層 span 當 flex 容器；修正後在 iPhone 確認列表「⋯」與總覽／設定列的「⋯」。
  （**結案**，12/19：不列 🔧）「有 2 筆未同步變更」：12/18 續測新增天後出現，擁有者 12/19 確認網路穩定後已自行消失，屬正常的待送出狀態。
 
 **🎨 統一討論清單（畫面不滿意，改 design.md）**
