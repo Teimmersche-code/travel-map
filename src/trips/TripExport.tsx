@@ -7,7 +7,7 @@ import type { useAction } from './ui'
 export function TripExport({ id, online, action }: { id: string; online: boolean; action: ReturnType<typeof useAction> }) {
   const [file, setFile] = useState<File>()
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
-  return <section>
+  return <div>
     <div className="buttons">
       <button {...networkProps} disabled={action.busy} onClick={() => {
         if (!online || !navigator.onLine) { action.setError(offlineHint); return }
@@ -16,7 +16,7 @@ export function TripExport({ id, online, action }: { id: string; online: boolean
           const { exportTrip } = await import('./trip-transfer')
           setFile(await exportTrip(tripRef(id)))
         }, '匯出未完成，請確認網路後再試一次。')
-      }}>匯出行程（JSON）</button>
+      }}>匯出行程（JSON）{!online && <small>需要網路</small>}</button>
       {file && <button {...networkProps} disabled={action.busy} onClick={() => {
         if (!online || !navigator.onLine) { action.setError(offlineHint); return }
         void action.run(async () => {
@@ -24,8 +24,8 @@ export function TripExport({ id, online, action }: { id: string; online: boolean
             if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
           }
         }, '無法儲存 JSON，請再試一次。')
-      }}>儲存 JSON</button>}
+      }}>儲存 JSON{!online && <small>需要網路</small>}</button>}
     </div>
     {file && <p role="status">{file.name}</p>}
-  </section>
+  </div>
 }

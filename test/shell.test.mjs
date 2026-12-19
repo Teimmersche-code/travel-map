@@ -11,5 +11,5 @@ test('development and preview use the authorized local origin', () => {
 test('the application shell declares Traditional Chinese', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
   assert.match(html, /<html lang="zh-Hant">/)
-  assert.match(html, /<title>旅遊地圖<\/title>/)
+  assert.match(html, /<title>GuideMap<\/title>/)
 })

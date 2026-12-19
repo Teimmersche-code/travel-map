@@ -1,10 +1,17 @@
 import { Marker, type Map, type MapMouseEvent } from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatDistance } from '../legs/route-view'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, photonPlaces, reversePlace, safariHint, searchMessage,
   searchPlaces, type LocationResult, type MapView } from './search'
+import { SearchPins } from './SearchPins'
+import { confirmName } from './confirm-name'
+import { countryName } from '../trips/countries'
+import { ActionButton, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
+
+export type PickerStage = 'search' | 'confirm' | 'adjust'
 
 function viewport(map?: Map): MapView | undefined {
   if (!map) return
@@ -14,36 +21,91 @@ function viewport(map?: Map): MapView | undefined {
     bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()] }
 }
 
-function Attribution({ photon = false }: { photon?: boolean }) {
+function Attribution({ photon = false, nominatim = !photon }: { photon?: boolean; nominatim?: boolean }) {
   return <small className="search-attribution">
     {photon && <><a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon（komoot）</a> · </>}
+    {nominatim && <><a href="https://nominatim.org/" target="_blank" rel="noreferrer">Nominatim</a> · </>}
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
   </small>
 }
 
-export function LocationPicker({ map, online, relocate, confirm, cancel }: {
-  map?: Map, online: boolean, relocate?: Coordinates, confirm: (location: LocationResult, reverseAddress?: boolean) => void, cancel: () => void,
+function ResultLabel({ place }: { place: LocationResult }) {
+  const where = [place.city, place.country && countryName(place.country)].filter(Boolean).join('，')
+  return <span className="result-label">
+    <span className="result-name">{place.chinese && <strong>{place.chinese}</strong>}
+      <span>{place.name || place.source}</span></span>
+    <small>{[place.type || '地點', where].filter(Boolean).join(' · ')}</small>
+  </span>
+}
+
+type UrlFailure = { title: string; name?: string; address?: string }
+
+export function LocationPicker({ map, online, countries, relocate, confirm, cancel, stageChanged }: {
+  map?: Map, online: boolean, countries: string[], relocate?: Coordinates, confirm: (location: LocationResult) => void, cancel: () => void,
+  stageChanged: (stage: PickerStage) => void,
 }) {
   const [input, setInput] = useState('')
   const [address, setAddress] = useState('')
   const [addressMode, setAddressMode] = useState(false)
-  const [pin, setPin] = useState<LocationResult | undefined>(() => relocate &&
-    { lat: relocate.lat, lng: relocate.lng, name: '', address: '', source: '座標' })
+  const [selected, setSelected] = useState(0)
+  const [camera, setCamera] = useState({ showAll: true })
+  const [formal, setFormal] = useState(false)
+  const [worldwide, setWorldwide] = useState(false)
+  const [failure, setFailure] = useState<UrlFailure>()
+  const [addressName, setAddressName] = useState('')
+  const [directPin] = useState<LocationResult | undefined>(() => relocate &&
+    { ...relocate, name: '', address: '', source: '座標' })
   const [directAdjustment, setDirectAdjustment] = useState(!!relocate)
   const [adjusting, setAdjusting] = useState(!!relocate)
   const [adjustmentDistance, setAdjustmentDistance] = useState(() => formatDistance(0))
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
+  const pin = directAdjustment ? directPin : results?.[selected]
+  const inputField = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const resultScroll = useRef(0)
+  const selectResult = useCallback((index: number) => {
+    active.current?.abort()
+    setBusy(false)
+    setSelected(index)
+    setCamera({ showAll: false })
+    requestAnimationFrame(() => list.current?.children[index]?.scrollIntoView({ block: 'nearest' }))
+  }, [])
+  const [restored, setRestored] = useState(false)
   const [searched, setSearched] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useNetworkMessage()
   const active = useRef<AbortController>(null)
   const suggestionRequest = useRef<AbortController>(null)
+  const searchPanel = useRef<HTMLElement>(null)
+  const searchSnapshot = useRef<{ scrollTop: number; camera?: { center: ReturnType<Map['getCenter']>; zoom: number } }>(null)
   const mapRef = useRef(map)
   useEffect(() => { mapRef.current = map }, [map])
   const text = input.trim()
   const mapsUrl = !!(shortMapsUrl(text) || fullMapsUrl(text))
   const urlLike = /^(https?:\/\/|www\.)/i.test(text)
+  const stage = adjusting ? 'adjust' : pin ? 'confirm' : 'search'
+  useLayoutEffect(() => { stageChanged(stage) }, [stage, stageChanged])
+  useLayoutEffect(() => {
+    if (stage !== 'confirm') return
+    const frame = requestAnimationFrame(() => {
+      const scroller = list.current?.parentElement
+      if (scroller) scroller.scrollTop = resultScroll.current
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [stage])
+  useLayoutEffect(() => {
+    if (stage !== 'search' || !restored || !searchSnapshot.current) return
+    const snapshot = searchSnapshot.current
+    const frame = requestAnimationFrame(() => {
+      // The workspace has switched back to the full-height search panel.
+      const scroll = searchPanel.current?.closest('.trip-panel-scroll')
+      if (scroll) scroll.scrollTop = snapshot.scrollTop
+      if (map && snapshot.camera) map.stop().resize().jumpTo(snapshot.camera)
+      searchSnapshot.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [stage, restored, map])
 
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
@@ -53,13 +115,8 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     }
   }, [online])
   useEffect(() => {
-    if (!map || !pin) return
+    if (!map || !pin || !adjusting) return
     map.stop().jumpTo({ center: [pin.lng, Math.max(-85, Math.min(85, pin.lat))], zoom: 17 })
-    if (!adjusting) {
-      const marker = new Marker({ color: '#a8283f' }).setLngLat([pin.lng, pin.lat]).addTo(map)
-      return () => { marker.remove() }
-    }
-
     const origin = map.getCenter()
     const element = map.getCanvasContainer().ownerDocument.createElement('div')
     element.className = 'adjustment-origin'
@@ -135,18 +192,18 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     }
   }, [map, adjusting])
   useEffect(() => {
-    if (!online || addressMode || pin || results || busy || urlLike || [...text].length < 3) return
+    if (!online || addressMode || failure || pin || results || busy || restored || urlLike || [...text].length < 3) return
     const controller = new AbortController()
     suggestionRequest.current = controller
     const timer = window.setTimeout(() => {
-      void photonPlaces(text, viewport(mapRef.current), controller.signal)
+      void photonPlaces(text, viewport(mapRef.current), controller.signal, countries)
         .then(items => { if (!controller.signal.aborted) setSuggestions(items) }).catch(() => {})
     }, 300)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [online, addressMode, pin, results, busy, urlLike, text])
+  }, [online, addressMode, pin, results, busy, restored, urlLike, text, countries, failure])
 
   async function run(operation: (signal: AbortSignal) => Promise<void>) {
     if (!online) { setError(offlineHint); return }
@@ -166,31 +223,58 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
       }
     }
   }
-  function choose(value: LocationResult) {
-    setError('')
-    setSuggestions([])
-    setPin(value)
+  const bias = useRef<MapView | undefined>(undefined)
+  function rememberInput() {
+    bias.current = viewport(map)
+    searchSnapshot.current = {
+      scrollTop: searchPanel.current?.closest('.trip-panel-scroll')?.scrollTop ?? 0,
+      camera: map && { center: map.getCenter(), zoom: map.getZoom() },
+    }
+    inputField.current?.blur()
+    suggestionRequest.current?.abort()
   }
-  function search() {
+  function display(rows: LocationResult[], query: string, isFormal: boolean) {
+    resultScroll.current = 0
+    setResults(rows)
+    setSearched(query)
+    setFormal(isFormal)
+    setSelected(0)
+    setCamera({ showAll: rows.length > 1 })
+    setRestored(false)
+    setError('')
+  }
+  function choose(value: LocationResult) {
+    rememberInput()
+    display([value], addressMode ? address : text || value.source, false)
+  }
+  function search(all = worldwide) {
     const query = addressMode ? address.trim() : text
     if (!query) return
     if (!online) { setError(offlineHint); return }
     if (!addressMode && urlLike && !mapsUrl) { setError('請貼上 Google Maps 網址，或輸入地點名稱或地址。'); return }
-    setSuggestions([])
+    if (!results) rememberInput()
+    setWorldwide(all)
     void run(async signal => {
-      const view = viewport(map)
       if (!addressMode && mapsUrl) {
-        const location = await locateGoogle(query, view, signal)
-        signal.throwIfAborted()
-        if (location) choose(location)
-        else { setResults([]); setSearched(query) }
+        let details: UrlFailure = { title: '這個網址沒有地點資訊' }
+        try {
+          const location = await locateGoogle(query, bias.current, signal, undefined, undefined,
+            value => { details = { title: '這個網址定位不到', ...value } })
+          signal.throwIfAborted()
+          if (location) display([location], location.name || location.source, false)
+          else setFailure(details)
+        } catch (reason) {
+          signal.throwIfAborted()
+          if (!(reason instanceof Error) || reason.message !== 'shortlink') throw reason
+          setFailure({ title: '無法讀取這個短網址' })
+        }
         return
       }
-      const rows = await searchPlaces(query, view, signal, addressMode ? '地址定位' : '名稱搜尋')
+      const rows = await searchPlaces(query, bias.current, signal, addressMode ? '地址定位' : '名稱搜尋', all ? [] : countries)
       signal.throwIfAborted()
-      setResults(rows)
-      setSearched(query)
-      if (addressMode && rows[0]) choose({ ...rows[0], name: '', chinese: undefined })
+      if (addressMode && rows.length) {
+        display([rows[0]], query, true)
+      } else display(rows, query, true)
     })
   }
   function finishAdjusting() {
@@ -198,104 +282,163 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
     const center = map.getCenter().wrap()
     const point = { ...pin, lat: center.lat, lng: center.lng, address: '', adjusted: true }
     if (directAdjustment) {
-      if (online) confirm(point, true)
+      if (online) confirm(point)
       return
     }
     setAdjusting(false)
-    choose(point)
+    setError('')
+    setCamera({ showAll: false })
+    setResults(current => current?.map((row, i) => i === selected ? point : row))
     if (!online) return
     void run(async signal => {
       const address = await reversePlace(point, signal)
       signal.throwIfAborted()
-      setPin(current => current === point ? { ...point, address } : current)
+      setResults(current => current?.map(row => row === point ? { ...point, address } : row))
     })
   }
   function reselect() {
     active.current?.abort()
     setBusy(false)
-    setPin(undefined)
     setResults(undefined)
+    setFailure(undefined)
+    setRestored(!!searchSnapshot.current)
     setError('')
   }
 
-  if (adjusting) return <section className="place-search">
-    <p>拖動地圖，將正確位置移到準星下方。</p>
-    {map && <p>距原位置 {adjustmentDistance}</p>}
-    <div className="map-crosshair" aria-hidden="true" />
-    <div className="buttons"><button onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</button>
-      <button className="primary" disabled={!map || (directAdjustment && !online)} onClick={finishAdjusting}>完成</button></div>
-    {directAdjustment && <button type="button" className="relocate-search" onClick={() => {
-      setDirectAdjustment(false)
-      setAdjusting(false)
-      reselect()
-    }}>改用搜尋或網址</button>}
-    {directAdjustment && !online && <p>{offlineHint}</p>}
-  </section>
-  if (pin) {
-    const warn = pin.precision === '街道' || pin.precision === '區域' || pin.precision === '地圖中心' ||
-      pin.source === 'Google Maps 網址（地址定位）'
+  function updateInput(value: string) {
+    active.current?.abort()
+    suggestionRequest.current?.abort()
+    setBusy(false)
+    setResults(undefined)
+    setFailure(undefined)
+    setSuggestions([])
+    setRestored(false)
+    setWorldwide(false)
+    setError('')
+    if (addressMode) setAddress(value); else setInput(value)
+  }
+  function enterAddress() {
+    setAddressName(failure?.name || '')
+    setAddress(failure?.address || '')
+    setAddressMode(true)
+    setResults(undefined)
+    setSuggestions([])
+    setFailure(undefined)
+    setRestored(false)
+    setWorldwide(false)
+  }
+  const range = countries.slice(0, 2).map(code => countryName(code)).join('、') +
+    (countries.length > 2 ? ' 等 ' + countries.length + ' 國' : '')
+  const expandScope = formal && !!range && !worldwide
+  if (adjusting) {
+    const instruction = '拖動地圖，將正確位置移到準星下方。'
+    const workspace = map?.getContainer().closest('.trip-workspace')
     return <section className="place-search">
-      <h2>確認位置</h2>
-      {pin.name && <strong>{[pin.chinese, pin.name].filter(Boolean).join(' ')}</strong>}
-      <p>{pin.address || `${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)}`}</p>
-      <p>{pin.source}{pin.adjusted && '（已微調）'}{pin.precision && !pin.adjusted && ' · ' + pin.precision}</p>
-      {warn && !pin.adjusted && <p>位置可能有偏差，可用「在 Google Maps 開啟」比對後微調。</p>}
-      <a className="map-link" href={googleLink(pin)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
-      <div className="buttons"><button className="primary" onClick={() => {
-        if (online) confirm(pin); else setError(offlineHint)
-      }}>確認位置</button>
-        <button className={!online ? 'needs-network' : ''} disabled={!map || busy} onClick={() => {
-          if (online) setAdjusting(true); else setError(offlineHint)
-        }}>微調位置</button>
-        <button onClick={reselect}>重新選擇</button></div>
-      {error && <p role="alert">{error}</p>}
-      <Attribution />
+    {workspace && createPortal(<p className="adjust-map-help">{instruction}</p>, workspace)}
+    <p className="adjust-sidebar-help">{instruction}</p>
+    <div className="adjust-distance"><span>距原位置 {adjustmentDistance}</span>
+      {directAdjustment && <ActionButton className="ui-text" onClick={() => {
+        setDirectAdjustment(false)
+        setAdjusting(false)
+        reselect()
+      }}>改用搜尋或網址</ActionButton>}</div>
+    <div className="map-crosshair" aria-hidden="true" />
+    <div className="location-actions"><ActionButton onClick={() => directAdjustment ? cancel() : setAdjusting(false)}>取消</ActionButton>
+      <ActionButton variant="primary" disabled={!map || (directAdjustment && !online)} onClick={finishAdjusting}>完成</ActionButton></div>
+    {directAdjustment && !online && <small>需要網路</small>}
     </section>
   }
-  return <section className="place-search">
-    <form onSubmit={event => { event.preventDefault(); search() }}>
-      <label>{addressMode ? '完整地址' : '名稱、地址或 Google Maps 網址'}
-        <input maxLength={2048} type="text" value={addressMode ? address : input} autoComplete="off"
-          onChange={event => {
-            active.current?.abort()
-            suggestionRequest.current?.abort()
-            setBusy(false)
-            setResults(undefined)
-            setSuggestions([])
-            setError('')
-            if (addressMode) setAddress(event.target.value); else setInput(event.target.value)
-          }} />
-      </label>
-      <div className="buttons">
-        <button type="button" onClick={() => {
-          if (addressMode) { setAddressMode(false); setResults(undefined); setError('') }
-          else cancel()
-        }}>取消</button>
-        <button className={online ? 'primary' : 'needs-network'} disabled={busy || !(addressMode ? address.trim() : text)}>
-          {busy ? '查詢中…' : addressMode ? '定位地址' : '搜尋'}</button>
+  if (pin && results) {
+    const workspace = map?.getContainer().closest('.trip-workspace')
+    const warn = pin.precision && pin.precision !== '門牌' || pin.source === 'Google Maps 網址（地址定位）'
+    const heading = <TopBar className="result-heading" leading={<ActionButton variant="icon" aria-label="返回搜尋" onClick={reselect}><Icon name="back" /></ActionButton>}
+      title={<h2>{searched}</h2>} />
+    return <section className="place-search location-confirm">
+      {heading}
+      {map && <SearchPins map={map} rows={results} selected={selected} camera={camera} choose={selectResult} />}
+      {workspace && results.length > 1 && createPortal(<ActionButton className="see-all-pins" onClick={() => setCamera({ showAll: true })}>看全部</ActionButton>, workspace)}
+      <div className="location-scroll">
+        {formal && range && <p className="ui-fine-print">{worldwide ? '所有國家' : '在 ' + range + ' 搜尋'}</p>}
+        <ul className="search-results" ref={list}>{results.map((row, index) => <li key={index}>
+          <button className="result-select" aria-pressed={index === selected} onClick={() => selectResult(index)}>
+            <span className="result-number">{index + 1}</span><ResultLabel place={row} /></button>
+          {index === selected && <div className="result-details">
+            <p className="result-address">{pin.address || [pin.lat.toFixed(6), pin.lng.toFixed(6)].join(', ')}</p>
+            <p>{pin.source}{pin.adjusted ? '（已微調）' : pin.precision && ' · ' + pin.precision}
+              {' · '}<a href={googleLink(pin)} target="_blank" rel="noreferrer">在 Google Maps 比對</a></p>
+            {warn && !pin.adjusted && <WarningLine>{pin.source === 'Google Maps 網址（城鎮定位）'
+              ? '只定位到' + pin.city + '，請調整位置或用 Safari 取得準確網址'
+              : '位置可能有偏差，可用「在 Google Maps 比對」比對後微調'}</WarningLine>}
+          </div>}
+        </li>)}</ul>
+        {expandScope && <ActionButton className="ui-text all-countries" disabled={busy} onClick={() => search(true)}>搜尋所有國家</ActionButton>}
       </div>
+      {(pin.geocoder || pin.adjusted) &&
+        <Attribution photon={pin.geocoder === 'Photon'} nominatim={pin.geocoder === 'Nominatim' || pin.adjusted} />}
+      {error && <WarningLine>{error}</WarningLine>}
+      <div className="location-actions">
+        <ActionButton disabled={busy || !map} onClick={() => {
+          if (!online) { setError(offlineHint); return }
+          resultScroll.current = list.current?.parentElement?.scrollTop ?? 0
+          setAdjusting(true)
+        }}>微調位置</ActionButton>
+        <ActionButton variant="primary" disabled={busy} onClick={() => void run(async signal => {
+          const point = addressMode ? { ...pin, name: addressName, chinese: undefined } : relocate ? pin : await confirmName(pin, signal)
+          signal.throwIfAborted()
+          confirm(point)
+        })}>確認位置</ActionButton>
+      </div>
+    </section>
+  }
+  if (failure || results?.length === 0) {
+    return <section className="place-search search-failure">
+      <TopBar leading={<ActionButton variant="icon" aria-label="返回搜尋" onClick={reselect}><Icon name="back" /></ActionButton>}
+        title={<h2>{failure?.title || (expandScope ? '在 ' + range + ' ' : '') + '找不到『' + searched + '』'}</h2>} />
+      {failure ? <>
+        {failure.name && <p className="read-detail">名稱　{failure.name}</p>}
+        {failure.address && <p className="read-detail">地址　{failure.address}</p>}
+        <h3>取得含座標的網址（最準確）</h3>
+        <ol><li>在 Google Maps App 按「分享」</li><li>選「以 Safari 開啟」</li><li>在 Safari 分享 →「拷貝」，回來貼上</li></ol>
+        {failure.name && <ActionButton onClick={() => updateInput(failure.name!)}>用『{failure.name}』搜尋</ActionButton>}
+      </> : <>
+        <p className="ui-fine-print">試試加上城市名稱，或改用當地語言的名稱。</p>
+        {expandScope && <ActionButton variant="primary" disabled={busy} onClick={() => search(true)}>搜尋所有國家</ActionButton>}
+      </>}
+      <ActionButton onClick={addressMode ? reselect : enterAddress}>用地址建立</ActionButton>
+      {!failure && <><details><summary>怎麼取得 Google Maps 網址</summary><p>{safariHint}</p></details><Attribution /></>}
+      {error && <WarningLine>{error}</WarningLine>}
+    </section>
+  }
+  const rows = suggestions
+  return <section className="place-search" ref={searchPanel}>
+    <form className="location-search-bar" onSubmit={event => { event.preventDefault(); search() }}>
+      <div className="location-input"><Icon name="search" />
+        <input ref={inputField} key={String(addressMode)} autoFocus={!restored} maxLength={2048} type="search"
+          value={addressMode ? address : input} autoComplete="off" enterKeyHint="search"
+          placeholder={addressMode ? '完整地址' : '名稱、地址或網址'} aria-label={addressMode ? '完整地址' : '名稱、地址或 Google Maps 網址'}
+          onChange={event => updateInput(event.target.value)} />
+        {(addressMode ? address : input) && <ActionButton variant="icon" aria-label="清除輸入" onClick={() => {
+          updateInput('')
+          inputField.current?.focus()
+        }}><Icon name="close" /></ActionButton>}
+      </div>
+      <ActionButton className="ui-text" onClick={() => {
+        if (addressMode) { setAddressMode(false); setResults(undefined); setRestored(false); setError('') }
+        else cancel()
+      }}>取消</ActionButton>
     </form>
+    {!online && <p className="ui-fine-print">搜尋需要網路</p>}
+    {!text && !addressMode && <div className="ui-fine-print"><p>可以輸入：</p><ul className="location-examples">
+      <li>地點名稱（展館、車站）</li><li>Google Maps 網址（含分享短網址）</li><li>街道地址（可加城市名）</li></ul></div>}
+    {busy && <p role="status">{mapsUrl && !addressMode ? '正在讀取 Google Maps 網址…' : '查詢中…'}</p>}
     {error && <p role="alert">{error}</p>}
-    {!busy && results?.length === 0 && <div>
-      <p>找不到「{searched}」。可加上城市名稱，或改用德文／原文名稱。</p>
-      {!addressMode && <button className={!online ? 'needs-network' : ''} onClick={() => {
-        if (online) { setAddressMode(true); setResults(undefined); setSuggestions([]) }
-        else setError(offlineHint)
-      }}>用地址建立</button>}
-      <p>{mapsUrl ? safariHint : '也可以貼上 Google Maps 網址。'}</p>
-    </div>}
-    {!busy && (results ?? suggestions).length > 0 && <>
-      <ul className="search-results">{(results ?? suggestions).map(hit => <li key={hit.osm ?? `${hit.lat},${hit.lng}`}>
-        <button onClick={() => { if (online) choose(hit); else setError(offlineHint) }}>
-          <strong>{hit.name}</strong>{hit.chinese && <span>{hit.chinese}</span>}
-          <small>{[hit.type, hit.address].filter(Boolean).join(' · ')}</small>
-        </button>
-      </li>)}
-        {!results && <li><button onClick={search}>沒看到？按搜尋看完整結果</button></li>}
-      </ul>
-      <Attribution photon={!results} />
+    {!busy && rows.length > 0 && <>
+      <ul className="search-results">{rows.map((row, index) => <li key={index}>
+        <button className="result-select" onClick={() => online ? choose(row) : setError(offlineHint)}><ResultLabel place={row} /></button>
+      </li>)}<li><ActionButton className="ui-text" onClick={() => search()}>沒看到？看完整搜尋結果</ActionButton></li></ul>
+      <Attribution photon />
     </>}
-    <details><summary>其他方式：輸入座標</summary>
+    {!text && !addressMode && <details className="coordinates-entry"><summary>改用座標輸入</summary>
       <form onSubmit={event => {
         event.preventDefault()
         if (!online) { setError(offlineHint); return }
@@ -304,12 +447,12 @@ export function LocationPicker({ map, online, relocate, confirm, cancel }: {
         if (point) choose({ ...point, name: '', address: '', source: '座標' })
         else setError('請輸入有效的緯度與經度。')
       }}>
-        <div className="place-field-grid">
-          <label>緯度<input name="latitude" type="number" inputMode="decimal" step="any" min="-90" max="90" required /></label>
-          <label>經度<input name="longitude" type="number" inputMode="decimal" step="any" min="-180" max="180" required /></label>
-        </div>
-        <button className={!online ? 'needs-network' : ''}>使用座標</button>
+        <GroupCard rows>
+          <label className="ui-field-row">緯度<input name="latitude" type="number" inputMode="decimal" step="any" min="-90" max="90" required /></label>
+          <label className="ui-field-row">經度<input name="longitude" type="number" inputMode="decimal" step="any" min="-180" max="180" required /></label>
+        </GroupCard>
+        <button className={!online ? 'needs-network' : ''}>使用座標{!online && <small>需要網路</small>}</button>
       </form>
-    </details>
+    </details>}
   </section>
 }

@@ -17,5 +17,5 @@ export function useAction() {
 }
 
 export function ShellHeader() {
-  return <header><a href="/">旅遊地圖</a><a href="/settings">帳號設定</a></header>
+  return <header><a href="/">GuideMap</a><a href="/settings">帳號設定</a></header>
 }

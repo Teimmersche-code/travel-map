@@ -1,3 +1,5 @@
+import { countryCodes, countryName } from '../trips/countries.ts'
+
 const googleMapsHosts = new Set([
   'google.com', 'www.google.com', 'maps.google.com',
   'google.com.tw', 'www.google.com.tw', 'maps.google.com.tw',
@@ -45,11 +47,15 @@ export function parseMapsPlace(input: string) {
   const lat = Number(coords[1])
   const lng = Number(coords[2])
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return
+  const details = mapsPlaceDetails(url)
+  return { lat, lng, ...details, precision: place ? 'place' : 'center' }
+}
+
+export function mapsPlaceDetails(url: URL) {
   const encodedName = url.pathname.match(/\/place\/([^/]+)/)?.[1] ?? ''
   let name = ''
   try { name = decodeURIComponent(encodedName.replaceAll('+', ' ')) } catch { /* Coordinates remain usable. */ }
-  const details = splitFullPlace(name)
-  return { lat, lng, ...details, precision: place ? 'place' : 'center' }
+  return splitFullPlace(name)
 }
 
 const queryCoordinates = /^([+-]?\d+(?:\.\d+)?),\s*([+-]?\d+(?:\.\d+)?)$/
@@ -73,11 +79,21 @@ function splitFullPlace(value: string): { name: string, address?: string } {
 }
 
 export function withoutCountry(value: string) {
-  const countries = '奧地利|德國|捷克|斯洛伐克|匈牙利|瑞士|義大利|法國|列支敦斯登|斯洛維尼亞|波蘭|荷蘭|比利時|英國|西班牙|葡萄牙'
-  return value.replace(new RegExp(`^(?:${countries})[\\s,，]*|[\\s,，]*(?:${countries})$`, 'g'), '').trim() || value
+  const names = [...countryCodes.map(code => countryName(code)), '韓國', '南韓', '臺灣', '台灣', '美國', '英國']
+  for (const name of names.sort((a, b) => b.length - a.length)) {
+    const rest = value.startsWith(name) ? value.slice(name.length) :
+      value.endsWith(name) ? value.slice(0, -name.length) : undefined
+    if (rest === undefined) continue
+    const trimmed = rest.replace(/^[\s,，]+|[\s,，]+$/g, '')
+    return [...trimmed].length >= 3 ? trimmed : value
+  }
+  return value
 }
 
-export function parseMapsQuery(url: URL) {
+type MapsQuery = { kind: 'coordinates'; lat: number; lng: number } |
+  { kind: 'text'; query: string; name: string; address?: string; townQuery?: string }
+
+export function parseMapsQuery(url: URL): MapsQuery | undefined {
   const query = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ')
   if (!query) return
   const coords = query.match(queryCoordinates)
@@ -108,7 +124,8 @@ export function parseMapsQuery(url: URL) {
     }
     break
   }
-  return { kind: 'text' as const, query, name: query }
+  const townQuery = parts.slice(1).join(', ').trim()
+  return { kind: 'text' as const, query, name: parts[0], ...(townQuery && { townQuery }) }
 }
 
 export type Coordinates = { lat: number, lng: number }
