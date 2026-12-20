@@ -933,6 +933,10 @@ const firebaseConfig = {
   - Windows Chrome 搭配 Vite 與 Auth／Firestore Emulator，以虛構訪客身分驗證 `?diag=1` 的重連、登入、伺服器快照與剪貼簿全文，並驗證複製失敗時的全選文字框。另模擬收不到快照，確認 10／30 秒提示與離線中止。切換 `?diag=0` 後，診斷面板入口消失、連線與詳細紀錄為空，無新增診斷儲存寫入。
   - App 測試 135 項、Worker 測試 21 項、`tsc --noEmit`、`vite build` 通過。Rules 未修改，未重跑 Rules 測試。iPad Safari 與主畫面 App 待實機測，未部署。
 
+- 2026-12-20 23:02:42（臺北時間）：經擁有者核准，將 `pr7b-layout` 的 `c213712`（🔧 50）只部署到 `travel-map-ba5ce` 的 Firebase Hosting。以 `npm run build` 完成底圖資源檢查、型別檢查與 Vite 建置，再將正式站下載的兩份 PMTiles 與清單原檔放入發布包。以 `firebase hosting:channel:list` 核對 live 由 `aabb8f246052373b` 更新為 `16e507aa7d4e73bc`。未部署 Rules、Worker。
+  - 部署前後對 `/tiles/` 完整下載並比對長度、SHA-256，均回 HTTP 200 且檔案一致。`salzburg.pmtiles` 為 10,086,006 bytes、`1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`；`berchtesgaden.pmtiles` 為 4,641,048 bytes、`19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`；`manifest.json` 為 452 bytes、`72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - 從正式站讀回首頁、主程式及 Service Worker，SHA-256 均與此次建置相符。iPad Safari 與主畫面 App 診斷待實機驗證。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
