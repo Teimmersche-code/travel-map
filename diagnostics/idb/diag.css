@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light;
+  font: 17px/1.35 system-ui, sans-serif;
+  color: #172720;
+  background: #f6f8f5;
+}
+
+body {
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 42rem; margin-inline: auto; }
+h1 { font-size: 1.5rem; margin: 0 0 6px; }
+h2 { font-size: 1rem; margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+section { margin-block: 5px; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid #236449;
+  border-radius: 8px;
+  background: #236449;
+  color: white;
+  font: inherit;
+}
+
+#copy:not(:disabled) { color: #1b553d; background: white; }
+button:disabled { border-color: #c9ccc9; background: #e0e3e0; color: #505852; }
+#copy-status { margin: 6px 0; }
+textarea { box-sizing: border-box; width: 100%; min-height: 10rem; font: inherit; }
+.step-note, details { padding-inline-start: 12px; }
+details summary { color: #1b553d; cursor: pointer; }
+pre { margin: 4px 0; white-space: pre-wrap; font: inherit; }

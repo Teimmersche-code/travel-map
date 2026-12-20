@@ -922,6 +922,12 @@ const firebaseConfig = {
     - `manifest.json` 為 452 bytes，SHA-256 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
   - PR #13 保持開啟，iPhone 主畫面 App 實機續測待擁有者進行。
 
+- 2026-12-20：完成 PR 7b 的獨立 IndexedDB 診斷（🔧 50）。以 `node node_modules/vite/bin/vite.js build --config diagnostics/idb/vite.config.ts` 建置到 `diagnostics/idb/dist-diag/`，產物只含診斷頁、它的 manifest、圖示與程式資源，沒有 service worker 註冊。
+  - 從 `diagnostics/idb/` 執行 `firebase hosting:channel:deploy diag-idb --expires 7d --project travel-map-ba5ce`。預覽版本 `94d7ed7034409580`，臺灣時間 2026-12-27 21:30:45 到期。[診斷預覽](https://travel-map-ba5ce--diag-idb-f3sgme1j.web.app)
+  - 部署後執行 `firebase hosting:channel:list --project travel-map-ba5ce`，確認 live 仍為 `aabb8f246052373b`。
+  - 電腦 Chrome 從預覽網址執行兩次，①–⑤ 每次 12 個步驟全部 ✅，無未處理錯誤、無跨站請求、無 service worker 控制。第二次已重新開啟兩個既有 Firestore 資料庫，離線寫入後都能從快取讀回，也成功複製完整結果。截圖使用 390 × 844、裝置像素比 3。[Chrome 截圖](../diagnostics/idb/chrome.png)
+  - iPad 與 iPhone 主畫面 App 的實機診斷待擁有者執行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
