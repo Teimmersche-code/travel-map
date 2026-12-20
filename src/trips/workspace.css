@@ -130,6 +130,7 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .place-lodging, .place-candidate { display: grid; flex: none; width: 1.6rem; place-items: center; }
 .place-candidate::before { content: ''; width: .65rem; height: .65rem; border: 1px dashed var(--muted); border-radius: 50%; }
 .diagnostics { font-size: var(--text-small); }
+.diagnostics textarea { box-sizing: border-box; width: 100%; }
 .standalone-map { height: 100%; overflow-y: auto; }
 [data-standalone] .trip-workspace::before {
   content: ''; position: absolute; inset: 0 0 auto; height: var(--safe-top); z-index: 3; pointer-events: none;

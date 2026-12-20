@@ -928,6 +928,11 @@ const firebaseConfig = {
   - 電腦 Chrome 從預覽網址執行兩次，①–⑤ 每次 12 個步驟全部 ✅，無未處理錯誤、無跨站請求、無 service worker 控制。第二次已重新開啟兩個既有 Firestore 資料庫，離線寫入後都能從快取讀回，也成功複製完整結果。截圖使用 390 × 844、裝置像素比 3。[Chrome 截圖](../diagnostics/idb/chrome.png)
   - iPad 與 iPhone 主畫面 App 的實機診斷待擁有者執行。
 
+- 2026-12-20：完成 PR 7b 正式 App 啟動診斷（🔧 50）。同步診斷開啟時才記錄重連各步開始、完成與中止原因、登入狀態分類，以及啟動 10／30 秒尚未收到伺服器快照時的最後一步。
+  - 建立 Firestore 前，以 Firestore 的 `setLogLevel('debug')` 搭配 Firebase `onLog` 攔截詳細紀錄。每行加上啟動後經過的毫秒數、遮蔽 JWT，最長 400 字元。最早 200 行和最新 100 行保留在記憶體，面板只顯示行數，可複製完整診斷純文字。剪貼簿失敗時提供已全選的文字框。
+  - Windows Chrome 搭配 Vite 與 Auth／Firestore Emulator，以虛構訪客身分驗證 `?diag=1` 的重連、登入、伺服器快照與剪貼簿全文，並驗證複製失敗時的全選文字框。另模擬收不到快照，確認 10／30 秒提示與離線中止。切換 `?diag=0` 後，診斷面板入口消失、連線與詳細紀錄為空，無新增診斷儲存寫入。
+  - App 測試 135 項、Worker 測試 21 項、`tsc --noEmit`、`vite build` 通過。Rules 未修改，未重跑 Rules 測試。iPad Safari 與主畫面 App 待實機測，未部署。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
