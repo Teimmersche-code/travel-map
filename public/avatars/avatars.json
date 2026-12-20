@@ -1,0 +1,64 @@
+{
+ "portraits": [
+  {
+   "code": "p01",
+   "name": "貓・貝雷帽",
+   "bg": "#EFE0BD"
+  },
+  {
+   "code": "p02",
+   "name": "狗・圍巾",
+   "bg": "#DBE4EA"
+  },
+  {
+   "code": "p03",
+   "name": "熊・漁夫帽",
+   "bg": "#F1E8D8"
+  },
+  {
+   "code": "p04",
+   "name": "狐狸・墨鏡",
+   "bg": "#F0D9D1"
+  },
+  {
+   "code": "p05",
+   "name": "男・報童帽",
+   "bg": "#DFE6D3"
+  },
+  {
+   "code": "p06",
+   "name": "女・草帽",
+   "bg": "#E4DDEC"
+  },
+  {
+   "code": "p07",
+   "name": "小熊貓・耳機",
+   "bg": "#DFE6D3"
+  },
+  {
+   "code": "p08",
+   "name": "貓頭鷹・眼鏡",
+   "bg": "#E6E2DA"
+  },
+  {
+   "code": "p09",
+   "name": "企鵝・毛帽",
+   "bg": "#F0D9D1"
+  },
+  {
+   "code": "p10",
+   "name": "鹿・相機",
+   "bg": "#EFE0BD"
+  },
+  {
+   "code": "p11",
+   "name": "兔子・頭巾",
+   "bg": "#DBE4EA"
+  },
+  {
+   "code": "p12",
+   "name": "綿羊・頸枕",
+   "bg": "#E4DDEC"
+  }
+ ]
+}
