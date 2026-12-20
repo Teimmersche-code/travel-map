@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="換頁診斷">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="icon" href="/icon-192.png" type="image/png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <title>換頁診斷</title>
+  </head>
+  <body>
+    <main>
+      <h1>換頁診斷</h1>
+      <div class="actions">
+        <button id="direct" type="button">直接跳頁</button>
+        <button id="close" type="button">先關資料庫再跳頁</button>
+        <button id="worker" type="button">安裝 service worker</button>
+        <button id="copy" type="button">複製結果</button>
+        <button id="clear" type="button">清除紀錄</button>
+      </div>
+      <p id="action-status" role="status" hidden></p>
+      <p id="storage-status" role="status" hidden></p>
+      <textarea id="copy-fallback" aria-label="診斷結果全文" readonly hidden></textarea>
+      <table aria-labelledby="history-title">
+        <caption id="history-title">跨頁紀錄</caption>
+        <thead>
+          <tr><th scope="col">載入</th><th scope="col">資料庫結果</th><th scope="col">SW 控制</th></tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+      <details>
+        <summary>本次載入的 Firestore 紀錄</summary>
+        <pre id="firestore-log"></pre>
+      </details>
+    </main>
+    <script type="module" src="./diag.ts"></script>
+  </body>
+</html>

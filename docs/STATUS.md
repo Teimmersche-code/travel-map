@@ -937,6 +937,11 @@ const firebaseConfig = {
   - 部署前後對 `/tiles/` 完整下載並比對長度、SHA-256，均回 HTTP 200 且檔案一致。`salzburg.pmtiles` 為 10,086,006 bytes、`1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`；`berchtesgaden.pmtiles` 為 4,641,048 bytes、`19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`；`manifest.json` 為 452 bytes、`72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
   - 從正式站讀回首頁、主程式及 Service Worker，SHA-256 均與此次建置相符。iPad Safari 與主畫面 App 診斷待實機驗證。[正式站](https://travel-map-ba5ce.web.app/)
 
+- 2026-12-21：完成 PR 7b 獨立換頁診斷（🔧 50）。沿用正式 App 的 Firestore 多分頁持久化設定，以測試專案停用網路後寫入並從快取讀回。支援直接跳頁、先關資料庫再跳頁、手動裝卸 service worker、保留 30 筆跨頁紀錄及複製完整診斷。
+  - 以 `node node_modules/vite/bin/vite.js build --config diagnostics/nav/vite.config.ts` 建置到 `diagnostics/nav/dist-diag-nav/`。輸出只有診斷頁的 7 個檔案，首頁無自動註冊 service worker。診斷目錄自己的 `.gitignore` 排除建置產物。
+  - 從 `diagnostics/nav/` 執行 `firebase hosting:channel:deploy diag-nav --expires 7d --project travel-map-ba5ce`，預覽版本 `eb630275b8eda9bf`，臺北時間 2026-12-28 00:44:57 到期。以 `firebase hosting:channel:list --project travel-map-ba5ce` 核對 live 仍為 `16e507aa7d4e73bc`、`diag-idb` 仍為 `94d7ed7034409580`。[換頁診斷預覽](https://travel-map-ba5ce--diag-nav-peogy1sb.web.app/)
+  - Windows Chrome 159 驗證 7 次載入，步驟 3、4 全部成功，兩次先關資料庫都成功。Chrome DevTools 確認裝好 service worker 後的導覽由它回應，移除並重新整理後未受控制且 Cache Storage 為空。剪貼簿、失敗時全選文字框、只清除跨頁紀錄均通過。型別檢查通過。截圖採用 390 × 844、裝置像素比 3，依本次檔案範圍存於診斷目錄。iPad 主畫面 App 待實機確認。[Chrome 截圖](../diagnostics/nav/chrome.png)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

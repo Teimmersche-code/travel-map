@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "travel-map-ba5ce",
+    "public": "dist-diag-nav",
+    "headers": [
+      {
+        "source": "/sw.js",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  }
+}
