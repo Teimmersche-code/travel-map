@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { frameMap } from '../map/TripMarkers'
 import { routeColors } from '../map/style-config'
 import type { Coordinates } from '../places/google-maps'
-import { closestSketchEdge, sketchLines, type SketchEdit, type SketchPoint } from './route-sketch'
+import { blankTap, closestSketchEdge, sketchLines, type SketchEdit, type SketchPoint } from './route-sketch'
 
 const sourceId = 'route-sketch'
 const tailId = 'route-sketch-tail'
@@ -13,7 +13,7 @@ type Pixel = { x: number; y: number }
 type Target =
   | { type: 'turn'; index: number }
   | { type: 'edge'; index: number; point: Coordinates }
-  | { type: 'blank'; index: number }
+  | { type: 'blank'; index: number; action: 'deselect' | 'append' }
 type Preview =
   | { type: 'hover'; point: Coordinates }
   | { type: 'insert' | 'move'; index: number; point: Coordinates }
@@ -25,7 +25,7 @@ function marker(point: Coordinates, element: HTMLElement) {
 
 export function RouteSketchMap({ map, from, to, turns, complete, walking, editable, selected, select, edit }: {
   map?: Map; from: Coordinates; to: Coordinates; turns: SketchPoint[]; complete: boolean; walking: boolean;
-  editable: boolean; selected?: number; select: (index: number) => void; edit: (action: SketchEdit) => void;
+  editable: boolean; selected?: number; select: (index?: number) => void; edit: (action: SketchEdit) => void;
 }) {
   const [preview, setPreview] = useState<Preview>()
   const turnMarkers = useRef<Marker[]>([])
@@ -82,7 +82,7 @@ export function RouteSketchMap({ map, from, to, turns, complete, walking, editab
     }
   }, [map])
 
-  const choose = useEffectEvent((index: number) => select(index))
+  const choose = useEffectEvent((index?: number) => select(index))
   useEffect(() => {
     if (!map) return
     const endpoints = [{ point: from, label: '起點' }, { point: to, label: '終點' }].map(({ point, label }) => {
@@ -153,7 +153,8 @@ export function RouteSketchMap({ map, from, to, turns, complete, walking, editab
     const paths = sketchLines(points, complete)
     const edge = closestSketchEdge(paths.solid, pixel, touch ? 21 : pointHitRadius)
     if (edge) return { type: 'edge', index: edge.index, point: unproject(map, edge.point) }
-    if (!complete && !closestSketchEdge(paths.tail, pixel, 5)) return { type: 'blank', index: turns.length }
+    const action = blankTap(selected, complete)
+    if (action && !closestSketchEdge(paths.tail, pixel, 5)) return { type: 'blank', index: turns.length, action }
   })
   useEffect(() => {
     if (!map || !editable) return
@@ -172,7 +173,7 @@ function unproject(map: Map, pixel: Pixel): Coordinates {
 
 function bindGestures(map: Map, drawing: boolean, actions: {
   hit: (pixel: Pixel, touch: boolean, target: Element | null) => Target | undefined;
-  preview: (preview?: Preview) => void; edit: (action: SketchEdit) => void; select: (index: number) => void;
+  preview: (preview?: Preview) => void; edit: (action: SketchEdit) => void; select: (index?: number) => void;
 }) {
   const surface = map.getCanvasContainer()
   const cursor = (value = '') => { surface.dataset.sketchCursor = value || (drawing ? 'crosshair' : '') }
@@ -259,7 +260,8 @@ function bindGestures(map: Map, drawing: boolean, actions: {
       actions.edit({ type: 'insert', index: target.index, point: moved ? unproject(map, point) : target.point })
     }
     if (target.type === 'blank' && !moved && releasedOnMap) {
-      actions.edit({ type: 'insert', index: target.index, point: unproject(map, point) })
+      if (target.action === 'deselect') actions.select()
+      else actions.edit({ type: 'insert', index: target.index, point: unproject(map, point) })
     }
     if (event.pointerType !== 'touch' && releasedOnMap && claimed) cursor('pointer')
   }

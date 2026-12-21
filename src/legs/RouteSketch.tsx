@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LegOption } from '../model'
 import type { PlaceEntry } from '../places/data'
-import { buildSketch, MAX_SKETCH_STATIONS, sketchInterior, updateSketchHistory, type SketchEdit, type SketchPoint } from './route-sketch'
+import { buildSketch, manualDuration, MAX_SKETCH_STATIONS, sketchInterior, updateSketchHistory, type SketchEdit, type SketchPoint } from './route-sketch'
 import { RouteSketchMap } from './RouteSketchMap'
 import { formatDistance, modeLabels } from './route-view'
 import { ActionButton, BottomSheet, FormTopBar, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
@@ -14,22 +14,24 @@ const manualModes = ['walk', 'transit', 'taxi', 'other'] as const
 
 export function RouteSketch({ map, from, to, option, cancel, save }: {
   map?: Map; from: PlaceEntry; to: PlaceEntry; option?: LegOption; cancel: () => void;
-  save: (fields: ReturnType<typeof buildSketch>, manual?: { durationMin: number; manualMode: ManualMode }) => void;
+  save: (fields: ReturnType<typeof buildSketch>, manual?: { durationMin: number | null; manualMode: ManualMode }) => void;
 }) {
   const [history, setHistory] = useState<SketchPoint[][]>(() => [option ? sketchInterior(option.segments) : []])
   const [selected, setSelected] = useState<number>()
   const [form, setForm] = useState<'station' | 'details'>()
   const [error, setError] = useState('')
   const [manualMode, setManualMode] = useState<ManualMode>()
-  const [durationText, setDuration] = useState('')
+  // Undefined follows the travel mode. An empty string is an explicitly cleared estimate.
+  const [durationInput, setDuration] = useState<string>()
   const [stationName, setStationName] = useState('')
   const turns = history[history.length - 1]
   const selectedTurn = selected === undefined ? undefined : turns[selected]
+  const walking = option?.kind === 'walk' || option?.manualMode === 'walk'
+  const built = useMemo(() => buildSketch(from, to, turns, walking), [from, to, turns, walking])
+  const durationText = manualDuration(manualMode, built.distanceM, durationInput)
   const dismiss = useFormDismiss(form === 'station' ? stationName : form === 'details' ? [manualMode, durationText] : '',
     form === 'station' ? selectedTurn?.station ?? '' : form === 'details' ? [undefined, ''] : '')
   const atStationLimit = turns.filter(point => point.station).length >= MAX_SKETCH_STATIONS
-  const walking = option?.kind === 'walk' || option?.manualMode === 'walk'
-  const built = useMemo(() => buildSketch(from, to, turns, walking), [from, to, turns, walking])
   const workspace = map?.getContainer().closest('.trip-workspace')
 
   function backToSketch() {
@@ -37,7 +39,7 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
       setForm(undefined)
       setError('')
       setManualMode(undefined)
-      setDuration('')
+      setDuration(undefined)
     })
   }
 
@@ -47,7 +49,7 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
     setError('')
   }
 
-  function finish(manual?: { durationMin: number; manualMode: ManualMode }) {
+  function finish(manual?: { durationMin: number | null; manualMode: ManualMode }) {
     try {
       const result = buildSketch(from, to, turns, walking || manual?.manualMode === 'walk')
       if (option?.kind === 'walk' && result.segments.length === 1) {
@@ -81,18 +83,23 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
     </form> : form === 'details' ? <BottomSheet title="新增手動方案" backLabel="返回描線" close={backToSketch}>
       <form className="place-form" onSubmit={event => {
         event.preventDefault()
-        const durationMin = (event.currentTarget.elements.namedItem('durationMin') as HTMLInputElement).valueAsNumber
-        if (manualMode && Number.isFinite(durationMin) && durationMin >= 0) finish({ durationMin, manualMode })
+        if (manualMode) finish({ durationMin: durationText ? Number(durationText) : null, manualMode })
       }}>
         <div className="choice-tags" role="group" aria-label="交通方式">{manualModes.map(mode =>
-          <ActionButton key={mode} aria-pressed={manualMode === mode} onClick={() => setManualMode(mode)}>{modeLabels[mode]}</ActionButton>)}</div>
+          <ActionButton key={mode} aria-pressed={manualMode === mode} onClick={() => {
+            if (mode !== manualMode && durationInput === '') setDuration(undefined)
+            setManualMode(mode)
+          }}>{modeLabels[mode]}</ActionButton>)}</div>
         <GroupCard rows>
-          <label className="ui-field-row"><span>時間（分鐘）</span><input name="durationMin" type="number" min="0" step="any" inputMode="decimal"
-            value={durationText} onChange={event => setDuration(event.target.value)} required /></label>
+          <div>
+            <label className="ui-field-row"><span>時間（分鐘）</span><input name="durationMin" type="number" min="0" step="any" inputMode="decimal"
+              value={durationText} onChange={event => setDuration(event.target.value)} aria-describedby="manual-time-hint" /></label>
+            <small id="manual-time-hint" className="ui-fine-print">可參考 Google Maps</small>
+          </div>
           <div className="ui-field-row"><span>路線距離</span><span>{formatDistance(built.distanceM)}</span></div>
         </GroupCard>
         {error && <WarningLine>{error}</WarningLine>}
-        <ActionButton variant="primary" type="submit" disabled={!manualMode || !durationText}>儲存方案</ActionButton>
+        <ActionButton variant="primary" type="submit" disabled={!manualMode}>儲存方案</ActionButton>
       </form>
     </BottomSheet> : selected !== undefined && selectedTurn ? <>
       <header><strong>轉折點</strong><ActionButton variant="icon" aria-label="取消選取轉折點" onClick={() => setSelected(undefined)}><Icon name="close" /></ActionButton></header>

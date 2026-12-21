@@ -1009,6 +1009,17 @@ const firebaseConfig = {
   - 截圖（`docs/screenshots/pr7b/`，共 20 張）：`fix4-b-place-fields-{320,390}-{standard,large}.png` 與同名加 `-empty.png` 的未填版本、`fix4-b-conflict-{add,edit}-390.png`、`fix4-b-empty-day-390.png`、`fix4-b-cross-year-{standard,large}-{320,390}.png`、`fix4-b-overview-{first,middle,last}-390.png`、`fix4-b-no-transport-{view,edit}-390.png`。
   - 📱 待 iPhone、iPad 主畫面 App 實測：① 以標準及大字級檢查原生抵達時間、清除及分鐘完整顯示。② 開 4 天總覽，輕點應有回饋，按下即滑不閃底色，短拉回彈、長拉關閉。③ 開 17 天總覽（若直向放得下，轉橫向），滑動放手有慣性，捲到頂再下拉才拖動窗格。④ 編輯模式按住把手慢拖、快拖、按住約 1 秒再拖各 3 次，排序正確且不選字、不跳選單。Chrome 模擬不能取代實機驗收。
 
+- 2026-12-21：完成 PR 7b 修正 4 階段 C（🔧 B-1、40、42、43、58、59、60）。依 `597cfd0` 的 SPEC v8.7 §7.3、§7.4、§7.5、§7.9、design §2.6、§2.9 與任務檔。未改 Worker、Rules、套件，未部署。
+  - 🔧 B-1 依決策 CV 修正階段 B 的做法。「編輯中」與日期整行放得下就維持原字級，超寬才一起縮小，固定下限 12 px。跨年檢查涵蓋標準與大字級、兩組日期、整行不換行、不裁切、無 transform。320 px 下「12/18～1/31」兩種字級均為 13 px，「12/18～12/31」均為 12 px。390 px 下兩組皆維持標準 13 px、大字級 15 px。重拍 `fix4-b-cross-year-{standard,large}-{320,390}.png` 四張，只有 `large-320` 的檔案內容改變。
+  - 🔧 40 的 Photon 請求送出後 3 秒逾時即取消。連線、HTTP、回應格式錯誤與逾時都清除舊建議並顯示灰字，失敗不快取，重試成功或回傳 0 筆即清除提示。使用者中止不提示。截圖 `fix4-c-suggestion-failure-390.png`。
+  - 🔧 42 依實際搜尋參數顯示「不限地圖畫面再搜尋」。同字同國家移除 viewbox 與 bounded，取代清單並預選第一筆，再搜尋所有國家仍不限畫面。改字重查恢復畫面偏向。測試有無國家、再查參數及快取區隔。截圖 `fix4-c-{before,after}-retry-390.png`。
+  - 🔧 43 網址有名稱與地址時，先查地址，再從周圍 ±5 km 方框內最多 10 筆名稱結果取 5 km 內最近者。保留原名稱預填，顯示類型及名稱定位來源。名稱查無、超距或失敗保留地址，地址失敗則改查全文。測試每次最多兩次 Nominatim 請求。截圖 `fix4-c-url-name-390.png`。
+  - 🔧 58 分別記錄當次查詢已存的代表搭法與接駁方式，原位顯示停用的灰色「已儲存 ✓」，寫入失敗可重試。另測取代方案後返回連線面板。截圖 `fix4-c-saved-result-390.png`。
+  - 🔧 59 選取轉折點或站點後輕點空白處只取消選取，新描線再點才加點。截圖 `fix4-c-selected-turn-390.png`。
+  - 🔧 60 步行預填距離除以每分鐘 75 公尺後無條件進位的分鐘數，換方式只清除估算值，保留手填值。可清空儲存，欄位下顯示「可參考 Google Maps」。以 Firestore Emulator 回讀確認時間為 null 且能設為主要。方案列及交通列顯示距離與「時間未填」。依任務檔補充與 §7.5，同一連線的方案仍按確認先後排列，主要方案規則不變。§7.3 的交通列依時間排序，未填與直線、待查詢排最後。截圖 `fix4-c-{walk-estimate,optional-time,missing-time,transport}-390.png`。
+  - 驗證通過 `npm run build`、App 167／167、Worker 21／21。Chrome 搭配本機 Auth／Firestore Emulator 與模擬外部服務執行 `scripts/screenshots-pr7b.mjs`。原有 `--stage=fix2`、`--stage=fix4-b` 及新增的 `--stage=fix4-c` 均通過 320、375、390 px 無橫向捲動檢查，B-1 另測 820、1280 px，C 另測 1280 px。階段 C 新增 10 張 390 × 844、3 倍解析度截圖，與跨年截圖同放在 `docs/screenshots/pr7b/`。
+  - 📱 待 iPhone 主畫面 App 實測跨年日期與按鈕、打字建議失敗後按搜尋鍵、不限畫面重搜、分享網址名稱定位、搭法連續儲存、點空白處取消選取及手動時間輸入。外部服務的實際回應與觸控手感未以實機確認。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

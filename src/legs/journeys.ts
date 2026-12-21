@@ -250,3 +250,11 @@ export function rankTransitOptions(options: readonly TransitOption[], draft: Pic
   })).sort((a, b) => Number(a.slowerThanWalkMinutes !== null) - Number(b.slowerThanWalkMinutes !== null) ||
     a.option.representative.durationMin - b.option.representative.durationMin)
 }
+
+// Variants keep their identity for the lifetime of one query, even when groups are re-ranked.
+export function markVariantSaved(saved: ReadonlySet<TransitVariant> | undefined, variant: TransitVariant, value = true) {
+  const next = new Set(saved)
+  if (value) next.add(variant)
+  else next.delete(variant)
+  return next
+}

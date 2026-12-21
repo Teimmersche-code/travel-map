@@ -48,8 +48,7 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .sketch-top .ui-top-bar-title { justify-self: stretch; }
 .sketch-top > .ui-button { white-space: nowrap; }
 .trip-date { font-variant-numeric: tabular-nums; }
-.is-editing .trip-date { overflow: visible; }
-.is-editing .trip-date > span { display: inline-block; transform-origin: left center; }
+.is-editing .trip-date { flex: none; overflow: visible; text-overflow: clip; }
 @media (max-width: 374px), (min-width: 900px) and (orientation: landscape) {
   .trip-heading .trip-header.is-editing { column-gap: 0; padding-inline: 0; }
 }
@@ -265,6 +264,7 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .route-primary-badge, .route-slower { background: var(--sand); color: var(--ink); border-radius: .4rem; padding: .12rem .4rem; }
 .route-slower { margin-inline-start: .35rem; background: var(--paper); color: var(--muted); }
 .route-results { border: 0; margin: 0; }
+.route-results .ui-button.route-saved:disabled { color: var(--muted); opacity: 1; }
 .route-results p { margin-block: .22rem; }
 .route-departures { color: var(--ink); font-size: var(--text-body); }
 .route-actions { margin-block: .8rem .2rem; }

@@ -1,4 +1,4 @@
-import { distanceMeters, fullMapsUrl, mapsPlaceDetails, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
+import { distanceMeters, nameSearchBox, nameSearchRadius, fullMapsUrl, mapsPlaceDetails, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
   type Coordinates } from './google-maps.ts'
 import { typeName } from './place-types.ts'
 
@@ -6,7 +6,7 @@ const worker = 'https://travel-map-shortlink.viatharos.workers.dev'
 const geocoderOptions = { extratags: '1', namedetails: '1', addressdetails: '1' }
 export const safariHint = '請在 Google Maps App 分享後選「以 Safari 開啟」，再從網頁版複製完整網址。'
 export type MapView = Coordinates & { zoom: number, bounds?: [number, number, number, number] }
-type Source = '名稱搜尋' | 'Photon 建議' | '地址定位' | 'Google Maps 網址' | 'Google Maps 網址（地址定位）' | 'Google Maps 網址（城鎮定位）' | '座標'
+type Source = '名稱搜尋' | 'Photon 建議' | '地址定位' | 'Google Maps 網址' | 'Google Maps 網址（名稱定位）' | 'Google Maps 網址（地址定位）' | 'Google Maps 網址（城鎮定位）' | '座標'
 type Precision = '門牌' | '街道' | '區域' | '地圖中心'
 export type LocationResult = Coordinates & {
   name: string, chinese?: string, address: string, source: Source,
@@ -59,7 +59,7 @@ export function distinctResults(results: LocationResult[]) {
 }
 
 type CacheEntry = { key: string, data: unknown, expires: number }
-async function cachedJson<T>(url: string, key: string, signal: AbortSignal, ttl: number): Promise<T> {
+async function cachedJson<T>(url: string, key: string, signal: AbortSignal, ttl: number, valid?: (data: T) => boolean): Promise<T> {
   signal.throwIfAborted()
   const storageKey = 'travel-map/geocoding'
   let cache: CacheEntry[] = []
@@ -67,7 +67,7 @@ async function cachedJson<T>(url: string, key: string, signal: AbortSignal, ttl:
     const stored = JSON.parse(localStorage.getItem(storageKey) ?? '[]') as CacheEntry[]
     cache = stored.filter(entry => entry.expires > Date.now())
     const cached = cache.find(entry => entry.key === key)
-    if (cached) return cached.data as T
+    if (cached && (!valid || valid(cached.data as T))) return cached.data as T
   } catch { /* Search still works when local storage is unavailable. */ }
   const response = await fetch(url, { signal })
   if (!response.ok) {
@@ -75,6 +75,8 @@ async function cachedJson<T>(url: string, key: string, signal: AbortSignal, ttl:
     throw new Error(data.error ?? 'upstream')
   }
   const data = await response.json() as T
+  signal.throwIfAborted()
+  if (valid && !valid(data)) throw new Error('upstream')
   try {
     localStorage.setItem(storageKey, JSON.stringify([{ key, data, expires: Date.now() + ttl }, ...cache].slice(0, 80)))
   } catch { /* A full cache does not prevent searching. */ }
@@ -84,19 +86,26 @@ async function cachedJson<T>(url: string, key: string, signal: AbortSignal, ttl:
 const day = 86_400_000
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ')
 
-export async function searchPlaces(text: string, view: MapView | undefined, signal: AbortSignal,
-  source: Source = '名稱搜尋', countries: string[] = []) {
-  const params = new URLSearchParams({ ...geocoderOptions, q: normalize(text), limit: '10' })
-  if (countries.length) params.set('countrycodes', countries.join(',').toLowerCase())
+export function searchViewbox(view?: MapView) {
   if (view?.bounds && view.zoom > 1) {
     const [left, south, right, north] = view.bounds
     const worldShift = 360 * Math.round(((left + right) / 2 - view.lng) / 360)
     const west = Math.max(-180, left - worldShift)
     const east = Math.min(180, right - worldShift)
     if (right - left < 360 && east > west) {
-      params.set('viewbox', [west, north, east, south].map(value => value.toFixed(4)).join(','))
-      params.set('bounded', '0')
+      return [west, north, east, south].map(value => value.toFixed(4)).join(',')
     }
+  }
+}
+
+export async function searchPlaces(text: string, view: MapView | undefined, signal: AbortSignal,
+  source: Source = '名稱搜尋', countries: string[] = [], near?: Coordinates) {
+  const params = new URLSearchParams({ ...geocoderOptions, q: normalize(text), limit: '10' })
+  if (countries.length) params.set('countrycodes', countries.join(',').toLowerCase())
+  const box = near ? nameSearchBox(near) : searchViewbox(view)
+  if (box) {
+    params.set('viewbox', box)
+    params.set('bounded', near ? '1' : '0')
   }
   const key = new URLSearchParams(params)
   key.set('q', normalize(text).toLowerCase())
@@ -112,10 +121,11 @@ export async function searchPlaces(text: string, view: MapView | undefined, sign
       country: address?.country_code?.toUpperCase(), wikidata: row.extratags?.wikidata,
       chinese: await chineseName(row.namedetails), address: row.display_name ?? '',
       type: typeName(row.category, row.type), osm: row.osm_type && row.osm_id ? row.osm_type + row.osm_id : undefined,
-      precision: source === '名稱搜尋' ? undefined : addressPrecision(row),
+      precision: near || source === '名稱搜尋' ? undefined : addressPrecision(row),
     }
   }))
-  return distinctResults(results.filter(result => result !== undefined))
+  const matches = results.filter(result => result !== undefined)
+  return near ? matches : distinctResults(matches)
 }
 
 export async function reversePlace(point: Coordinates, signal: AbortSignal) {
@@ -137,6 +147,21 @@ export function rankPhoton(features: PhotonFeature[]) {
     .sort((a, b) => photonRank(a.properties) - photonRank(b.properties))
 }
 
+type PhotonResponse = { features: PhotonFeature[] }
+
+function validPhoton(data: PhotonResponse) {
+  return Array.isArray(data?.features) && data.features.every(feature => {
+    const point = feature?.geometry?.coordinates
+    const props = feature?.properties
+    return Array.isArray(point) && !!coordinates(point[1], point[0]) &&
+      !!props && typeof props === 'object' && !Array.isArray(props) &&
+      [props.name, props.street, props.countrycode, props.city, props.district, props.country, props.county, props.state,
+        props.osm_key, props.osm_value, props['name:zh'], props['name:zh-Hant'], props['name:zh-TW'],
+        props.extra?.['name:zh'], props.extra?.['name:zh-Hant'], props.extra?.['name:zh-TW']]
+        .every(value => value == null || typeof value === 'string')
+  })
+}
+
 export async function photonPlaces(text: string, view: MapView | undefined, signal: AbortSignal, countries: string[] = []) {
   const q = normalize(text)
   const params = new URLSearchParams({ q, lang: 'default', limit: '10', osm_tag: '!highway' })
@@ -148,7 +173,18 @@ export async function photonPlaces(text: string, view: MapView | undefined, sign
   }
   const key = new URLSearchParams(params)
   key.set('q', q.toLowerCase())
-  const data = await cachedJson<{ features: PhotonFeature[] }>('https://photon.komoot.io/api/?' + params, 'photon?' + key, signal, day)
+  signal.throwIfAborted()
+  const request = new AbortController()
+  const cancel = () => request.abort()
+  signal.addEventListener('abort', cancel)
+  const timeout = setTimeout(cancel, 3000)
+  let data: PhotonResponse
+  try {
+    data = await cachedJson<PhotonResponse>('https://photon.komoot.io/api/?' + params, 'photon?' + key, request.signal, day, validPhoton)
+  } finally {
+    clearTimeout(timeout)
+    signal.removeEventListener('abort', cancel)
+  }
   const results = await Promise.all(rankPhoton(data.features).map(async feature => {
     const [lng, lat] = feature.geometry.coordinates
     const point = coordinates(lat, lng)
@@ -203,9 +239,23 @@ export async function locateGoogle(value: string, view: MapView | undefined, sig
   if (query.kind === 'coordinates') return { lat: query.lat, lng: query.lng, name: '', address: '', source: 'Google Maps 網址' }
   readDetails?.({ name: query.name, address: query.address ?? query.townQuery })
   if (query.address) {
-    const source = 'Google Maps 網址（地址定位）'
-    const [hit] = await search(query.address, view, signal, source)
-    const result = hit ?? (await search(query.query, view, signal, source))[0]
+    let source: Source = 'Google Maps 網址（地址定位）'
+    const nameSource = 'Google Maps 網址（名稱定位）'
+    const onFailure = () => { signal.throwIfAborted(); return [] }
+    const [address] = await search(query.address, view, signal, source).catch(onFailure)
+    let result = address
+    if (address) {
+      const matches = await search(query.name, undefined, signal, nameSource, [], address).catch(onFailure)
+      // Check all ten candidates before the usual list deduplication and five-row limit.
+      const closest = matches.map(place => ({ place, distance: distanceMeters(address, place) }))
+        .filter(row => row.distance <= nameSearchRadius).sort((a, b) => a.distance - b.distance)[0]
+      if (closest) {
+        source = nameSource
+        result = { ...closest.place, precision: undefined }
+      }
+    } else {
+      result = (await search(query.query, view, signal, source).catch(onFailure))[0]
+    }
     if (result) return { ...result, source, name: query.name, chinese: undefined, translationName: undefined, wikidata: undefined }
     return
   }

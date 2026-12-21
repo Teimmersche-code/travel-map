@@ -197,17 +197,32 @@ export async function verifyFix4B({ page, context, origin, tripId, screenshot, s
     await button('取消').click()
     await button('放棄').click()
   }
-  await page.goto(origin + '/trips/' + longId)
-  await page.locator('.map[aria-busy=false]').waitFor()
-  for (const size of ['standard', 'large']) {
-    await setFont(size)
-    const date = page.locator('.is-editing .trip-date')
-    assert.equal(await date.innerText(), '12/18（六）～ 1/31（一）')
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const text = await date.locator('span').boundingBox()
-    const action = await button('完成').boundingBox()
-    assert.ok(text.x + text.width <= action.x + 1)
-    await capture('cross-year-' + size, [320, 390])
+  for (const [id, end] of [[longId + '-wide', '12/31（日）'], [longId, '1/31（一）']]) {
+    await page.goto(origin + '/trips/' + id)
+    await page.locator('.map[aria-busy=false]').waitFor()
+    for (const size of ['standard', 'large']) {
+      await setFont(size)
+      const date = page.locator('.is-editing .trip-date')
+      assert.equal(await date.innerText(), '12/18（六）～ ' + end)
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const text = await date.boundingBox()
+      const action = await button('完成').boundingBox()
+      assert.ok(text.x + text.width <= action.x + 1 && action.width >= 44 && action.height >= 44)
+      const font = await date.evaluate(node => {
+        const line = node.parentElement
+        const elements = [line, ...line.children]
+        const style = getComputedStyle(node)
+        if (line.scrollWidth > line.clientWidth || style.whiteSpace !== 'nowrap' ||
+            elements.some(el => getComputedStyle(el).transform !== 'none' || getComputedStyle(el).fontSize !== style.fontSize)) {
+          throw Error('Editing date must fit on one untransformed line with a uniform font')
+        }
+        return parseFloat(style.fontSize)
+      })
+      assert.ok(font >= 12)
+      if (width === 390) assert.equal(font, size === 'standard' ? 13 : 15)
+      console.log(width, size, end, font)
+      await capture('cross-year-' + size, id === longId ? [320, 390] : [])
+    }
   }
   await setFont('standard')
   await button('完成').click()

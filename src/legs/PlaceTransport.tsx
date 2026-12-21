@@ -2,7 +2,7 @@ import type { DayEntry } from '../days/schedule'
 import type { PlaceEntry } from '../places/data'
 import { candidate } from '../places/itinerary'
 import type { LegEntry } from './data'
-import { draftLabel, modeIcons, optionMetrics, optionMode, primaryOption, relocationHint, routeNeedsRefresh } from './route-view'
+import { draftLabel, modeIcons, optionMetrics, optionMode, primaryOption, relocationHint, routeNeedsRefresh, transportTime } from './route-view'
 import type { Routes } from './useRoutes'
 
 export function PlaceTransport({ place, days, routes, open }: {
@@ -16,9 +16,9 @@ export function PlaceTransport({ place, days, routes, open }: {
     const other = outgoing ? to : from
     const options = routes.optionsFor(leg.id)
     const primary = primaryOption(leg, options)
-    const time = primary ? primary.durationMin : leg.draftDurationMin
+    const time = transportTime(leg, primary)
     return [{ leg, from, to, other, outgoing, options, primary, time }]
-  }).sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || a.other.name.localeCompare(b.other.name, 'zh-TW'))
+  }).sort((a, b) => a.time - b.time || a.other.name.localeCompare(b.other.name, 'zh-TW'))
 
   if (!rows.length) return null
   return <section className="place-transport" aria-label="交通">

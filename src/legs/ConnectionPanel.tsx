@@ -8,7 +8,7 @@ import { DEFAULT_VISIBLE_TRANSIT_OPTIONS, formatNowDepartures, formatNowQuery, f
 import { placeTimezone } from './place-timezone'
 import { OptionDetails, OptionDetailsEditor, type OptionEditorKind } from './OptionDetailsEditor'
 import { replacementPrompt, type ReplacementChoice } from './route-replacement'
-import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionLetter, optionMode, primaryOption,
+import { draftLabel, manualSegmentLabels, modeIcons, modeLabels, optionSummary, optionLetter, optionMode, primaryOption,
   relocationHint, routeDuration, routeMetrics, routeNeedsRefresh, segmentEndpoints } from './route-view'
 import type { Routes } from './useRoutes'
 import { ActionButton, FormTopBar, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
@@ -69,6 +69,7 @@ function TransitResults({ results, replacing, editable, toggle, toggleVariants, 
   const [candidate, setCandidate] = useState<{ option: TransitOption; variant: TransitVariant }>()
   const labels = candidate && replacing && replacementPrompt(replacing, candidate.variant)
   function saveButton(option: TransitOption, variant: TransitVariant) {
+    if (editable && results.saved?.has(variant)) return <ActionButton variant="small" className="route-saved" disabled>已儲存 ✓</ActionButton>
     return editable && <ActionButton variant="small" disabled={!!results.replaceId && !replacing} onClick={() => {
       if (replacing && replacementPrompt(replacing, variant)) setCandidate({ option, variant })
       else save(option, variant)
@@ -201,7 +202,7 @@ export function ConnectionPanel({ routes, leg, from, to, fallbackTimezone, edita
               if (isOpen && editor?.id === option.id) leaveEditor(toggle)
               else toggle()
             }}>
-            <span aria-label={modeLabels[mode]}>{modeIcons[mode]}</span> {routeMetrics(option.durationMin, option.distanceM)}
+            <span aria-label={modeLabels[mode]}>{modeIcons[mode]}</span> {optionSummary(option)}
             {option.timeSource !== 'transitous' && <small>{option.timeSource === 'google' ? 'Google' : '手動'}</small>}
             {selected && <small className="route-primary-badge">主要</small>}
           </button>{editable && <MoreMenu label={`方案 ${optionLetter(index)} 操作`} inline>

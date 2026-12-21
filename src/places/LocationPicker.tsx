@@ -5,7 +5,7 @@ import { formatDistance } from '../legs/route-view'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { distanceMeters, fullMapsUrl, shortMapsUrl, type Coordinates } from './google-maps'
 import { coordinates, googleLink, locateGoogle, photonPlaces, reversePlace, safariHint, searchMessage,
-  searchPlaces, type LocationResult, type MapView } from './search'
+  searchPlaces, searchViewbox, type LocationResult, type MapView } from './search'
 import { SearchPins } from './SearchPins'
 import { confirmName } from './confirm-name'
 import { countryName } from '../trips/countries'
@@ -50,6 +50,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
   const [selected, setSelected] = useState(0)
   const [camera, setCamera] = useState({ showAll: true })
   const [formal, setFormal] = useState(false)
+  const [bias, setBias] = useState<MapView>()
   const [worldwide, setWorldwide] = useState(false)
   const [failure, setFailure] = useState<UrlFailure>()
   const [addressName, setAddressName] = useState('')
@@ -58,6 +59,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
   const [directAdjustment, setDirectAdjustment] = useState(!!relocate)
   const [adjusting, setAdjusting] = useState(!!relocate)
   const [adjustmentDistance, setAdjustmentDistance] = useState(() => formatDistance(0))
+  const [suggestionFailed, setSuggestionFailed] = useState(false)
   const [suggestions, setSuggestions] = useState<LocationResult[]>([])
   const [results, setResults] = useState<LocationResult[]>()
   const pin = directAdjustment ? directPin : results?.[selected]
@@ -93,7 +95,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
       if (scroller) scroller.scrollTop = resultScroll.current
     })
     return () => cancelAnimationFrame(frame)
-  }, [stage])
+  }, [stage, results])
   useLayoutEffect(() => {
     if (stage !== 'search' || !restored || !searchSnapshot.current) return
     const snapshot = searchSnapshot.current
@@ -197,7 +199,15 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
     suggestionRequest.current = controller
     const timer = window.setTimeout(() => {
       void photonPlaces(text, viewport(mapRef.current), controller.signal, countries)
-        .then(items => { if (!controller.signal.aborted) setSuggestions(items) }).catch(() => {})
+        .then(items => {
+          if (controller.signal.aborted) return
+          setSuggestions(items)
+          setSuggestionFailed(false)
+        }).catch(() => {
+          if (controller.signal.aborted) return
+          setSuggestions([])
+          setSuggestionFailed(true)
+        })
     }, 300)
     return () => {
       window.clearTimeout(timer)
@@ -223,9 +233,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
       }
     }
   }
-  const bias = useRef<MapView | undefined>(undefined)
   function rememberInput() {
-    bias.current = viewport(map)
     searchSnapshot.current = {
       scrollTop: searchPanel.current?.closest('.trip-panel-scroll')?.scrollTop ?? 0,
       camera: map && { center: map.getCenter(), zoom: map.getZoom() },
@@ -247,18 +255,18 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
     rememberInput()
     display([value], addressMode ? address : text || value.source, false)
   }
-  function search(all = worldwide) {
+  function search(all = worldwide, removeBias = false) {
     const query = addressMode ? address.trim() : text
     if (!query) return
     if (!online) { setError(offlineHint); return }
     if (!addressMode && urlLike && !mapsUrl) { setError('請貼上 Google Maps 網址，或輸入地點名稱或地址。'); return }
+    const view = removeBias ? undefined : results ? bias : viewport(map)
     if (!results) rememberInput()
-    setWorldwide(all)
     void run(async signal => {
       if (!addressMode && mapsUrl) {
         let details: UrlFailure = { title: '這個網址沒有地點資訊' }
         try {
-          const location = await locateGoogle(query, bias.current, signal, undefined, undefined,
+          const location = await locateGoogle(query, view, signal, undefined, undefined,
             value => { details = { title: '這個網址定位不到', ...value } })
           signal.throwIfAborted()
           if (location) display([location], location.name || location.source, false)
@@ -270,8 +278,10 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
         }
         return
       }
-      const rows = await searchPlaces(query, bias.current, signal, addressMode ? '地址定位' : '名稱搜尋', all ? [] : countries)
+      const rows = await searchPlaces(query, view, signal, addressMode ? '地址定位' : '名稱搜尋', all ? [] : countries)
       signal.throwIfAborted()
+      setBias(view)
+      setWorldwide(all)
       if (addressMode && rows.length) {
         display([rows[0]], query, true)
       } else display(rows, query, true)
@@ -312,6 +322,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
     setResults(undefined)
     setFailure(undefined)
     setSuggestions([])
+    if ([...value.trim()].length < 3 || /^(https?:\/\/|www\.)/i.test(value.trim())) setSuggestionFailed(false)
     setRestored(false)
     setWorldwide(false)
     setError('')
@@ -320,6 +331,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
   function enterAddress() {
     setAddressName(failure?.name || '')
     setAddress(failure?.address || '')
+    setSuggestionFailed(false)
     setAddressMode(true)
     setResults(undefined)
     setSuggestions([])
@@ -371,6 +383,8 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
               : '位置可能有偏差，可用「在 Google Maps 比對」比對後微調'}</WarningLine>}
           </div>}
         </li>)}</ul>
+        {formal && searchViewbox(bias) && <ActionButton className="ui-text all-countries" disabled={busy}
+          onClick={() => search(worldwide, true)}>不限地圖畫面再搜尋</ActionButton>}
         {expandScope && <ActionButton className="ui-text all-countries" disabled={busy} onClick={() => search(true)}>搜尋所有國家</ActionButton>}
       </div>
       {(pin.geocoder || pin.adjusted) &&
@@ -432,6 +446,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
       <li>地點名稱（展館、車站）</li><li>Google Maps 網址（含分享短網址）</li><li>街道地址（可加城市名）</li></ul></div>}
     {busy && <p role="status">{mapsUrl && !addressMode ? '正在讀取 Google Maps 網址…' : '查詢中…'}</p>}
     {error && <p role="alert">{error}</p>}
+    {!busy && online && suggestionFailed && <p className="ui-fine-print" role="status">打字建議暫時無法使用，按搜尋鍵看完整結果</p>}
     {!busy && rows.length > 0 && <>
       <ul className="search-results">{rows.map((row, index) => <li key={index}>
         <button className="result-select" onClick={() => online ? choose(row) : setError(offlineHint)}><ResultLabel place={row} /></button>

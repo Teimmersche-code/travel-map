@@ -19,8 +19,18 @@ export const routeDuration = (minutes: number | null) => minutes === null ? '' :
 export const routeMetrics = (minutes: number | null, meters: number | null) =>
   [routeDuration(minutes), meters === null ? '' : formatDistance(meters)].filter(Boolean).join(' · ')
 
+export function optionSummary(option: Pick<LegOption, 'durationMin' | 'distanceM'>) {
+  const text = routeMetrics(option.durationMin, option.distanceM)
+  return option.durationMin === null ? [text, '時間未填'].filter(Boolean).join(' · ') : text
+}
+
+export function transportTime(leg: Pick<Leg, 'draftKind' | 'draftDurationMin'>, primary?: Pick<LegOption, 'durationMin'>) {
+  const minutes = primary ? primary.durationMin : leg.draftKind === 'walk' ? leg.draftDurationMin : null
+  return minutes ?? Infinity
+}
+
 export function optionMetrics(option: Pick<LegOption, 'durationMin' | 'distanceM' | 'timeSource'>, withDistance = true) {
-  const text = routeMetrics(option.durationMin, withDistance ? option.distanceM : null)
+  const text = withDistance ? optionSummary(option) : routeDuration(option.durationMin)
   const source = option.timeSource === 'google' ? 'Google' : option.timeSource === 'manual' ? '手動' : ''
   return [text, source].filter(Boolean).join(' · ')
 }

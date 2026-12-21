@@ -24,6 +24,7 @@ export async function checkLayout(page, name) {
     const containers = 'html,body,#root,.sheet,.trip-workspace,.trip-panel,.trip-panel-scroll,.trip-panel-footer,' +
       '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.place-form,.place-field-grid,' +
       '.trip-header,.day-tabs,.day-middle,.day-overview-row,.day-editor form,.day-calendar,.day-calendar-grid,.day-palette-colors,' +
+      '.place-search,.route-results,.route-panel,.route-sketch,.route-options,.place-transport,.transport-row,' +
       '.location-input,.search-results,.location-confirm,.location-scroll,.location-actions,.search-failure,.coordinates-entry form,' +
       '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row,.place-lodging-dates,' +
       '.cloud-usage,.cloud-usage ul,.discard-sheet .ui-sheet-heading'

@@ -1,4 +1,4 @@
-import type { Segment } from '../model/index.ts'
+import type { LegOption, Segment } from '../model/index.ts'
 import type { Coordinates } from '../places/google-maps.ts'
 import { decodePolyline, routeDistance, simplifyPolyline, storePolyline } from './polyline.ts'
 import { routePoints } from './route-view.ts'
@@ -11,6 +11,15 @@ export type SketchEdit =
   | { type: 'station'; index: number; name?: string }
   | { type: 'delete'; index: number }
   | { type: 'undo' }
+
+export function manualDuration(mode: LegOption['manualMode'] | undefined, meters: number, input?: string) {
+  return input ?? (mode === 'walk' ? String(Math.ceil(meters / 75)) : '')
+}
+
+export function blankTap(selected: number | undefined, complete: boolean) {
+  if (selected !== undefined) return 'deselect'
+  if (!complete) return 'append'
+}
 
 export function updateSketchHistory(history: SketchPoint[][], edit: SketchEdit) {
   if (edit.type === 'undo') return history.length > 1 ? history.slice(0, -1) : history

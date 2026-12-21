@@ -130,10 +130,18 @@ export function parseMapsQuery(url: URL): MapsQuery | undefined {
 
 export type Coordinates = { lat: number, lng: number }
 
+const earthRadius = 6_371_008.8
+export const nameSearchRadius = 5000
+export function nameSearchBox({ lat, lng }: Coordinates) {
+  const dy = nameSearchRadius / earthRadius * 180 / Math.PI
+  const dx = dy / Math.cos(lat * Math.PI / 180)
+  return [Math.max(-180, lng - dx), Math.min(90, lat + dy), Math.min(180, lng + dx), Math.max(-90, lat - dy)].join(',')
+}
+
 export function distanceMeters(a: Coordinates, b: Coordinates) {
   const radians = Math.PI / 180
   const lat = (b.lat - a.lat) * radians
   const lng = (b.lng - a.lng) * radians
   const h = Math.sin(lat / 2) ** 2 + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(lng / 2) ** 2
-  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(Math.min(1, h)))
+  return 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, h)))
 }

@@ -12,6 +12,7 @@ import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
 import { verifyFix4A } from './pr7b-fix4-a-checks.mjs'
+import { verifyFix4C } from './pr7b-fix4-c-checks.mjs'
 import { verifyFix4B } from './pr7b-fix4-b-checks.mjs'
 import { checkLayout } from './pr7b-fix2-checks.mjs'
 
@@ -40,7 +41,8 @@ const fix3C = stage === 'fix3-c' || cfix
 const fix3D = stage === 'fix3-d'
 const fix4A = stage === 'fix4-a'
 const fix4B = stage === 'fix4-b'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B
+const fix4C = stage === 'fix4-c'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B || fix4C
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -85,7 +87,7 @@ async function seed() {
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
       memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) },
-      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C ? ['AT', 'DE', 'FR'] : stage === 'e' || fix3D ? ['AT', 'DE'] : [],
+      countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C || fix4C ? ['AT', 'DE', 'FR'] : stage === 'e' || fix3D ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
     if (stage === 'e') {
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -108,9 +110,9 @@ async function seed() {
     const segment = { mode: 'bus', line: '7', headsign: '雲岬展館', fromName: '流光', toName: '雲岬', platform: null,
       stops: 3, durationMin: 12, distanceM: 1800, polyline: encodePolyline(points) }
     const updated = { updatedAt: stamp, updatedBy: uid }
-    for (const id of [tripId, archiveId]) {
+    for (const id of [tripId, archiveId, ...(fix4C ? [emptyId] : [])]) {
       const path = `trips/${id}`
-      batch.set(doc(db, path), id === tripId ? trip : { ...trip, name: '星港舊旅程', status: 'archived', archivedAt: stamp })
+      if (id !== emptyId) batch.set(doc(db, path), id === tripId ? trip : { ...trip, name: '星港舊旅程', status: 'archived', archivedAt: stamp })
       batch.set(doc(db, `${path}/days/first`), { title: '河岸', date: trip.startDate, color: '#186a96', order: 0 })
       batch.set(doc(db, `${path}/days/second`), { title: '山城', date: '2027-05-01', color: '#916500', order: 1 })
       batch.set(doc(db, `${path}/days/floating`), { title: '散步備案', date: fix4B ? '2027-05-02' : null, color: '#6f469c', order: 2 })
@@ -122,16 +124,17 @@ async function seed() {
           checkOutDate: stay ? trip.endDate : null, ...updated })
       })
       batch.set(doc(db, `${path}/legs/a_b`), { fromPlaceId: 'a', toPlaceId: 'b', draftKind: 'straight', draftPolyline: null,
-        draftDurationMin: null, draftDistanceM: 1500, draftFetchedAt: null, primaryOptionId: 'bus', ...updated })
-      if (stage === 'c') batch.set(doc(db, `${path}/legs/a_marker`), { fromPlaceId: 'a', toPlaceId: 'marker', draftKind: 'walk',
+        draftDurationMin: null, draftDistanceM: fix4C ? null : 1500, draftFetchedAt: null, primaryOptionId: 'bus', ...updated })
+      if (stage === 'c' || fix4C) batch.set(doc(db, `${path}/legs/a_marker`), { fromPlaceId: 'a', toPlaceId: 'marker', draftKind: 'walk',
         draftPolyline: encodePolyline([points[0], { lat: 47.8, lng: 13.045 }]), draftDurationMin: 11, draftDistanceM: 900,
         draftFetchedAt: stamp, primaryOptionId: null, ...updated })
-      batch.set(doc(db, `${path}/legOptions/bus`), { legId: 'a_b', kind: 'transit', mode: 'bus', routeEdited: false, manualMode: null,
+      batch.set(doc(db, `${path}/legOptions/bus`), { legId: 'a_b', kind: 'transit', ...(!fix4C && { mode: 'bus' }), routeEdited: false, manualMode: null,
         segments: [segment], durationMin: 12, distanceM: 1800, timeSource: 'transitous', queryBasis: 'weekdayDaytime',
         queryDate: trip.startDate, departuresInWindow: 3, fetchedAt: stamp, lastDeparture: null, lastDepartureDate: null,
         fare: '', googleMapsUrl: null, note: '', createdAt: stamp, ...updated })
     }
     if (fix4B) {
+      batch.set(doc(db, `trips/${longId}-wide`), { ...trip, name: '星港跨年散步', startDate: '2027-12-18', endDate: '2028-12-31' })
       batch.set(doc(db, `trips/${longId}`), { ...trip, name: '星港跨年散步', startDate: '2027-12-18', endDate: '2028-01-31' })
       for (let i = 0; i < 17; i++) {
         const date = new Date(Date.UTC(2027, 11, 18 + i)).toISOString().slice(0, 10)
@@ -597,7 +600,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B || fix3C || fix4A || fix4B ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+      fix3B || fix3C || fix4A || fix4B || fix4C ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
     reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
@@ -654,6 +657,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix4C) {
+      await signIn(page)
+      await verifyFix4C({ page, context, origin, tripId, emptyId, screenshot, env })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix4B) {
       await signIn(page)
       await verifyFix4B({ page, context, origin, tripId, screenshot, swipe, env, longId })
@@ -1217,7 +1226,7 @@ try {
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   const devices = fix4B ? ['320', '375', 'ipad', 'desktop', '390']
-    : fix3D ? ['320', '390'] : fix3C || fix4A ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+    : fix3D ? ['320', '390'] : fix3C || fix4A || fix4C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)

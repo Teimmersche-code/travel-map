@@ -47,22 +47,23 @@ const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ defa
 const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
 
 function EditingDate({ date }: { date: string }) {
-  const text = useRef<HTMLSpanElement>(null)
+  const line = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    const value = text.current!
-    const available = value.parentElement!
-    // Preserve the two-line header and full-sized tap targets, even for two double-digit dates.
+    const row = line.current!
     const fit = () => {
-      const ratio = Math.min(1, available.clientWidth / value.offsetWidth)
-      value.style.transform = ratio < 1 ? `scaleX(${ratio})` : ''
+      row.style.removeProperty('font-size')
+      let size = parseFloat(getComputedStyle(row).fontSize)
+      while (size > 12 && row.scrollWidth > row.clientWidth) {
+        size = Math.max(12, size - 1)
+        row.style.fontSize = `${size}px`
+      }
     }
     fit()
     const resize = new ResizeObserver(fit)
-    resize.observe(available)
-    resize.observe(value)
+    resize.observe(row)
     return () => resize.disconnect()
   }, [date])
-  return <span className="trip-date"><span ref={text}>{date}</span></span>
+  return <span className="trip-subtitle" ref={line}><strong>編輯中</strong><span className="trip-date">{date}</span></span>
 }
 
 export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
@@ -372,11 +373,10 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const tripTitle = <>
     <span className="trip-title-line"><span title={trip.name}>{trip.name}</span>
       {!canEdit && <span className="trip-title-chevron" aria-hidden="true">›</span>}</span>
-    <span className="trip-subtitle">
+    {canEdit ? <EditingDate date={date} /> : <span className="trip-subtitle">
       {!editable && <span>已封存 · </span>}
-      {canEdit && <strong>編輯中</strong>}
-      {canEdit ? <EditingDate date={date} /> : <span className="trip-date">{date}</span>}
-    </span>
+      <span className="trip-date">{date}</span>
+    </span>}
   </>
   const subpanel = layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
     : undefined
