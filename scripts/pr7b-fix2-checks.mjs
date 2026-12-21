@@ -24,6 +24,7 @@ export async function checkLayout(page, name) {
     const containers = 'html,body,#root,.sheet,.trip-workspace,.trip-panel,.trip-panel-scroll,.trip-panel-footer,' +
       '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.place-form,.place-field-grid,' +
       '.trip-header,.day-tabs,.day-middle,.day-overview-row,.day-editor form,.day-calendar,.day-calendar-grid,.day-palette-colors,' +
+      '.trip-list-page,.trip-import-success,.portrait-options,.account-actions,.list-topbar,.ui-menu,' +
       '.place-search,.route-results,.route-panel,.route-sketch,.route-options,.place-transport,.transport-row,' +
       '.location-input,.search-results,.location-confirm,.location-scroll,.location-actions,.search-failure,.coordinates-entry form,' +
       '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row,.place-lodging-dates,' +
@@ -297,7 +298,7 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await page.getByRole('link', { name: /星港散步/ }).waitFor()
   await checkTop(page.locator('.list-topbar'))
   await check('trip list', 'trip-list')
-  await page.getByLabel('行程列表選單').click()
+  await page.locator('.list-topbar summary').click()
   await button('我有邀請碼').click()
   const invite = page.getByRole('dialog', { name: '我有邀請碼' })
   await invite.waitFor()
@@ -321,8 +322,8 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
     const newName = '星港日期清除驗證'
     await fillDate('行程名稱').fill(newName)
     await button('建立').click()
-    await page.waitForURL('**/trips/*/settings')
-    await heading('行程設定').waitFor()
+    await page.waitForURL('**/trips/*')
+    await page.locator('.trip-workspace').waitFor()
     await page.getByText(newName, { exact: true }).waitFor()
     const data = await findStored('trips', 'name', newName)
     assert.deepEqual([data.startDate, data.endDate], [null, null])

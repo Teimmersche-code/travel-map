@@ -141,13 +141,13 @@ service cloud.firestore {
       return trip.get('memberAvatars', {});
     }
     function validAvatar(value) {
-      return value is string && value.matches('^p[0-9]{2}-c[0-9]$');
+      return value is string && value.matches('^p[0-9]{2}$');
     }
     function ownAvatarOnly(old, next, uid) {
       let prior = avatars(old);
       let current = avatars(next);
       return current is map && current.diff(prior).affectedKeys().hasOnly([uid])
-        && (!(uid in current) || validAvatar(current[uid]));
+        && (!current.diff(prior).affectedKeys().hasAny([uid]) || !(uid in current) || validAvatar(current[uid]));
     }
     function newTrip(t) {
       let uid = request.auth.uid;

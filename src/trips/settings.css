@@ -11,14 +11,18 @@
 .sheet button:where(.ui-icon-button, .text-action) { border-color: transparent; background: transparent; padding: 0; }
 .sheet .ui-menu button { border: 0; background: transparent; }
 .sheet .list-topbar .ui-top-bar-title { grid-column: 1 / 3; text-align: start; align-self: center; }
-.list-actions, .profile-line { display: flex; align-items: center; gap: .45rem; }
+.list-topbar .ui-more { width: max-content; }
+.list-topbar .ui-more-title { cursor: pointer; list-style: none; }
+.profile-line { display: flex; align-items: center; gap: .45rem; }
 .sheet:has(.trip-list-page) { padding: 0; }
 .trip-list-page { display: flex; flex-direction: column; height: 100%; }
-.trip-list-scroll, .trip-list-footer { padding-inline: max(1.25rem, calc((100% - 36rem) / 2)); }
+.trip-list-scroll, .trip-list-footer, .trip-import-feedback { padding-inline: max(1.25rem, calc((100% - 36rem) / 2)); }
 .trip-list-scroll { flex: 1; overflow-y: auto; padding-top: calc(max(1rem, var(--screen-safe-top)) + var(--top-clear)); padding-bottom: 1rem; }
 .trip-list-footer { display: flex; justify-content: flex-end; align-items: center; gap: .75rem; padding-block: .6rem max(.6rem, var(--safe-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
 .trip-list-footer > .ui-button { flex: 1; }
-.trip-list-footer .ui-icon-button, .list-topbar .account-avatar {
+.trip-import-feedback { max-height: 40%; overflow-y: auto; }
+.trip-import-success p { margin-block: .5rem; }
+.list-topbar .account-avatar {
   width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--paper);
 }
 .login-page { display: grid; margin: auto 0; text-align: center; }
@@ -54,7 +58,7 @@
   display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden;
   border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); font-weight: 700;
 }
-.account-avatar svg { width: 80%; height: 80%; }
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-name { min-width: 0; overflow-wrap: anywhere; }
 .member-profile-line { display: flex; align-items: center; min-width: 0; gap: .55rem; }
 .member-profile-line .account-avatar { width: 36px; height: 36px; }
@@ -64,7 +68,6 @@
 .portrait-options .ui-icon-button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: 50%; }
 .portrait-options .account-avatar { width: 38px; height: 38px; }
 .portrait-options .ui-icon-button[aria-pressed=true] { border-color: var(--ink); }
-.portrait-swatch { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); }
 .profile-line { gap: .75rem; }
 .profile-line .account-avatar { width: 52px; height: 52px; }
 .settings-sheet .account-footer label { display: flex; gap: .5rem; flex-direction: row; align-items: center; min-height: 44px; }

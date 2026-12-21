@@ -1022,6 +1022,16 @@ const firebaseConfig = {
   - 驗證通過 `npm run build`、App 167／167、Worker 21／21。Chrome 搭配本機 Auth／Firestore Emulator 與模擬外部服務執行 `scripts/screenshots-pr7b.mjs`。原有 `--stage=fix2`、`--stage=fix4-b` 及新增的 `--stage=fix4-c` 均通過 320、375、390 px 無橫向捲動檢查，B-1 另測 820、1280 px，C 另測 1280 px。階段 C 新增 10 張 390 × 844、3 倍解析度截圖，與跨年截圖同放在 `docs/screenshots/pr7b/`。
   - 📱 待 iPhone 主畫面 App 實測跨年日期與按鈕、打字建議失敗後按搜尋鍵、不限畫面重搜、分享網址名稱定位、搭法連續儲存、點空白處取消選取及手動時間輸入。外部服務的實際回應與觸控手感未以實機確認。
 
+- 2026-12-21：完成 PR 7b 修正 4 階段 D（🔧 45、54、61、48、62、49 與診斷頁清理）。依 `ab6767e` 的任務檔、SPEC §5、§6、§7.1、§7.9 與 design §1.2、§2.1、§2.15。未部署。
+  - 🔧 45、54、61 依決策 CI、CL 將次要操作移到「我的行程 ⌄」左對齊選單。底部僅擁有者帳號有滿寬「新增行程」。驗證建立直接進入行程主畫面，按返回回到列表。匯入完成提示放在與行程卡同寬的置中欄，位於新增按鈕上方。
+  - 🔧 48 依決策 CT 在第一個國家的中文時區名稱有多種時，清空欄位並顯示「請選擇」，停用建立或儲存。驗證奧地利自動帶入、葡萄牙與美國必須選擇、選定後可送出，手動選定後切換國家保留所選時區。編輯欄位只顯示中文時區名稱。
+  - 🔧 62 依決策 CQ 區分 iPhone、iPad 與其他裝置，涵蓋自稱 Macintosh 的觸控 iPad。電腦與 Android 走 Google 登入引導，加入後以「開啟行程」為主要操作並附 iPhone 說明。Chrome 驗證 iPhone 和電腦的加入前後畫面及 Emulator 寫入。
+  - 🔧 49 依決策 CJ 使用既有 12 款 WebP 與角色名稱，舊代號讀取時取前段，清單外代號視為未選。自動配跳過已用角色，允許手動選到相同角色。Chrome 驗證 12 張圖可由 service worker 離線讀取。Rules 只在本人項目有變時檢查 `^p[0-9]{2}$`，Emulator 驗證舊代號可只改名、`p13` 可存、不合格式與修改他人被拒，建立及加入行程可使用新代號。
+  - 刪除 `diagnostics/` 的臨時頁及子目錄設定，保留正式 App 的「同步診斷」。歷史 Chrome 圖移到任務檔指定的紀錄位置。[IndexedDB 截圖](screenshots/diag-idb/chrome.png)、[換頁診斷截圖](screenshots/diag-nav/chrome.png)。
+  - 驗證通過 `npm run build`、App 170／170、Worker 21／21、Firestore Rules Emulator 41／41。Chrome 搭配本機 Auth／Firestore Emulator，`--stage=fix2` 與 `--stage=fix4-d` 通過 320、375、390 px，階段 D 另測 1280 px。
+  - 15 張截圖存於 `docs/screenshots/pr7b/`，檔名前綴 `fix4-d-`。390 px 包含 `owner-{menu,list}`、`guest-menu`、`timezone-{portugal,us,edit}`、`profile-editor`、`members-legacy`、`account`。390 與 1280 px 均拍攝 `import-complete`、`invite-{before,after}`。
+  - 📱 待 iPhone／iPad 實機驗收邀請的 Safari 與主畫面 App 流程、各尺寸頭像清晰度及離線重開 App 後的顯示。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

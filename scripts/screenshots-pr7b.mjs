@@ -13,6 +13,7 @@ import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
 import { verifyFix4A } from './pr7b-fix4-a-checks.mjs'
 import { verifyFix4C } from './pr7b-fix4-c-checks.mjs'
+import { verifyFix4D } from './pr7b-fix4-d-checks.mjs'
 import { verifyFix4B } from './pr7b-fix4-b-checks.mjs'
 import { checkLayout } from './pr7b-fix2-checks.mjs'
 
@@ -42,7 +43,8 @@ const fix3D = stage === 'fix3-d'
 const fix4A = stage === 'fix4-a'
 const fix4B = stage === 'fix4-b'
 const fix4C = stage === 'fix4-c'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B || fix4C
+const fix4D = stage === 'fix4-d'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B || fix4C || fix4D
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -87,6 +89,7 @@ async function seed() {
       memberUids: [uid, ...(guest ? [guest.localId] : [])], memberNames: { [uid]: '虛構旅人', ...(guest && { [guest.localId]: '旅伴示意' }) },
       memberAuth: { [uid]: auth.email ? 'google' : 'code', ...(guest && { [guest.localId]: 'code' }) },
       memberLastSeen: { [uid]: stamp, ...(guest && { [guest.localId]: stamp }) },
+      ...(fix4D && { memberAvatars: { [uid]: 'p03-c2', [guest.localId]: 'p07' } }),
       countries: fix3A ? ['AT', 'DE', 'CZ', 'HU', 'SK', 'SI'] : fix3C || fix4C ? ['AT', 'DE', 'FR'] : stage === 'e' || fix3D ? ['AT', 'DE'] : [],
       lastJoinCode: null, offlineRegions: [region], status: 'active', archivedAt: null, photosPurged: false, createdAt: stamp, updatedAt: stamp }
     if (stage === 'e') {
@@ -381,7 +384,7 @@ async function verifySettings(page, context, screenshot, iphone) {
   await screenshot('country-picker')
   await button('返回行程表單').click()
   await button('取消').click()
-  await page.getByLabel('行程列表選單').click()
+  await page.locator('.list-topbar summary').click()
   const backup = { format: 'travel-map-trip', version: 1, exportedAt: '2026-12-06T00:00:00Z',
     trip: { name: '虛構備份', startDate: null, endDate: null, timezone: 'Asia/Taipei', offlineRegions: [], countries: ['AT'] },
     days: [], places: [], legs: [], legOptions: [] }
@@ -600,9 +603,9 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B || fix3C || fix4A || fix4B || fix4C ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+      fix3B || fix3C || fix4A || fix4B || fix4C || fix4D ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
-    reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
+    reducedMotion: 'reduce', serviceWorkers: bfix || fix4D ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
       iphone && (stage === 'g' || narrowChecks)
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -657,6 +660,11 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix4D) {
+      await verifyFix4D({ page, origin, tripId, screenshot, env, signIn, guest, uid })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix4C) {
       await signIn(page)
       await verifyFix4C({ page, context, origin, tripId, emptyId, screenshot, env })
@@ -699,21 +707,16 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
         await signIn(page, identity)
         await page.goto(origin)
         await page.locator('.ticket-list a').first().waitFor()
-        const menu = page.getByLabel('行程列表選單')
-        const buttonStyle = element => {
-          const css = getComputedStyle(element)
-          return [css.width, css.height, css.borderWidth, css.borderColor, css.borderRadius]
-        }
-        assert.deepEqual(await menu.evaluate(buttonStyle), await page.locator('.list-topbar .account-avatar').evaluate(buttonStyle))
+        const menu = page.locator('.list-topbar summary')
         assert.equal(await page.getByRole('button', { name: '新增行程' }).count(), role === 'owner' ? 1 : 0)
         await checkLayout(page, 'list-' + role)
         await screenshot('list-' + role)
         await screenshot(role === 'owner' ? 'list-more' : 'list-more-guest')
         await menu.click()
-        const popup = page.locator('.trip-list-footer .ui-menu')
+        const popup = page.locator('.list-topbar .ui-menu')
         await popup.waitFor()
         const rect = await popup.boundingBox()
-        assert.ok(rect.y + rect.height <= (await menu.boundingBox()).y)
+        assert.ok(rect.y >= (await menu.boundingBox()).y)
         assert.equal(await popup.getByRole('button', { name: '匯入行程' }).count(), role === 'owner' ? 1 : 0)
         if (role === 'owner') await screenshot('list-menu')
         await page.getByRole('heading', { name: '我的行程' }).click()
@@ -829,54 +832,34 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           const editor = page.getByRole('dialog', { name: '編輯個人資料' })
           const name = editor.getByRole('textbox', { name: '顯示名稱' })
           assert.equal(await name.inputValue(), '虛構旅人')
-          await editor.getByRole('button', { name: '眼鏡', exact: true }).click()
-          await editor.getByRole('button', { name: '底色 4', exact: true }).click()
+          await editor.getByRole('button', { name: '狐狸・墨鏡', exact: true }).click()
           await name.fill('星港旅伴')
           await editor.getByRole('heading', { name: '編輯個人資料' }).waitFor()
           await checkLayout(page, 'profile-edit')
           await screenshot('profile-edit')
-          await page.evaluate(() => {
-            const people = [...document.querySelectorAll('.portrait-options .account-avatar')]
-            const colors = [...document.querySelectorAll('.portrait-swatch')].map(node => node.style.background)
-            const grid = document.createElement('div')
-            grid.id = 'portrait-overview'
-            grid.style.cssText = 'position:fixed;z-index:5;inset:0;background:var(--paper);display:grid;align-content:center;gap:8px;padding:12px'
-            for (let index = 0; index < people.length; index++) {
-              const row = document.createElement('div')
-              row.style.cssText = 'display:grid;grid-template-columns:repeat(6, 1fr);justify-items:center'
-              for (const color of colors) {
-                const avatar = people[index].cloneNode(true)
-                avatar.style.background = color
-                row.append(avatar)
-              }
-              grid.append(row)
-            }
-            document.querySelector('.profile-editor').closest('dialog').append(grid)
-          })
-          assert.equal(await page.locator('#portrait-overview [data-avatar]').count(), 72)
+          assert.equal(await editor.locator('.portrait-options img').count(), 12)
           await screenshot('profile-overview')
-          await page.locator('#portrait-overview').evaluate(node => node.remove())
           await editor.getByRole('button', { name: '儲存', exact: true }).click()
           await editor.waitFor({ state: 'hidden' })
           await page.getByText('星港旅伴（你）', { exact: true }).waitFor()
           const activeAvatar = page.locator('.member-profile-line').filter({ hasText: '星港旅伴（你）' }).locator('[data-avatar]')
-          assert.equal(await activeAvatar.getAttribute('data-avatar'), 'p04-c4')
+          assert.equal(await activeAvatar.getAttribute('data-avatar'), 'p04')
           await screenshot('profile-members')
           await env.withSecurityRulesDisabled(async admin => {
             const get = id => getDoc(doc(admin.firestore(), 'trips', id))
             for (const id of [tripId, emptyId]) {
               const snapshot = await get(id)
               assert.equal(snapshot.get('memberNames')[uid], '星港旅伴')
-              assert.equal(snapshot.get('memberAvatars')[uid], 'p04-c4')
+              assert.equal(snapshot.get('memberAvatars')[uid], 'p04')
             }
             assert.equal((await get(archiveId)).get('memberNames')[uid], '虛構旅人')
           })
           await page.goto(origin + '/settings')
           await page.locator('.profile-line').getByText('星港旅伴', { exact: true }).waitFor()
-          assert.equal(await page.locator('.profile-line [data-avatar]').getAttribute('data-avatar'), 'p04-c4')
+          assert.equal(await page.locator('.profile-line [data-avatar]').getAttribute('data-avatar'), 'p04')
           await page.goto(origin)
           await page.locator('.ticket-list a').first().waitFor()
-          assert.equal(await page.locator('.list-topbar [data-avatar]').getAttribute('data-avatar'), 'p04-c4')
+          assert.equal(await page.locator('.list-topbar [data-avatar]').getAttribute('data-avatar'), 'p04')
           await page.evaluate(() => {
             window.clipboardCalls = 0
             window.fixtureClipboard = '虛構的普通文字'
@@ -886,7 +869,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
               return window.fixtureClipboard
             } })
           })
-          await page.getByLabel('行程列表選單').click()
+          await page.locator('.list-topbar summary').click()
           await page.getByRole('button', { name: '我有邀請碼' }).click()
           const invite = page.getByRole('dialog', { name: '我有邀請碼' })
           const input = invite.getByRole('textbox', { name: '邀請連結或邀請碼' })
@@ -1226,7 +1209,7 @@ try {
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   const devices = fix4B ? ['320', '375', 'ipad', 'desktop', '390']
-    : fix3D ? ['320', '390'] : fix3C || fix4A || fix4C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+    : fix3D ? ['320', '390'] : fix3C || fix4A || fix4C || fix4D ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)

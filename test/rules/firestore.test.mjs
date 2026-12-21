@@ -508,27 +508,32 @@ test('members can update only their own valid profile on active trips, including
   const avatar = 'memberAvatars.' + guest
   assert.equal((await getDoc(ref)).data().memberAvatars, undefined)
   await assertSucceeds(updateDoc(ref, { [name]: '新名字' }))
-  await assertSucceeds(updateDoc(ref, { [avatar]: 'p02-c3' }))
-  await assertSucceeds(updateDoc(ref, { [name]: '星旅人', [avatar]: 'p07-c2' }))
+  await seed(db => updateDoc(trip(db), { [avatar]: 'p03-c2' }))
+  await assertSucceeds(updateDoc(ref, { [name]: '舊代號旅人' }))
+  assert.equal((await getDoc(ref)).get(avatar), 'p03-c2')
+  await assertSucceeds(updateDoc(ref, { [avatar]: 'p13' }))
+  await assertSucceeds(updateDoc(ref, { [avatar]: 'p02' }))
+  await assertSucceeds(updateDoc(ref, { [name]: '星旅人', [avatar]: 'p07' }))
   for (const fields of [
-    { ['memberNames.' + owner]: '其他' }, { ['memberAvatars.' + owner]: 'p04-c1' },
-    { [name]: '' }, { [name]: '旅'.repeat(61) }, { [avatar]: 'p7-color2' },
-    { [avatar]: deleteField() }, { memberAvatars: ['p01-c1'] }, { [name]: '同行', name: '別的行程' },
+    { ['memberNames.' + owner]: '其他' }, { ['memberAvatars.' + owner]: 'p04' },
+    { [name]: '' }, { [name]: '旅'.repeat(61) }, { [avatar]: 'p03-c2' }, { [avatar]: 'p100' }, { [avatar]: 'p1' },
+    { [avatar]: deleteField() }, { memberAvatars: ['p01'] }, { [name]: '同行', name: '別的行程' },
   ]) await assertFails(updateDoc(ref, fields))
   await seed(db => updateDoc(trip(db), { status: 'archived', archivedAt: serverTimestamp() }))
-  await assertFails(updateDoc(ref, { [avatar]: 'p03-c1' }))
+  await assertFails(updateDoc(ref, { [avatar]: 'p03' }))
 })
 
 test('trip creation and invitation join carry only the caller’s avatar, and removal must clear it', async () => {
   const ownerDb = login(owner)
-  await assertSucceeds(setDoc(trip(ownerDb, 'other'), { ...makeTrip(), memberAvatars: { [owner]: 'p01-c2' } }))
-  await assertFails(setDoc(trip(ownerDb, 'foreign-avatar'), { ...makeTrip(), memberAvatars: { [guest]: 'p01-c2' } }))
+  await assertSucceeds(setDoc(trip(ownerDb, 'other'), { ...makeTrip(), memberAvatars: { [owner]: 'p01' } }))
+  await assertFails(setDoc(trip(ownerDb, 'legacy-avatar'), { ...makeTrip(), memberAvatars: { [owner]: 'p01-c2' } }))
+  await assertFails(setDoc(trip(ownerDb, 'foreign-avatar'), { ...makeTrip(), memberAvatars: { [guest]: 'p01' } }))
   const guestRef = trip(login(guest, 'anonymous'))
   const own = 'memberAvatars.' + guest
-  await assertFails(commitJoin(guestRef, { ...joining(guest), ['memberAvatars.' + owner]: 'p02-c3' }, code))
+  await assertFails(commitJoin(guestRef, { ...joining(guest), ['memberAvatars.' + owner]: 'p02' }, code))
   await assertFails(commitJoin(guestRef, { ...joining(guest), [own]: 'invalid' }, code))
-  await assertSucceeds(commitJoin(guestRef, { ...joining(guest), [own]: 'p09-c1' }, code))
-  assert.equal((await getDoc(guestRef)).data().memberAvatars[guest], 'p09-c1')
+  await assertSucceeds(commitJoin(guestRef, { ...joining(guest), [own]: 'p09' }, code))
+  assert.equal((await getDoc(guestRef)).data().memberAvatars[guest], 'p09')
   const ref = trip(ownerDb)
   await assertFails(updateDoc(ref, remove(guest)))
   await assertSucceeds(updateDoc(ref, { ...remove(guest), [own]: deleteField() }))

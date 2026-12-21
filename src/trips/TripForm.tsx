@@ -49,7 +49,7 @@ function TimezonePicker({ countries, zone, start, end, select, close }: {
   }, [countries, zone, term])
   const inGroups = groups.some(group => group.zones.includes(zone))
   const parts = [
-    ...(!inGroups ? [{ label: '目前的當地時區', zones: [zone] }] : []),
+    ...(zone && !inGroups ? [{ label: '目前的當地時區', zones: [zone] }] : []),
     ...groups,
     ...(other ? [{ label: '其他時區', zones: term ? other : [] }] : []),
   ]
@@ -94,7 +94,8 @@ export function TripForm({ initial, save, cancel, restoreError }: {
     if (manualTimezone || next[0] === countries[0]) return
     const zones = next[0] ? distinctTimezones(countryTimezones(next[0])) : [deviceTimezone()]
     setMultipleCountry(zones.length > 1 ? next[0] : '')
-    if (zones.length === 1) setTimezone(zones[0])
+    if (zones.length) setTimezone(zones.length === 1 ? zones[0] : '')
+    else if (!timezone) setTimezone(initial?.timezone ?? deviceTimezone())
   }
   return <><form className="sheet-form" onSubmit={event => {
     event.preventDefault()
@@ -104,13 +105,14 @@ export function TripForm({ initial, save, cancel, restoreError }: {
       return
     }
     const zone = timezone.trim()
+    if (!zone) return
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請選擇有效的當地時區。'); return }
     void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone, countries }),
       '儲存失敗，請確認網路與行程權限後重試。', 'submit')
   }}>
     <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) dismiss.request(cancel) }}
-      submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim()} />
+      submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim() || !timezone} />
     <ServerWait action={action} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!online && <p className="ui-fine-print">需要網路</p>}
@@ -133,7 +135,7 @@ export function TripForm({ initial, save, cancel, restoreError }: {
     </GroupCard>
     <GroupCard rows title="當地時區">
       <ActionButton className="settings-row timezone-row" aria-label="選擇當地時區" onClick={() => setTimezonePicker(true)}>
-        <span>{timezoneName(timezone)} · {timezone}</span><span aria-hidden="true">›</span>
+        <span>{timezone ? timezoneName(timezone) : <span className="ui-fine-print">請選擇</span>}</span><span aria-hidden="true">›</span>
       </ActionButton>
       <small className="ui-field-note ui-fine-print">{multipleCountry ? `${countryName(multipleCountry)}有不只一個時區，請選擇` :
         '用來估算當地時間。連線查詢會依地點自動判斷時區。'}</small>

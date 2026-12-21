@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
-import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
+import { inviteText, isAppleMobile, isStandalone, parseInvitation, type Invitation } from './invite'
 import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError, leavePage } from '../navigation'
@@ -68,7 +68,8 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
 const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟 GuideMap。'
 export function Join({ invitation, user, restoreError }: { invitation: Invitation, user: User | null, restoreError?: string }) {
   const online = useOnline()
-  const standalone = isStandalone()
+  const apple = isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)
+  const standalone = apple && isStandalone()
   const { rows } = useMemberTrips(user?.uid)
   const profile = user && myProfile(user, rows)
   const [editedName, setName] = useState<string>()
@@ -81,7 +82,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
   const value = inviteText(invitation)
   async function accept() {
     if (!navigator.onLine) { action.setError(offlineHint); return }
-    if (!confirmed || !name.trim() || (!google && !isStandalone())) return
+    if (!confirmed || !name.trim() || (!google && !standalone)) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
     try {
       await joinTrip(invitation.tripId, invitation.code, current, name.trim(), profile?.chosen)
@@ -100,12 +101,15 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     setJoined(true)
   }
   if (joined) return <><h1>已加入行程</h1>
-    {!standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
-    <a className="action" href={'/trips/' + invitation.tripId}>開啟行程</a></>
+    {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
+    <a className={apple ? 'action' : 'ui-button ui-primary'} href={'/trips/' + invitation.tripId}>開啟行程</a>
+    {!apple && <p className="ui-fine-print">之後要在 iPhone 使用：用 Safari 開啟 <a href="https://travel-map-ba5ce.web.app">https://travel-map-ba5ce.web.app</a>，點「分享」選「加入主畫面」，從主畫面開啟 GuideMap 後登入同一個 Google 帳號。</p>}</>
   return <>
     <h1>加入行程</h1>
-    {user ? restoreError && <WarningLine>{restoreError}</WarningLine> : <AccountActions user={null} restoreError={restoreError} />}
-    {!google && <section><h2>只用邀請碼加入</h2>
+    {google || (apple && user) ? restoreError && <WarningLine>{restoreError}</WarningLine>
+      : <AccountActions user={user} part="sign-in" restoreError={restoreError} signInNote={!apple &&
+        <p className="ui-fine-print">在電腦上請用 Google 帳號加入。只用邀請碼加入需在 iPhone 或 iPad 的主畫面 App 進行。</p>} />}
+    {apple && !google && <section><h2>只用邀請碼加入</h2>
       <p>不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。</p>
       {!standalone && <><p>{install}在首頁點「我有邀請碼」。</p>
         <label>邀請碼<input readOnly value={value} onFocus={e => e.target.select()} /></label>

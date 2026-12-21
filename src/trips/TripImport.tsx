@@ -19,7 +19,7 @@ function reason(error: unknown) {
 }
 
 export function TripImport({ user, online, profile, children }: {
-  user: User; online: boolean; profile: { name: string; chosen?: string }; children: (pick: () => void, busy: boolean) => ReactNode
+  user: User; online: boolean; profile: { name: string; chosen?: string }; children: (pick: () => void, busy: boolean, feedback?: ReactNode) => ReactNode
 }) {
   const input = useRef<HTMLInputElement>(null)
   const action = useAction()
@@ -69,11 +69,31 @@ export function TripImport({ user, online, profile, children }: {
     }, error => '刪除未完成。' + reason(error), 'delete')
   }
 
+  const feedback = (progress || deleted !== undefined || action.busy || notice || action.error || job && !confirming)
+    ? <div className="trip-import-feedback">
+      {progress && <p role="status">正在匯入行程{progress.total > 0 && ` · ${progress.value}/${progress.total}`}
+        {' '}<progress max={progress.total || undefined} value={progress.total ? progress.value : undefined} /></p>}
+      {job && !confirming && !completed && !action.busy && <div className="buttons">
+        <button {...networkProps} onClick={() => continueImport(job)}>繼續匯入</button>
+        {job.hasTrip() ? <button {...networkProps} onClick={() => remove(job)}>刪除未完成的行程</button>
+          : <button onClick={() => { setJob(undefined); action.setError('') }}>取消匯入</button>}
+      </div>}
+      {deleted !== undefined && <p role="status">正在刪除未完成的行程，已刪除 {deleted} 筆資料…</p>}
+      <ServerWait action={action} />
+      <ServerWait action={action} target="delete" />
+      {notice && <p role="status">{notice}</p>}
+      {action.error && <WarningLine>{action.error}</WarningLine>}
+      {job && completed && <div className="trip-import-success">
+        <p role="status">行程已匯入。<a href={'/trips/' + job.ref.id}>開啟新行程</a></p>
+        {!!job.movedPlaces.length && <section><h2>已移到候選的地點</h2>
+          <ul>{job.movedPlaces.map((name, index) => <li key={index}>{name}</li>)}</ul></section>}
+      </div>}
+    </div> : undefined
   return <>
     {children(() => {
       if (!online || !navigator.onLine) action.setError(offlineHint)
       else input.current?.click()
-    }, action.busy || !!job && !completed)}
+    }, action.busy || !!job && !completed, feedback)}
     <input ref={input} hidden type="file" accept=".json,application/json" onChange={event => {
       const file = event.currentTarget.files?.[0]
       event.currentTarget.value = ''
@@ -95,21 +115,5 @@ export function TripImport({ user, online, profile, children }: {
       </form>
     </BottomSheet>}
     {dismiss.confirmation}
-    {progress && <p role="status">正在匯入行程{progress.total > 0 && ` · ${progress.value}/${progress.total}`}
-      {' '}<progress max={progress.total || undefined} value={progress.total ? progress.value : undefined} /></p>}
-    {job && !confirming && !completed && !action.busy && <div className="buttons">
-      <button {...networkProps} onClick={() => continueImport(job)}>繼續匯入</button>
-      {job.hasTrip() ? <button {...networkProps} onClick={() => remove(job)}>刪除未完成的行程</button>
-        : <button onClick={() => { setJob(undefined); action.setError('') }}>取消匯入</button>}
-    </div>}
-    {deleted !== undefined && <p role="status">正在刪除未完成的行程，已刪除 {deleted} 筆資料…</p>}
-    <ServerWait action={action} />
-    <ServerWait action={action} target="delete" />
-    {job && completed && <><p role="status">行程已匯入。<a href={'/trips/' + job.ref.id}>開啟新行程</a></p>
-      {!!job.movedPlaces.length && <section><h2>已移到候選的地點</h2>
-        <ul>{job.movedPlaces.map((name, index) => <li key={index}>{name}</li>)}</ul></section>}
-    </>}
-    {notice && <p role="status">{notice}</p>}
-    {action.error && <WarningLine>{action.error}</WarningLine>}
   </>
 }

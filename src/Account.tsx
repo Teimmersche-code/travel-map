@@ -38,8 +38,8 @@ export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnostic
   </footer>
 }
 
-export function AccountActions({ user, part = 'both', children, restoreError }: {
-  user: User | null; part?: 'sign-in' | 'sign-out' | 'both'; children?: ReactNode; restoreError?: string;
+export function AccountActions({ user, part = 'both', children, restoreError, signInNote }: {
+  user: User | null; part?: 'sign-in' | 'sign-out' | 'both'; children?: ReactNode; restoreError?: string; signInNote?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -58,6 +58,7 @@ export function AccountActions({ user, part = 'both', children, restoreError }: 
     {canSignIn && <>
       {signInError && <WarningLine>{signInError}</WarningLine>}
       <ActionButton variant="primary" disabled={busy} onClick={() => void perform(() => googleAccount('redirect'))}>{action}</ActionButton>
+      {signInNote}
       <ActionButton className="text-action account-popup" disabled={busy} onClick={() => void perform(() => googleAccount('popup'))}>
         <span>登入完又回到這裡？</span><wbr /><span>換一種方式登入</span>
       </ActionButton>

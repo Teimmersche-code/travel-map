@@ -106,7 +106,9 @@ export function DateTimeField(props: { label: string; value: string } & (
   </div>
 }
 
-export function MoreMenu({ label, children, inline = false, upwards = false }: { label: string; children: ReactNode; inline?: boolean; upwards?: boolean }) {
+export function MoreMenu({ label, title, children, inline = false }: {
+  label?: string; title?: ReactNode; children: ReactNode; inline?: boolean
+}) {
   const details = useRef<HTMLDetailsElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -129,12 +131,12 @@ export function MoreMenu({ label, children, inline = false, upwards = false }: {
   return <details ref={details} className={'ui-more' + (inline ? ' ui-more-inline' : '')} onToggle={event => {
     const element = menu.current!
     if (!event.currentTarget.open) { element.style.visibility = ''; return }
-    const button = event.currentTarget.getBoundingClientRect()
+    const button = event.currentTarget.querySelector('summary')!.getBoundingClientRect()
     const width = document.documentElement.clientWidth
     const height = document.documentElement.clientHeight
-    const left = Math.max(8, Math.min(width - 8 - element.offsetWidth, button.right - element.offsetWidth))
+    const left = Math.max(8, Math.min(width - 8 - element.offsetWidth, title ? button.left : button.right - element.offsetWidth))
     const below = button.bottom + 4
-    const top = !upwards && below + element.offsetHeight <= height - 8 ? below : Math.max(8, button.top - 4 - element.offsetHeight)
+    const top = below + element.offsetHeight <= height - 8 ? below : Math.max(8, button.top - 4 - element.offsetHeight)
     Object.assign(element.style, { left: `${left}px`, top: `${top}px`, visibility: 'visible' })
   }} onKeyDown={event => {
     if (event.key === 'Escape' && event.currentTarget.open) {
@@ -142,7 +144,9 @@ export function MoreMenu({ label, children, inline = false, upwards = false }: {
       event.currentTarget.querySelector('summary')?.focus()
     }
   }}>
-    <summary className="ui-button ui-icon-button" aria-label={label}><span className="ui-more-icon"><Icon name="more" /></span></summary>
+    <summary className={title ? 'ui-more-title' : 'ui-button ui-icon-button'} aria-label={label}>
+      {title ?? <span className="ui-more-icon"><Icon name="more" /></span>}
+    </summary>
     <div className="ui-menu" ref={menu} onClick={event => {
       if ((event.target as Element).closest('button, a')) details.current!.open = false
     }}>{children}</div>

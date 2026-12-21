@@ -1,6 +1,6 @@
 import { offlineHint, useNetworkMessage, useOnline } from './online'
 import type { User } from 'firebase/auth'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
 import { canCreate, createTrip, type TripEntry } from './data'
@@ -100,21 +100,18 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details, profile)
-    void leavePage('/trips/' + ref.id + '/settings')
+    void leavePage('/trips/' + ref.id)
   }} />
   const canAdd = canCreate(user)
-  const footer = (invite: () => void, pick?: () => void, importing?: boolean) => <footer className="trip-list-footer">
-      {canAdd && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
-        onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>}
-      <MoreMenu label="行程列表選單" upwards>
+  const list = (invite: () => void, pick?: () => void, importing?: boolean, feedback?: ReactNode) => <div className="trip-list-page">
+    <div className="trip-list-scroll">
+    <TopBar className="page-topbar list-topbar" title={
+      <MoreMenu title={<h1>我的行程 <span aria-hidden="true">⌄</span></h1>}>
         {pick && <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={importing}
           onClick={pick}>匯入行程{!online && <small>需要網路</small>}</button>}
         <button className={!online ? 'needs-network' : ''} aria-disabled={!online}
           onClick={invite}>我有邀請碼{!online && <small>需要網路</small>}</button>
-      </MoreMenu></footer>
-  return <InviteEntry trigger={invite => <div className="trip-list-page">
-    <div className="trip-list-scroll">
-    <TopBar className="page-topbar list-topbar" title={<h1>我的行程</h1>} actions={
+      </MoreMenu>} actions={
       <a className="ui-button ui-icon-button" href="/settings" aria-label="帳號設定" title={profile.name}><Avatar avatar={profile.avatar} /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {notice && <p role="status">{notice}</p>}
@@ -133,8 +130,15 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
       <TripCards rows={archived} installed={installed} today={today} />
     </details>}
     </div>
-    {canAdd ? <TripImport user={user} online={online} profile={profile}>{(pick, importing) => footer(invite, pick, importing)}</TripImport> : footer(invite)}
-  </div>} />
+    {feedback}
+    {canAdd && <footer className="trip-list-footer">
+      <ActionButton variant="primary" className={!online ? 'needs-network' : ''} aria-disabled={!online}
+        onClick={() => online ? setCreating(true) : setNotice(offlineHint)}>新增行程{!online && <small>需要網路</small>}</ActionButton>
+    </footer>}
+  </div>
+  return <InviteEntry trigger={invite => canAdd
+    ? <TripImport user={user} online={online} profile={profile}>{(pick, importing, feedback) => list(invite, pick, importing, feedback)}</TripImport>
+    : list(invite)} />
 }
 export function TripList({ user, restoreError }: { user: User | null; restoreError?: string }) {
   return user ? <MembersTrips key={user.uid} user={user} restoreError={restoreError} /> : <div className="login-page">

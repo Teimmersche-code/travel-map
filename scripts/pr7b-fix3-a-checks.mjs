@@ -41,7 +41,7 @@ export async function verifyFix3A({ page, context, origin, tripId, screenshot, s
   await page.getByRole('heading', { name: '我的行程', exact: true }).waitFor()
   assert.equal(await prompt.count(), 0)
 
-  await page.getByLabel('行程列表選單').click()
+  await page.locator('.list-topbar summary').click()
   await button('我有邀請碼').click()
   await invite.getByRole('textbox').fill('虛構邀請碼')
   const bounds = await invite.getByRole('heading').boundingBox()

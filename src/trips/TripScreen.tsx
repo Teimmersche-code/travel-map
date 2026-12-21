@@ -20,7 +20,8 @@ import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
 import { Avatar, useProfileEdit } from './ProfileEditor'
-import { myProfile, tripAvatars, useMemberTrips } from './member-profile'
+import { myProfile, useMemberTrips } from './member-profile'
+import { tripAvatars } from './portraits'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))

@@ -36,6 +36,7 @@ export default defineConfig({
         globPatterns: [
           'index.html',
           'assets/*.{js,css}',
+          'avatars/*.webp',
           'registerSW.js',
           // VitePWA adds the generated manifest and its icons.
           ...precacheGlyphs,

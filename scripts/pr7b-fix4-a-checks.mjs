@@ -42,7 +42,7 @@ export async function verifyFix4A({ page, context, origin, tripId, archiveId, sc
   }
 
   await go('/')
-  await centeredMenu(page.getByLabel('行程列表選單'))
+  await page.locator('.list-topbar summary').waitFor()
   assert.equal(await page.locator('meta[name=color-scheme]').getAttribute('content'), 'light')
   assert.equal(await page.locator('html').evaluate(element => getComputedStyle(element).colorScheme), 'light')
   await button('新增行程').click()
