@@ -80,9 +80,11 @@ export function PlaceForm({ initial, days, trip, save, cancel, editing = false, 
           onChange: value => change('checkOutDate', value || null) },
       ]} /> : <div className="place-field-grid place-timing">
         <DateTimeField label="抵達時間" type="time" value={fields.plannedTime ?? ''} onChange={value => change('plannedTime', value || null)} />
-        <label className="ui-field-row"><span>停留</span><input aria-label="停留" type="number" min="0" step="any" inputMode="numeric"
+        <label className="ui-field-row"><span>停留</span><span className="stay-value">
+          <input aria-label="停留" type="number" min="0" step="any" inputMode="numeric"
           placeholder="例：90" value={fields.stayMinutes ?? ''}
-          onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /><small>分鐘</small></label>
+          onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /><small>分鐘</small>
+        </span></label>
       </div>}
       {lodging ? nights !== null && nights >= 0 && <small className="ui-field-note ui-fine-print">共 {nights} 晚 · 起訖日每天顯示</small>
         : <small className="ui-field-note ui-fine-print">僅供參考</small>}

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
 import { offlineHint } from '../trips/online'
@@ -16,18 +16,35 @@ export function PlaceList({ groups, editable, grouped, emptyMessage, select, reo
   emptyMessage: string,
   select: (place: PlaceEntry) => void, reorder: (rows: PlaceRow[], from: string, to: string) => void,
 }) {
-  const drag = useRef<{ from: string, over: string, y: number, rows: PlaceRow[], group: HTMLElement } | null>(null)
+  const drag = useRef<{ id: number, from: string, over: string, y: number, rows: PlaceRow[], group: HTMLElement } | null>(null)
   const [over, setOver] = useState<string>()
+  const list = useRef<HTMLDivElement>(null)
+  const hasPlaces = groups.some(group => group.rows.length > 0)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (!editable || !element) return
+    function preventLongPress(event: TouchEvent) {
+      if (event.cancelable && (event.target as Element).closest('.drag-place')) event.preventDefault()
+    }
+    element.addEventListener('touchstart', preventLongPress, { passive: false })
+    return () => {
+      element.removeEventListener('touchstart', preventLongPress)
+      document.body.classList.remove('sorting-places')
+      drag.current = null
+    }
+  }, [editable, hasPlaces])
   function start(event: PointerEvent<HTMLButtonElement>, row: PlaceRow, group: PlaceGroup) {
     if (event.button !== 0 || !event.isPrimary) return
     const element = event.currentTarget.closest<HTMLElement>('.place-group')
     if (!element) return
+    event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { from: row.place.id, over: row.place.id, rows: group.rows, y: event.clientY, group: element }
+    document.body.classList.add('sorting-places')
+    drag.current = { id: event.pointerId, from: row.place.id, over: row.place.id, rows: group.rows, y: event.clientY, group: element }
   }
   function move(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current
-    if (!current || Math.abs(event.clientY - current.y) < 5) return
+    if (!current || current.id !== event.pointerId || Math.abs(event.clientY - current.y) < 5) return
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-sortable-place]')
     if (target && current.group.contains(target) && target.dataset.sortablePlace) {
       current.over = target.dataset.sortablePlace
@@ -40,16 +57,18 @@ export function PlaceList({ groups, editable, grouped, emptyMessage, select, reo
       else if (event.clientY > bounds.bottom - 34) panel.scrollTop += 14
     }
   }
-  function finish(commit: boolean) {
+  function finish(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current
+    if (!current || current.id !== event.pointerId) return
+    document.body.classList.remove('sorting-places')
     drag.current = null
     setOver(undefined)
-    if (commit && current && current.from !== current.over) reorder(current.rows, current.from, current.over)
+    if (event.type === 'pointerup' && current.from !== current.over) reorder(current.rows, current.from, current.over)
   }
 
-  const hasPlaces = groups.some(group => group.rows.length > 0)
   if (!hasPlaces) return <p className="trip-empty">{emptyMessage}</p>
-  return <div className="place-groups">
+  return <div ref={list} className="place-groups" data-editable={editable || undefined}
+    onContextMenu={editable ? event => event.preventDefault() : undefined}>
     {groups.filter(group => group.rows.length).map(group => {
       const ordered = group.rows.filter(row => row.number !== undefined)
       return <section key={group.day?.id ?? group.kind} className="place-group">
@@ -68,8 +87,8 @@ export function PlaceList({ groups, editable, grouped, emptyMessage, select, reo
             </button>
             {editable && index >= 0 && ordered.length > 1 && <div className="place-reorder">
               <button className="drag-place" aria-label={`拖曳排序 ${place.name}`} onPointerDown={event => start(event, row, group)}
-                onPointerMove={move} onPointerUp={() => finish(true)} onPointerCancel={() => finish(false)}
-                onLostPointerCapture={() => finish(false)}><Icon name="grip" /></button>
+                onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
+                onLostPointerCapture={finish}><Icon name="grip" /></button>
               <button className="keyboard-reorder" disabled={index === 0} aria-label={`上移 ${place.name}`}
                 onClick={() => reorder(group.rows, place.id, ordered[index - 1].place.id)}>↑</button>
               <button className="keyboard-reorder" disabled={index === ordered.length - 1} aria-label={`下移 ${place.name}`}

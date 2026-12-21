@@ -117,7 +117,14 @@ body {
   min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .75rem 0 max(1rem, var(--safe-bottom));
 }
 .day-overview .ui-sheet-content { display: grid; gap: .65rem; }
-.day-overview-row { display: flex; align-items: center; min-width: 0; }
+.day-conflict-description { margin: 0 0 .65rem; text-align: center; }
+.day-overview .ui-card-rows > div { padding-inline: 0; overflow: hidden; }
+.day-overview-row { display: flex; align-items: center; min-width: 0; padding-inline: var(--card-inset); }
+.day-overview-row + .day-overview-row { position: relative; border-block-start: 0; }
+.day-overview-row + .day-overview-row::before {
+  content: ''; position: absolute; inset: 0 var(--card-inset) auto; border-top: 1px solid var(--line); pointer-events: none;
+}
+.day-overview .ui-card-rows .ui-button.ui-card-add { padding-inline: var(--card-inset); }
 .day-overview-row[data-selected] { background: var(--paper); }
 .day-overview .day-overview-select {
   flex: 1; justify-content: start; padding-inline: .25rem; min-width: 0; border: 0; background: transparent; text-align: start;
@@ -127,7 +134,8 @@ body {
 .day-overview-select .day-label-title { text-align: start; }
 .ui-field-row :is(input, textarea, select):focus { outline: none; }
 .day-overview .day-overview-select[aria-current=true] { font-weight: 700; }
-.day-overview .ui-sheet-surface:not([data-dragging]) .day-overview-select:active { background: var(--line); }
+.day-overview .day-overview-select { -webkit-tap-highlight-color: transparent; }
+.day-overview .ui-sheet-surface:not([data-dragging]) .day-overview-select[data-pressed] { background: var(--line); }
 .day-overview .ui-sheet-surface[data-dragging] .day-overview-select { pointer-events: none; }
 .day-overview .day-overview-row :is(.day-conflict-button, .ui-more > summary) { min-inline-size: 38px; }
 .ui-sheet.day-editor {
@@ -180,18 +188,13 @@ body {
 .search-results small, .search-attribution { color: var(--muted); }
 .place-search details { margin-top: .65rem; }
 .place-search summary, .map-link { display: inline-flex; min-height: 44px; align-items: center; cursor: pointer; }
-.place-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-.place-timing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.date-time-field { display: grid; gap: .25rem; min-width: 0; }
-.sheet .date-time-field, .trip-panel .date-time-field { gap: .6rem; }
-.date-time-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: .25rem; }
-.date-time-row:has(button) { grid-template-columns: minmax(0, 1fr) auto; }
-.date-time-field.ui-field-row .date-time-row { width: 12rem; }
+.date-time-row, .stay-value {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem; white-space: nowrap;
+}
 :is(.sheet, .trip-panel) .calendar-date-field {
   padding-inline: 0; border: 0; border-radius: 0; font-size: var(--text-body); white-space: nowrap;
 }
 .ui-card-rows > div > :is(.calendar-date-field, .day-calendar):not(:first-child) { border-block-start: 1px solid var(--line); }
-.date-time-field.ui-field-row > label { display: block; font-size: var(--text-body); }
 .date-time-value { position: relative; min-width: 0; }
 .date-time-value > span {
   position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; padding-inline-start: .6rem;
@@ -234,6 +237,9 @@ body {
 .place-reorder { display: flex; gap: 1px; }
 .trip-panel .place-reorder button { padding-inline: 0; background: transparent; border-color: transparent; }
 .drag-place { touch-action: none; cursor: grab; }
+.place-groups[data-editable], .place-groups[data-editable] *, body.sorting-places, body.sorting-places * {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
 .place-detail { padding: .75rem; margin: .75rem 0; background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; }
 .place-detail header { justify-content: space-between; }
 .place-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; }

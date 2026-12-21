@@ -12,10 +12,11 @@ export function formatDate(date: string | Date, includeYear = false) {
   return (includeYear ? year + ' 年 ' : '') + `${Number(month)}/${Number(day)}（${weekdays[weekday]}）`
 }
 
-export function formatDateRange(start?: string | null, end?: string | null) {
+export function formatDateRange(start?: string | null, end?: string | null, includeYear = true) {
   if (!start && !end) return '日期未定'
-  if (!start || !end || start === end) return formatDate((start || end)!, true)
-  return formatDate(start, true) + ' ～ ' + formatDate(end, start.slice(0, 4) !== end.slice(0, 4))
+  if (!start || !end || start === end) return formatDate((start || end)!, includeYear)
+  return formatDate(start, includeYear) + (includeYear ? ' ～ ' : '～ ') +
+    formatDate(end, includeYear && start.slice(0, 4) !== end.slice(0, 4))
 }
 
 export function formatDateTime(date: Date, seconds = false) {

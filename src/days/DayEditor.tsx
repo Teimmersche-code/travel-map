@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Day } from '../model'
-import { ActionButton, BottomSheet, FinePrint, GroupCard, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, WarningLine } from '../ui/controls'
 import { dateInputValue, formatDate } from '../ui/date-label'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { dayColors, defaultDayDate, planDayDate, type DayEntry, type DisplacedDay } from './schedule'
@@ -16,6 +16,7 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
   const [color, setColor] = useState(() => initial?.color ?? dayColors.find(color => !days.some(day => day.color === color)) ??
     dayColors[days.length % dayColors.length])
   const [month, setMonth] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const editorId = useId()
   const calendarId = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -45,6 +46,16 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (!canSubmit) return
+    if (displaced) {
+      input.current?.blur()
+      setConfirming(true)
+      return
+    }
+    commit()
+  }
+
+  function commit() {
     if (!canSubmit) return
     save({
       title: day && title === initial?.title ? day.title : title.trim(),
@@ -89,6 +100,20 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
         {initial && !day && <WarningLine>這天已刪除。</WarningLine>}
       </form>
     </BottomSheet>
+    {confirming && displaced && currentDate && <BottomSheet className="discard-sheet"
+      title={`${formatDate(currentDate)}已排「${displaced.day.title}」`} hideClose close={() => setConfirming(false)}>
+      <p className="day-conflict-description">{displaced.date
+        ? `兩天互換日期：「${displaced.day.title}」改為 ${formatDate(displaced.date)}`
+        : `「${displaced.day.title}」會改為未定`}</p>
+      <GroupCard rows>
+        <CardAction disabled={!canSubmit} onClick={commit}>{displaced.date ? '互換並儲存' : '改為未定並儲存'}</CardAction>
+        <CardAction onClick={() => {
+          setConfirming(false)
+          setMonth(currentDate.slice(0, 7))
+          dateButton.current?.focus({ preventScroll: true })
+        }}>重新選日期</CardAction>
+      </GroupCard>
+    </BottomSheet>}
     {dismiss.confirmation}
   </>
 }

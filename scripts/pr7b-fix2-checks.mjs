@@ -33,6 +33,29 @@ export async function checkLayout(page, name) {
         container: element.className, width: element.clientWidth, scroll: element.scrollWidth,
         children: [...element.children].map(child => [child.tagName, child.className, child.clientWidth, child.scrollWidth]),
       }))
+    const measure = document.createElement('canvas').getContext('2d')
+    for (const field of document.querySelectorAll('.place-form .ui-card-rows .ui-field-row')) {
+      if (!field.clientWidth) continue
+      for (const item of field.querySelectorAll('input, button, span, small, label, div')) {
+        if (item.clientWidth && item.scrollWidth > item.clientWidth) overflow.push('Clipped field: ' + item.outerHTML)
+        if (item.matches('input[type=time]')) {
+          // Chromium clips its internal time editor without increasing the input's scrollWidth.
+          const intrinsic = item.cloneNode()
+          intrinsic.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none'
+          item.after(intrinsic)
+          const required = intrinsic.offsetWidth
+          intrinsic.remove()
+          if (item.offsetWidth < required) overflow.push({ time: item.offsetWidth, required })
+        } else if (item.matches('input[type=number]')) {
+          const style = getComputedStyle(item)
+          measure.font = style.fontSize + ' ' + style.fontFamily
+          const required = measure.measureText(item.value || item.placeholder).width
+          if (required > item.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) {
+            overflow.push({ minutes: item.clientWidth, required })
+          }
+        }
+      }
+    }
     for (const row of document.querySelectorAll('.date-time-row')) {
       const { left, right } = row.getBoundingClientRect()
       const input = row.querySelector('input').getBoundingClientRect()

@@ -160,7 +160,7 @@ export async function verifyFix4A({ page, context, origin, tripId, archiveId, sc
   await edit.click()
   assert.equal(await page.getByLabel('抵達時間', { exact: true }).getAttribute('type'), 'time')
   const fontSize = label => label.evaluate(node => getComputedStyle(node).fontSize)
-  assert.equal(await fontSize(page.locator('.date-time-field > label')), await fontSize(page.locator('.place-timing label > span')))
+  assert.equal(await fontSize(page.locator('.date-time-field > label')), await fontSize(page.locator('.place-timing label > span:first-child')))
   await capture('place-fields')
   await button('取消').click()
   await page.locator('.transport-open').filter({ hasText: '雲岬展館' }).click()

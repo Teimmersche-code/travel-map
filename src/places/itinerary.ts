@@ -5,6 +5,12 @@ import type { PlaceEntry } from './data'
 export type PlaceRow = { place: PlaceEntry, number?: number, stay?: string }
 export type PlaceGroup = { day?: DayEntry, kind: 'day' | 'candidates' | 'lodging', rows: PlaceRow[] }
 
+// An empty filter affects the camera only. It must not add markers or rows from other days.
+export function mapFrame(visible: PlaceRow[], places: PlaceEntry[]) {
+  if (visible.length) return { scope: 'selection', points: visible.map(row => row.place) } as const
+  return { scope: places.length ? 'trip' : 'world', points: places } as const
+}
+
 const byOrder = (a: PlaceEntry, b: PlaceEntry) => a.order - b.order || a.id.localeCompare(b.id)
 export const candidate = (place: PlaceEntry, days: DayEntry[]) => place.category === 'lodging'
   ? !place.checkInDate : !days.some(day => day.id === place.dayId)

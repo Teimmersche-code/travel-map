@@ -12,6 +12,7 @@ import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
 import { verifyFix4A } from './pr7b-fix4-a-checks.mjs'
+import { verifyFix4B } from './pr7b-fix4-b-checks.mjs'
 import { checkLayout } from './pr7b-fix2-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
@@ -38,7 +39,8 @@ const cfix = stage === 'fix3-d-cfix'
 const fix3C = stage === 'fix3-c' || cfix
 const fix3D = stage === 'fix3-d'
 const fix4A = stage === 'fix4-a'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A
+const fix4B = stage === 'fix4-b'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -111,7 +113,7 @@ async function seed() {
       batch.set(doc(db, path), id === tripId ? trip : { ...trip, name: '星港舊旅程', status: 'archived', archivedAt: stamp })
       batch.set(doc(db, `${path}/days/first`), { title: '河岸', date: trip.startDate, color: '#186a96', order: 0 })
       batch.set(doc(db, `${path}/days/second`), { title: '山城', date: '2027-05-01', color: '#916500', order: 1 })
-      batch.set(doc(db, `${path}/days/floating`), { title: '散步備案', date: null, color: '#6f469c', order: 2 })
+      batch.set(doc(db, `${path}/days/floating`), { title: '散步備案', date: fix4B ? '2027-05-02' : null, color: '#6f469c', order: 2 })
       places.forEach(([placeId, name, lat, lng, dayId, plannedTime], order) => {
         const stay = placeId === 'stay'
         batch.set(doc(db, `${path}/places/${placeId}`), { name, lat, lng, dayId, order, plannedTime, category: stay ? 'lodging' : 'sight',
@@ -128,6 +130,14 @@ async function seed() {
         segments: [segment], durationMin: 12, distanceM: 1800, timeSource: 'transitous', queryBasis: 'weekdayDaytime',
         queryDate: trip.startDate, departuresInWindow: 3, fetchedAt: stamp, lastDeparture: null, lastDepartureDate: null,
         fare: '', googleMapsUrl: null, note: '', createdAt: stamp, ...updated })
+    }
+    if (fix4B) {
+      batch.set(doc(db, `trips/${longId}`), { ...trip, name: '星港跨年散步', startDate: '2027-12-18', endDate: '2028-01-31' })
+      for (let i = 0; i < 17; i++) {
+        const date = new Date(Date.UTC(2027, 11, 18 + i)).toISOString().slice(0, 10)
+        batch.set(doc(db, `trips/${longId}/days/day-${i}`), { title: `星港散步 ${i + 1}`, date,
+          color: i % 2 ? '#916500' : '#186a96', order: i })
+      }
     }
     if (fix3B || bfix) {
       const place = { name: '白鷺觀景台', lat: 47.7935, lng: 13.0375, category: 'sight', dayId: null, order: 0,
@@ -587,7 +597,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B || fix3C || fix4A ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+      fix3B || fix3C || fix4A || fix4B ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
     reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
@@ -599,9 +609,9 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   page.setDefaultTimeout(12_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  const screenshot = async name => {
+  const screenshot = async (name, suffix = '') => {
     if (cfix && (device !== '390' || name !== 'url-no-match')) return
-    const filename = `${stage}-${cfix ? 'url' : name}-${device}.png`
+    const filename = `${stage}-${cfix ? 'url' : name}-${device}${suffix}.png`
     if (fix3C && !(device === '390' || device === '320' && name === 'results' || device === 'desktop' && name === 'third')) return
     if (stage === 'fix2' && (fix2Width === 375 || fix2Width === 320 && !['trip-create', 'day-create', 'place-form', 'lodging-form'].includes(name))) return
     if (fix3A && !(fix2Width === 390 && ['trip-list', 'trip-create', 'place-form', 'lodging-form', 'discard', 'status-bar',
@@ -644,6 +654,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix4B) {
+      await signIn(page)
+      await verifyFix4B({ page, context, origin, tripId, screenshot, swipe, env, longId })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix4A) {
       await signIn(page)
       await verifyFix4A({ page, context, origin, tripId, archiveId, screenshot, seedPhotos })
@@ -1200,7 +1216,8 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = fix3D ? ['320', '390'] : fix3C || fix4A ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+  const devices = fix4B ? ['320', '375', 'ipad', 'desktop', '390']
+    : fix3D ? ['320', '390'] : fix3C || fix4A ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)

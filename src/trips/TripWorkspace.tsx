@@ -46,6 +46,25 @@ const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ de
 const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
 const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
 
+function EditingDate({ date }: { date: string }) {
+  const text = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const value = text.current!
+    const available = value.parentElement!
+    // Preserve the two-line header and full-sized tap targets, even for two double-digit dates.
+    const fit = () => {
+      const ratio = Math.min(1, available.clientWidth / value.offsetWidth)
+      value.style.transform = ratio < 1 ? `scaleX(${ratio})` : ''
+    }
+    fit()
+    const resize = new ResizeObserver(fit)
+    resize.observe(available)
+    resize.observe(value)
+    return () => resize.disconnect()
+  }, [date])
+  return <span className="trip-date"><span ref={text}>{date}</span></span>
+}
+
 export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   trip: TripEntry, uid: string, MapView: ComponentType<{ onReady?: (map: Map) => void, itinerary?: boolean }>,
   notice?: string, restoreError?: string,
@@ -349,14 +368,14 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     }
   }
   const tripSettings = '/trips/' + trip.id + '/settings'
-  const date = formatDateRange(trip.startDate, trip.endDate)
+  const date = formatDateRange(trip.startDate, trip.endDate, !canEdit)
   const tripTitle = <>
     <span className="trip-title-line"><span title={trip.name}>{trip.name}</span>
       {!canEdit && <span className="trip-title-chevron" aria-hidden="true">›</span>}</span>
     <span className="trip-subtitle">
       {!editable && <span>已封存 · </span>}
       {canEdit && <strong>編輯中</strong>}
-      <span className="trip-date">{date}</span>
+      {canEdit ? <EditingDate date={date} /> : <span className="trip-date">{date}</span>}
     </span>
   </>
   const subpanel = layer === 'results' ? { title: routes.results?.window.basis === 'now' ? '現在出發' : '大眾運輸', close: closeResults, back: '返回連線' }
@@ -467,7 +486,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     </TripPanel>
     <div className="trip-map"><Suspense fallback={<p>正在開啟地圖…</p>}><MapView onReady={setMap} itinerary /></Suspense>
       {map && days && places && <Suspense fallback={null}>
-        <TripMarkers map={map} groups={groups} filter={selected?.id ? 'day:' + selected.id : kind}
+        <TripMarkers map={map} groups={groups} places={places} filter={selected?.id ? 'day:' + selected.id : kind}
           focus={focus} selected={placeId} picking={mode === 'add' || mode === 'relocate' || !!sketchLeg} select={item => guardExit(() => selectPlace(item))}
           panel={panel} panelHeight={panelHeight} />
         <TripRoutes map={map} routes={mapRoutes} groups={groups} disabled={editing || !!startId} select={id => {

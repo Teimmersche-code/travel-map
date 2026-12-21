@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ActionButton, BottomSheet, CardAction, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError } from '../navigation'
 import { ServerWait, useAction } from '../trips/ui'
@@ -61,6 +61,17 @@ export function DayOverview({ days, places, selected, editing, online, creating,
   addFeedback?: ReactNode;
 }) {
   const duplicates = duplicateDates(days)
+  const [pressed, setPressed] = useState<string>()
+  const pressTimer = useRef<number>(undefined)
+  const tapTimer = useRef<number>(undefined)
+  useEffect(() => () => {
+    window.clearTimeout(pressTimer.current)
+    window.clearTimeout(tapTimer.current)
+  }, [])
+  function cancelPress() {
+    window.clearTimeout(pressTimer.current)
+    setPressed(undefined)
+  }
   const counts = new Map(placeGroups(places, days, { kind: 'all' }).flatMap(group =>
     group.day ? [[group.day.id, group.rows.length] as const] : []))
   const groups = [
@@ -71,7 +82,20 @@ export function DayOverview({ days, places, selected, editing, online, creating,
     {groups.map(({ label, rows }) => rows.length > 0 && <GroupCard key={label} title={label} rows>
       {rows.map(day => <div className="day-overview-row" data-selected={selected === day.id || undefined} key={day.id}>
         <ActionButton className="day-overview-select" aria-current={selected === day.id || undefined}
-          onClick={() => choose(day)}>
+          data-pressed={pressed === day.id || undefined}
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return
+            cancelPress()
+            pressTimer.current = window.setTimeout(() => setPressed(day.id), 100)
+          }}
+          onPointerMove={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress} onPointerUp={cancelPress}
+          onClick={event => {
+            if (!event.detail) return choose(day)
+            // A quick tap ends before the delay. Show feedback briefly before closing.
+            window.clearTimeout(tapTimer.current)
+            setPressed(day.id)
+            tapTimer.current = window.setTimeout(() => choose(day), 75)
+          }}>
           <DayLabel day={day} />
           <small>{counts.get(day.id) ?? 0} 個</small>
         </ActionButton>

@@ -20,9 +20,10 @@ export function PlaceTransport({ place, days, routes, open }: {
     return [{ leg, from, to, other, outgoing, options, primary, time }]
   }).sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || a.other.name.localeCompare(b.other.name, 'zh-TW'))
 
+  if (!rows.length) return null
   return <section className="place-transport" aria-label="交通">
     <h3>交通</h3>
-    {!!rows.length && <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
+    <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
       const color = other.category === 'lodging' ? 'var(--ink)' : days.find(day => other.dayId === day.id)?.color
       const hollow = other.category !== 'lodging' && candidate(other, days)
       const summary = primary ? `${modeIcons[optionMode(primary)]} ${optionMetrics(primary)} · ${options.length} 個方案`
@@ -36,6 +37,6 @@ export function PlaceTransport({ place, days, routes, open }: {
           {routeNeedsRefresh(leg, options, from, to) && <span className="route-warning">{relocationHint}</span>}
         </button>
       </li>
-    })}</ul>}
+    })}</ul>
   </section>
 }

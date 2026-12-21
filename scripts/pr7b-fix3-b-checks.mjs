@@ -195,6 +195,8 @@ export async function verifyFix3B({ page, context, origin, screenshot, swipe, en
     assert.ok(await list.evaluate(element => element.scrollTop > 0))
     await list.evaluate(element => { element.scrollTop = 70 })
     await swipe(cdp, bounds.x + 62, bounds.y + 100, bounds.y + 260)
+    await page.waitForFunction(() => document.querySelector('.day-overview .ui-sheet-content')?.scrollTop === 0)
+    await swipe(cdp, bounds.x + 62, bounds.y + 100, bounds.y + 260)
     await overview.waitFor({ state: 'detached' })
     await openOverview()
   }
@@ -227,6 +229,7 @@ export async function verifyFix3B({ page, context, origin, screenshot, swipe, en
   assert.equal(await title.inputValue(), '暮光外圍散步')
   if (width === 390) {
     await button('新增', editor).click()
+    await button('改為未定並儲存').click()
     await overview.waitFor({ state: 'detached' })
     await middle.filter({ hasText: '暮光外圍散步' }).waitFor()
     assert.equal(await middle.getAttribute('aria-pressed'), 'true')
@@ -242,6 +245,7 @@ export async function verifyFix3B({ page, context, origin, screenshot, swipe, en
     await title.fill('互換日期演練')
     await button('代表色 6', editor).click()
     await button('儲存', editor).click()
+    await button('互換並儲存').click()
     await row('互換日期演練').waitFor()
     await page.locator('.trip-status-updates').waitFor({ state: 'detached' })
     assert.equal((await readDay('first')).date, '2027-05-01')

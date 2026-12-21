@@ -1,7 +1,7 @@
 import { LngLatBounds, Marker, type Map, type PaddingOptions } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useMemo, useRef, type RefObject } from 'react'
 import type { PlaceEntry } from '../places/data'
-import type { PlaceGroup } from '../places/itinerary'
+import { mapFrame, type PlaceGroup } from '../places/itinerary'
 import type { Coordinates } from '../places/google-maps'
 import { fitTopPadding, measureSafeAreaBottom, tripFitPadding } from './fit-padding'
 import type { PanelHeight } from '../trips/TripPanel'
@@ -92,17 +92,18 @@ export function frameMap(map: Map, places: Coordinates[], padding?: PaddingOptio
     maxZoom: 15, duration: animate ? 500 : 0 })
 }
 
-export function TripMarkers({ map, groups, filter, focus, selected, picking, select, panel, panelHeight }: {
-  map: Map, groups: PlaceGroup[], filter: string, focus?: MapFocus, selected?: string,
+export function TripMarkers({ map, groups, places, filter, focus, selected, picking, select, panel, panelHeight }: {
+  map: Map, groups: PlaceGroup[], places: PlaceEntry[], filter: string, focus?: MapFocus, selected?: string,
   picking: boolean, select: (place: PlaceEntry) => void,
   panel: RefObject<HTMLElement | null>, panelHeight: PanelHeight,
 }) {
-  const camera = useRef<{ filter: string; populated: boolean; panelHeight: PanelHeight }>(null)
+  const camera = useRef<{ filter: string; scope: ReturnType<typeof mapFrame>['scope']; panelHeight: PanelHeight }>(null)
   const lastFocus = useRef<MapFocus>(undefined)
   const manuallyMoved = useRef(false)
   const markerElements = useRef(new globalThis.Map<string, { marker: Marker; face: HTMLElement; stack: number }>())
   const selectPlace = useEffectEvent(select)
   const items = useMemo(() => visiblePlaces(groups), [groups])
+  const { scope, points } = useMemo(() => mapFrame(items, places), [items, places])
 
   const fit = useEffectEvent((target?: MapFocus) => {
     const bounds = map.getContainer().getBoundingClientRect()
@@ -111,7 +112,10 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
     const headerBounds = root?.querySelector('.trip-heading')?.getBoundingClientRect()
     const controlBounds = root?.querySelector('.trip-route-toggle')?.getBoundingClientRect()
     const padding = panelBounds && headerBounds ? tripFitPadding(bounds, headerBounds, panelBounds, controlBounds) : undefined
-    if (!target || 'route' in target) { frameMap(map, target?.route ?? items.map(item => item.place), padding); return }
+    if (!target || 'route' in target) {
+      frameMap(map, target?.route ?? points, padding)
+      return
+    }
     const { place } = target
     const zoom = items.length === 1 ? 15 : Math.max(map.getZoom(), 15)
     map.flyTo({ center: [place.lng, lat(place.lat)], zoom, offset: padding && paddedCenter(padding), speed: 1.3, animate: motion() })
@@ -125,11 +129,10 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
   }, [map])
   useEffect(() => {
     if (picking) return
-    const next = { filter, populated: items.length > 0, panelHeight }
     const previous = camera.current
-    camera.current = next
+    camera.current = { filter, scope, panelHeight }
     const newFocus = focus && lastFocus.current !== focus
-    if (newFocus || !previous || previous.filter !== filter || previous.populated !== next.populated) {
+    if (newFocus || !previous || previous.filter !== filter || previous.scope !== scope) {
       manuallyMoved.current = false
       lastFocus.current = focus
       map.resize()
@@ -137,7 +140,7 @@ export function TripMarkers({ map, groups, filter, focus, selected, picking, sel
     } else if (previous.panelHeight !== panelHeight && !manuallyMoved.current) {
       fit(lastFocus.current)
     }
-  }, [filter, focus, items, map, panelHeight, picking])
+  }, [filter, focus, scope, map, panelHeight, picking])
   useEffect(() => {
     const resize = () => { if (!picking && !manuallyMoved.current) fit(lastFocus.current) }
     window.addEventListener('resize', resize)

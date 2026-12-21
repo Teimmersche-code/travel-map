@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { DateCalendar, type TripDates } from './DateCalendar'
 import { dateInputValue, formatDate } from './date-label'
 
@@ -176,7 +176,8 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
   const surface = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
-  const drag = useRef<{ id: number; x: number; y: number; moved: boolean; offset: number; scroll?: HTMLElement }>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean; offset: number }>(null)
   const suppressClick = useRef(false)
   useLayoutEffect(() => {
     const element = dialog.current
@@ -186,11 +187,11 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
     return () => { element?.close() }
   }, [initialFocus])
 
-  function startDrag(event: ReactPointerEvent, scroll?: HTMLElement) {
+  function startDrag(event: ReactPointerEvent) {
     if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse') return
     suppressClick.current = false
-    if (hideClose || (event.target as Element).closest(scroll ? '.ui-menu' : 'button')) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, offset: 0, scroll }
+    if (hideClose || (event.target as Element).closest('button')) return
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, offset: 0 }
   }
   function moveDrag(event: ReactPointerEvent<HTMLElement>) {
     const current = drag.current
@@ -199,27 +200,69 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
     if (!current.moved) {
       const across = Math.abs(event.clientX - current.x)
       if (Math.max(Math.abs(delta), across) < 7) return
-      if (Math.abs(delta) <= across || (!current.scroll && delta < 0)) { drag.current = null; return }
+      if (delta <= across) { drag.current = null; return }
       current.moved = true
       event.currentTarget.setPointerCapture(event.pointerId)
-      surface.current!.dataset.dragging = ''
     }
     current.y = event.clientY
-    // First scroll the list to its top, then apply the remaining motion to the sheet.
-    const position = (current.scroll?.scrollTop ?? 0) - current.offset - delta
-    current.offset = Math.max(0, -position)
-    if (current.scroll) current.scroll.scrollTop = Math.max(0, position)
-    dialog.current!.style.setProperty('--sheet-drag', `0 ${current.offset}px`)
+    current.offset = Math.max(0, current.offset + delta)
+    translate(current.offset)
+  }
+  function translate(offset: number) {
+    surface.current!.dataset.dragging = ''
+    dialog.current!.style.setProperty('--sheet-drag', `0 ${offset}px`)
+  }
+  function release(offset: number, dismiss: boolean) {
+    delete surface.current!.dataset.dragging
+    dialog.current!.style.removeProperty('--sheet-drag')
+    suppressClick.current = dismiss
+    if (dismiss && offset >= 56) close()
   }
   function finishDrag(event: ReactPointerEvent, dismiss: boolean) {
     const current = drag.current
     if (!current || current.id !== event.pointerId) return
     drag.current = null
-    delete surface.current!.dataset.dragging
-    dialog.current!.style.removeProperty('--sheet-drag')
-    suppressClick.current = dismiss && current.moved
-    if (dismiss && current.offset >= 56) close()
+    if (current.moved) release(current.offset, dismiss)
   }
+  const releaseContent = useEffectEvent(release)
+  useLayoutEffect(() => {
+    const list = content.current
+    if (!dragContent || !list) return
+    // Decide on the first move. Once the browser owns a scroll, leave its momentum intact.
+    let start: Touch | undefined
+    let offset: number | undefined
+    const finish = (event: TouchEvent) => {
+      if (offset !== undefined) releaseContent(offset, event.type === 'touchend')
+      start = offset = undefined
+    }
+    const begin = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return finish(event)
+      if (list.scrollTop <= 0 && !(event.target as Element).closest('.ui-menu')) start = event.touches[0]
+    }
+    const move = (event: TouchEvent) => {
+      if (!start) return
+      const point = event.touches[0]
+      const down = point.clientY - start.clientY
+      if (offset === undefined && (down <= Math.abs(point.clientX - start.clientX) || list.scrollTop > 0)) {
+        start = undefined
+        return
+      }
+      // Some browsers keep events non-cancelable just after a native fling reaches the top.
+      if (event.cancelable) event.preventDefault()
+      offset = Math.max(0, down)
+      translate(offset)
+    }
+    list.addEventListener('touchstart', begin, { passive: true })
+    list.addEventListener('touchmove', move, { passive: false })
+    list.addEventListener('touchend', finish)
+    list.addEventListener('touchcancel', finish)
+    return () => {
+      list.removeEventListener('touchstart', begin)
+      list.removeEventListener('touchmove', move)
+      list.removeEventListener('touchend', finish)
+      list.removeEventListener('touchcancel', finish)
+    }
+  }, [dragContent])
   const dragEvents = {
     onPointerMove: moveDrag,
     onPointerUp: (event: ReactPointerEvent) => finishDrag(event, true),
@@ -246,8 +289,7 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
             !backLabel && !hideClose && <ActionButton variant="icon" className="ui-sheet-close" aria-label="關閉"
             onClick={close}><Icon name="close" /></ActionButton>} />
       </div>
-      <div className="ui-sheet-content" data-drag-content={dragContent || undefined}
-        {...(dragContent ? { ...dragEvents, onPointerDown: event => startDrag(event, event.currentTarget) } : {})}>
+      <div ref={content} className="ui-sheet-content" data-drag-content={dragContent || undefined}>
         {formAction?.feedback}{children}
       </div>
     </div>
