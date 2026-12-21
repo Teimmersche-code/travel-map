@@ -78,6 +78,9 @@
 ---
 
 ## 階段 C：新增地點、搜尋與連線（Worker 不變）
+
+**先修階段 B 審查的 🔧 B-1**（12/21 Claude 審查 `c902e51`）：🔧 36 編輯模式頂部列日期放不下時，`src/trips/TripWorkspace.tsx` 的 `EditingDate` 以 `transform: scaleX()` 橫向壓扁文字，屬未經同意的設計決定（應停下回報）。擁有者定案 SPEC v8.7 決策 CV：改為**整體縮小字級**到放得下為止（最小到 `--text-small`），不用 `transform`、不截斷、不換行；放得下時維持原字級；兩端按鈕觸控範圍不變。驗收：更新 `scripts/pr7b-fix4-b-checks.mjs` 的跨年檢查，除了不超出右側按鈕，另檢查日期元素沒有 `transform`、計算後字級不小於 `--text-small`；重拍 `fix4-b-cross-year-{standard,large}-{320,390}.png`（覆蓋原檔）。
+
 | 🔧 | 項目 | 依據 |
 |---|---|---|
 | 40 | 打字建議失敗或 3 秒無回應時的提示 | SPEC §7.4「失敗提示」（決策 CO） |
