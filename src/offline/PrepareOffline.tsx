@@ -11,6 +11,7 @@ import { isRegionList } from './regions'
 import { listStored, readBlob } from './storage'
 import { watchQuery } from '../firebase/subscriptions'
 import { ActionButton, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError } from '../navigation'
 
 type PhotoResult = { id: string; name: string; count: number; state: 'waiting' | 'ready' | 'failed' }
 type MapResult = { region: Region; state: '已下載' | '需下載' | '需更新' }
@@ -103,7 +104,8 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps,
             counted: total => { count = total; update({ ...row, count }) },
           }), timeout)
           update({ ...row, count: result.ids.length, state: 'ready' })
-        } catch {
+        } catch (error) {
+          if (isDatabaseClosingError(error)) return
           signal.throwIfAborted()
           update({ ...row, count, state: 'failed' })
         }
@@ -114,7 +116,8 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps,
         signal.throwIfAborted()
         setMapError(error instanceof Error ? error.message : '無法核對離線地圖。')
       }
-    } catch {
+    } catch (error) {
+      if (isDatabaseClosingError(error)) return
       if (active.current === controller) setMessage(signal.aborted
         ? String(signal.reason?.message || '已取消準備離線。')
         : '無法確認行程資料，請確認網路後重試。')

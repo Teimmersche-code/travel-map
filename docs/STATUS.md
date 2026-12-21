@@ -943,6 +943,13 @@ const firebaseConfig = {
   - 從 `diagnostics/nav/` 執行 `firebase hosting:channel:deploy diag-nav --expires 7d --project travel-map-ba5ce`，預覽版本 `eb630275b8eda9bf`，臺北時間 2026-12-28 00:44:57 到期。以 `firebase hosting:channel:list --project travel-map-ba5ce` 核對 live 仍為 `16e507aa7d4e73bc`、`diag-idb` 仍為 `94d7ed7034409580`。[換頁診斷預覽](https://travel-map-ba5ce--diag-nav-peogy1sb.web.app/)
   - Windows Chrome 159 驗證 7 次載入，步驟 3、4 全部成功，兩次先關資料庫都成功。Chrome DevTools 確認裝好 service worker 後的導覽由它回應，移除並重新整理後未受控制且 Cache Storage 為空。剪貼簿、失敗時全選文字框、只清除跨頁紀錄均通過。型別檢查通過。截圖採用 390 × 844、裝置像素比 3，依本次檔案範圍存於診斷目錄。iPad 主畫面 App 待實機確認。[Chrome 截圖](../diagnostics/nav/chrome.png)
 
+- 2026-12-21：完成 PR 7b 換頁前關閉本機資料庫（🔧 50，SPEC v7.6 §8 決策 CK）。以 `src/navigation.ts` 統一處理同源連結與程式跳轉，關閉 Firestore 最多等 3 秒。保留未儲存表單確認，離頁期間停止處理 Firestore 監聽結果並抑制關閉錯誤。Google 跳轉前也先關閉資料庫，失敗時重新載入原網址並顯示一次錯誤。清除行程副本沿用同一次關閉。由瀏覽器的上一頁或下一頁快取恢復已關閉的頁面時會重載。
+  - `src/firebase/database-startup.ts` 監看 `client.ts` 第一次暫停連線的本機開啟操作。滿 10 秒時由 `main.tsx` 在頁面頂端顯示原有樣式的警示，操作完成便收起。同步診斷保留原有 10／30 秒看門狗。
+  - App 測試 146／146、Worker 測試 21／21、底圖資源檢查、`tsc --noEmit` 與 `vite build` 通過。Rules 未修改，未重跑 Rules 測試。
+  - Windows Chrome 159 以正式建置搭配 Auth／Firestore Emulator 和虛構資料操作。確認行程及帳號頁往返均新增關閉紀錄，離開前未閃現錯誤。未儲存表單按「繼續編輯」保留當前選擇，按「放棄」才換頁。DevTools 離線修改後換頁兩次，待同步仍為 1 筆，連線後歸零並從 Emulator 讀回該筆修改。另確認清除行程副本成功，以及模擬 Google 跳轉失敗時回到帶片段的原網址、錯誤只顯示一次。
+  - 在 Chrome 延後 IndexedDB 開啟回呼，確認行程列表（離線）、行程、行程設定、帳號設定、加入行程與獨立地圖都顯示警示，解除延遲後消失。警示位於內容上方，10／30 秒診斷仍有紀錄。[七張截圖（390 × 844，裝置像素比 3）](screenshots/pr7b-nav-guard/)。
+  - 尚未部署，iPad 主畫面 App 與 Safari 待實機確認。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

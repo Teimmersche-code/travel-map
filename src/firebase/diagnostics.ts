@@ -1,6 +1,7 @@
 import { onLog } from 'firebase/app'
 import { onTokenChanged, type AppCheck } from 'firebase/app-check'
 import { setLogLevel } from 'firebase/firestore'
+import { isDatabaseClosingError } from '../navigation.ts'
 
 const key = 'travel-map:sync-diagnostics'
 function readSwitch() {
@@ -130,7 +131,7 @@ export function observeTokens(check: AppCheck) {
   })
 }
 export function recordFailure(operation: Failure['operation'], path: string, error: unknown) {
-  if (!diagnosticsEnabled) return
+  if (!diagnosticsEnabled || isDatabaseClosingError(error)) return
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'unknown'
   const failure = { time: Date.now(), operation, code, path: path.replace(/(\/invites\/)\S+/, '$1…') }
   snapshot = { ...snapshot, failures: [failure, ...snapshot.failures].slice(0, 20) }

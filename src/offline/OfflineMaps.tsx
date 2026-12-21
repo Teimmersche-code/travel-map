@@ -8,6 +8,7 @@ import { changeTripRegion } from './edit-regions'
 import { isRegionList, regionLimit } from './regions'
 import { deleteArchive, download, listStored, todayUsage, watchArchives, type StoredRegion } from './storage'
 import { ActionButton, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError } from '../navigation'
 import { formatDate } from '../ui/date-label'
 
 export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
@@ -39,7 +40,11 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
   }
   useEffect(() => {
     const controller = new AbortController()
-    const failed = (reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '無法讀取離線地圖。') }
+    const failed = (reason: unknown) => {
+      if (!controller.signal.aborted && !isDatabaseClosingError(reason)) {
+        setError(reason instanceof Error ? reason.message : '無法讀取離線地圖。')
+      }
+    }
     const refresh = () => { void refreshStorage().catch(failed) }
     refresh()
     const stop = watchArchives(refresh)
@@ -60,7 +65,9 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
     setBusy(file); setDownloading(isDownload); setError(''); setReceived(0)
     try { await operation() }
     catch (reason) {
-      if (!active.current?.signal.aborted) setError(reason instanceof Error ? reason.message : '離線地圖操作失敗。')
+      if (!active.current?.signal.aborted && !isDatabaseClosingError(reason)) {
+        setError(reason instanceof Error ? reason.message : '離線地圖操作失敗。')
+      }
     } finally {
       active.current = null
       setBusy(''); setDownloading(false)

@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties } from 'react'
+import { isDatabaseClosingError } from '../navigation'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import type { Place } from '../model'
@@ -56,7 +57,9 @@ export function PlaceForm({ initial, days, save, cancel, editing = false, machin
       await save({ ...fields, name: fields.name.trim(), dayId: lodging ? null : fields.dayId,
         checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null }, original)
     } catch (error) {
-      setError(error instanceof Error && error.message === offlineHint ? offlineHint : '無法儲存地點，請確認行程權限後重試。')
+      if (!isDatabaseClosingError(error)) {
+        setError(error instanceof Error && error.message === offlineHint ? offlineHint : '無法儲存地點，請確認行程權限後重試。')
+      }
       setSaving(false)
     }
   }}>

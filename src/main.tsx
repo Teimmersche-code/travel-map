@@ -1,8 +1,12 @@
 import { isStandalone } from './trips/invite'
+import { terminate } from 'firebase/firestore'
 import { WriteNotices } from './firebase/WriteNotices'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Account'
+import { databaseStartup, db } from './firebase/client'
+import { recordEvent } from './firebase/diagnostics'
+import { initNavigation, leavePage } from './navigation'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
@@ -20,7 +24,12 @@ function App() {
   const account = useAccount()
   const user = account.user ?? null
   const tripWorkspace = /^\/trips\/[\w-]{1,128}\/?$/.test(location.pathname)
-  return <><Content account={account} />{user && !tripWorkspace && <WriteNotices uid={user.uid} />}</>
+  const stalled = useSyncExternalStore(databaseStartup.subscribe, databaseStartup.getStalled)
+  return <>
+    {stalled && <div className="database-warning"><WarningLine>本機資料庫沒有回應，請關閉 App 並將裝置重新開機後再打開。</WarningLine></div>}
+    <Content account={account} />
+    {user && !tripWorkspace && <WriteNotices uid={user.uid} />}
+  </>
 }
 function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   const user = account.user ?? null
@@ -46,8 +55,9 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   </main>
 }
 
+initNavigation(() => terminate(db), recordEvent)
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
-  location.replace('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash)
+  void leavePage('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash, { replace: true })
 } else {
   initFontSize()
   if (isStandalone()) document.documentElement.dataset.standalone = ''

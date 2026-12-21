@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { isDatabaseClosingError } from '../navigation'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import { addPhotos, changePhotoCaption, photoDownloadReporter, photosRef, removePhoto, reorderPhotos,
   watchCachedPhotos, watchPhotoUpdates, type PhotoEntry } from './data'
@@ -103,6 +104,9 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
   const [retrying, setRetrying] = useState(false)
   const index = photos?.findIndex(photo => photo.id === selected) ?? -1
   const atLimit = (photos?.length ?? 0) >= photoLimit
+  function showFailure(error: unknown, message: string) {
+    if (!isDatabaseClosingError(error)) showMessage(message)
+  }
   useEffect(() => {
     const stop = watchCachedPhotos(ref, rows => {
       setPhotos(rows)
@@ -131,7 +135,7 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
       setProgress(`上傳 ${processed.length} 張照片…`)
       await addPhotos(ref, processed, place, owner)
     } catch (error) {
-      showMessage(error instanceof Error && !('code' in error) ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。')
+      showFailure(error, error instanceof Error && !('code' in error) ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。')
     } finally {
       setProgress('')
       uploadLock.current = false
@@ -156,14 +160,14 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
     const selectedPhoto = rows[from]
     rows[from] = rows[to]
     rows[to] = selectedPhoto
-    void reorderPhotos(ref, rows, place).catch(() => showMessage('無法調整照片順序，請稍後重試。'))
+    void reorderPhotos(ref, rows, place).catch(error => showFailure(error, '無法調整照片順序，請稍後重試。'))
   }
 
   function remove(photo: PhotoEntry) {
     if (!navigator.onLine) { showMessage(offlineHint); return }
     if (window.confirm('確定要刪除這張照片？')) {
       select(undefined)
-      void removePhoto(ref, photo.id, place).catch(() => showMessage('無法刪除照片，請稍後重試。'))
+      void removePhoto(ref, photo.id, place).catch(error => showFailure(error, '無法刪除照片，請稍後重試。'))
     }
   }
 
@@ -188,7 +192,7 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
     {message && index < 0 && <p role="status">{message}</p>}
     {photos && index >= 0 && <PhotoViewer photos={photos} index={index} place={place} editable={editable} online={online}
       select={select} close={() => { select(undefined); showMessage('') }} caption={(photo, value) => {
-        void changePhotoCaption(ref, photo.id, value, place).catch(() => showMessage('無法儲存照片說明，請稍後重試。'))
+        void changePhotoCaption(ref, photo.id, value, place).catch(error => showFailure(error, '無法儲存照片說明，請稍後重試。'))
       }} move={move} remove={remove} message={message} />}
   </section>
 }

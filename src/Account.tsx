@@ -1,6 +1,6 @@
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { authError, googleAccount, restoreAccount } from './firebase/account'
+import { authError, googleAccount, restoreAccount, takeRedirectError } from './firebase/account'
 import { auth } from './firebase/client'
 import { diagnosticsEnabled } from './firebase/diagnostics'
 import { DiagnosticsButton } from './firebase/DiagnosticsPanel'
@@ -8,6 +8,7 @@ import { ActionButton, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLi
 import { getFontSize, setFontSize, subscribeFontSize, type FontSize } from './ui/font-size'
 import { Avatar, useProfileEdit } from './trips/ProfileEditor'
 import { myProfile, useMemberTrips } from './trips/member-profile'
+import { isDatabaseClosingError, leavePage } from './navigation'
 
 export function useAccount() {
   const [user, setUser] = useState<User | null>()
@@ -15,7 +16,13 @@ export function useAccount() {
   const [error, setError] = useState('')
   useEffect(() => {
     const unsubscribe = onIdTokenChanged(auth, setUser)
-    restoreAccount().catch(reason => setError(authError(reason))).finally(() => setReady(true))
+    const redirectError = takeRedirectError()
+    restoreAccount().catch(reason => {
+      if (!isDatabaseClosingError(reason)) setError(authError(reason))
+    }).finally(() => {
+      if (redirectError) setError(redirectError)
+      setReady(true)
+    })
     return unsubscribe
   }, [])
   return { user, ready: ready && user !== undefined, error }
@@ -25,7 +32,7 @@ export function AccountFooter({ showDiagnosticSwitch = false }: { showDiagnostic
   return <footer className="account-footer">
     {showDiagnosticSwitch && <label className="diagnostic-switch">
       <input type="checkbox" role="switch" checked={diagnosticsEnabled}
-        onChange={event => location.assign('/settings?diag=' + (event.currentTarget.checked ? '1' : '0'))} />同步診斷</label>}
+        onChange={event => void leavePage('/settings?diag=' + (event.currentTarget.checked ? '1' : '0'))} />同步診斷</label>}
     {showDiagnosticSwitch && <DiagnosticsButton inSettings />}
     <FinePrint>本 App 受 reCAPTCHA 保護</FinePrint>
   </footer>
@@ -39,7 +46,9 @@ export function AccountActions({ user, part = 'both', children, restoreError }: 
   async function perform(action: () => Promise<void>) {
     setError('')
     setBusy(true)
-    try { await action() } catch (reason) { setError(authError(reason)) }
+    try { await action() } catch (reason) {
+      if (!isDatabaseClosingError(reason)) setError(authError(reason))
+    }
     finally { setBusy(false) }
   }
   const action = user?.isAnonymous ? '改用 Google 帳號保存身分' : '使用 Google 登入'

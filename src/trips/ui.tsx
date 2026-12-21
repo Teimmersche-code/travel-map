@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNetworkMessage } from './online'
+import { isDatabaseClosingError } from '../navigation'
 
 export function useAction() {
   const running = useRef(false)
@@ -10,7 +11,9 @@ export function useAction() {
     running.current = true
     setBusy(true)
     setError('')
-    try { await operation() } catch (error) { setError(typeof failure === 'function' ? failure(error) : failure) }
+    try { await operation() } catch (error) {
+      if (!isDatabaseClosingError(error)) setError(typeof failure === 'function' ? failure(error) : failure)
+    }
     finally { running.current = false; setBusy(false) }
   }
   return { run, busy, error, setError }

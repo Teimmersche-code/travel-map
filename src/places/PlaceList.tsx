@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { isDatabaseClosingError } from '../navigation'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
 import { offlineHint, useNetworkMessage } from '../trips/online'
@@ -114,6 +115,7 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
     setRemoving(true)
     try { await remove() }
     catch (error) {
+      if (isDatabaseClosingError(error)) return
       setDeleteMessage(error instanceof PlaceTooLargeToDelete
         ? `「${place.name}」的照片與路線資料太多，無法一次刪除。請先逐張刪除照片或刪除部分連線，再刪除地點。`
         : `無法刪除「${place.name}」，請確認網路後再試一次。`)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
 import type { LegOption, Segment } from '../model'
+import { isDatabaseClosingError } from '../navigation'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import {
   addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails, updateOptionRoute,
@@ -77,8 +78,12 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   function write(action: () => Promise<void>, failure = '無法儲存路線，請確認行程權限後重試。') {
     setMessage('')
-    try { void action().catch(() => setMessage(failure)) }
-    catch (error) { setMessage(error instanceof Error ? error.message : failure) }
+    try { void action().catch(error => showFailure(error, failure)) }
+    catch (error) { showFailure(error, error instanceof Error ? error.message : failure) }
+  }
+
+  function showFailure(error: unknown, message: string) {
+    if (!isDatabaseClosingError(error)) setMessage(message)
   }
 
   function writeDeletion(count: number, action: () => Promise<void>, failure: string) {
@@ -98,23 +103,23 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     open(id)
     creating.current.add(id)
     const save = saveLeg(tripId, uid, from.id, to.id, emptyDraft('pending'))
-    void save.catch(() => {
-      if (openRef.current === id) setMessage('無法建立連線，請確認行程權限後重試。')
+    void save.catch(error => {
+      if (openRef.current === id) showFailure(error, '無法建立連線，請確認行程權限後重試。')
     }).finally(() => creating.current.delete(id))
     if (!navigator.onLine) return
     void runRouteQuery(async ({ walking, transit }) => {
       const draft = await walking(from, to)
       const update = updateDraft(tripId, uid, id, draft)
-      void update.catch(() => {
-        if (openRef.current === id) setMessage('無法儲存步行草稿，請稍後重試。')
+      void update.catch(error => {
+        if (openRef.current === id) showFailure(error, '無法儲存步行草稿，請稍後重試。')
       })
       if (!returnBasis || !navigator.onLine) return
       const now = new Date()
       const window = queryWindow(returnBasis, await placeTimezone(from, timezone), now)
       const options = await transit(from, to, window)
       if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.fromDate(now) })
-    }).catch(() => {
-      if (openRef.current === id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    }).catch(error => {
+      if (openRef.current === id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
 
@@ -134,8 +139,8 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
       const window = queryWindow(basis, await placeTimezone(from, timezone), now)
       const options = await transit(from, to, window)
       if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.fromDate(now), replaceId })
-    }).catch(() => {
-      if (openRef.current === leg.id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    }).catch(error => {
+      if (openRef.current === leg.id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
 
@@ -146,7 +151,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     setMessage('')
     void runRouteQuery(({ walking }) => walking(from, to)).then(draft => {
       if (draft.draftKind === 'pending' && openRef.current === leg.id) setMessage('無法查詢步行路線，請稍後重試。')
-      void updateDraft(tripId, uid, leg.id, draft).catch(() => setMessage('無法儲存步行草稿，請稍後重試。'))
+      void updateDraft(tripId, uid, leg.id, draft).catch(error => showFailure(error, '無法儲存步行草稿，請稍後重試。'))
     })
   }
 

@@ -3,6 +3,7 @@ import { onNetworkReady, receivedServerSnapshot } from './client'
 import { recordFailure } from './diagnostics'
 import { retryDelay } from './reconnect'
 import { trackServerReadiness } from './server-readiness'
+import { isLeavingPage } from '../navigation'
 
 type Snapshot = { metadata: SnapshotMetadata }
 type Listener<T> = (next: (value: T) => void, fail: (error: unknown) => void) => () => void
@@ -21,31 +22,32 @@ export function watchSnapshots<T extends Snapshot>(
   const ready = trackServerReadiness(path)
   function attach() {
     clearTimeout(timer)
+    if (isLeavingPage()) return
     const current = ++generation
     unsubscribe?.()
     ready(false)
     async function recover(checkAccess: boolean) {
-      if (generation !== current) return
+      if (generation !== current || isLeavingPage()) return
       failed = true
       status(true)
       if (access && checkAccess && navigator.onLine) {
         try {
           const missing = await access.verify()
-          if (generation !== current) return
+          if (generation !== current || isLeavingPage()) return
           if (missing) {
             failed = false
             access.lost()
             return
           }
         } catch (reason) {
-          if (generation !== current) return
+          if (generation !== current || isLeavingPage()) return
           recordFailure('讀取', path, reason)
         }
       }
       if (navigator.onLine) timer = setTimeout(attach, retryDelay(attempt++))
     }
     unsubscribe = listen(value => {
-      if (generation !== current) return
+      if (generation !== current || isLeavingPage()) return
       if (!value.metadata.fromCache) {
         receivedServerSnapshot()
         if (!value.metadata.hasPendingWrites && access?.missing(value)) {
@@ -61,7 +63,7 @@ export function watchSnapshots<T extends Snapshot>(
       receive(value)
       ready(!value.metadata.fromCache && !value.metadata.hasPendingWrites)
     }, error => {
-      if (generation !== current) return
+      if (generation !== current || isLeavingPage()) return
       ready(false)
       recordFailure('讀取', path, error)
       void recover((error as {code?: string})?.code === 'permission-denied')

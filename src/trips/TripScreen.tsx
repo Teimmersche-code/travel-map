@@ -15,6 +15,7 @@ import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ShellHeader, useAction } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError, leavePage } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
@@ -185,7 +186,7 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
           try {
             if (!editable) { await setTripArchived(trip, false); unarchived = true }
             await deleteTrip(trip.id, setDeleted)
-            location.replace('/')
+            await leavePage('/', { replace: true })
           } finally { setDeleted(undefined) }
         }, () => unarchived
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
@@ -213,7 +214,9 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       setTrip(entry)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
-        void recordVisit(entry, user.uid).catch(() => { if (active && navigator.onLine) setVisitError(true) })
+        void recordVisit(entry, user.uid).catch(error => {
+          if (active && navigator.onLine && !isDatabaseClosingError(error)) setVisitError(true)
+        })
         void finishMembershipUpgrade(user).catch(() => {})
       }
     }, setRetrying, {

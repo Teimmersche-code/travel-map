@@ -28,6 +28,7 @@ import { PlacePhotos } from '../photos/PlacePhotos'
 import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
 import { isRegionList } from '../offline/regions'
 import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError, leavePage } from '../navigation'
 import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
@@ -228,7 +229,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   }
   function write(operation: Promise<void>, failure = '無法儲存地點，請確認行程權限後重試。') {
     setMessage('')
-    void operation.catch(() => setMessage(failure))
+    void operation.catch(error => { if (!isDatabaseClosingError(error)) setMessage(failure) })
   }
   function networkAction(operation: () => void) {
     setMessage(online ? '' : offlineHint)
@@ -364,7 +365,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
       if (!formGuards.current.size || !link || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
-      guardExit(() => window.location.assign(link.href))
+      guardExit(() => { void leavePage(link.href) })
     }}><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
       title={<h1>{canEdit ? tripTitle :
@@ -494,7 +495,9 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
             chooseDay({ kind: 'day', id })
             setPanelHeight(height => height === 'collapsed' ? 'half' : height)
           }
-          void saved.catch(() => setMessage('無法儲存這天，請重試。')).finally(() => {
+          void saved.catch(error => {
+            if (!isDatabaseClosingError(error)) setMessage('無法儲存這天，請重試。')
+          }).finally(() => {
             if (!existing) setCreatingDay(false)
           })
         }} />}

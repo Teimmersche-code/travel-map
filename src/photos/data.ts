@@ -13,6 +13,7 @@ import { newerPhotos, photoVersion, synchronizePhotos } from './cache'
 import { appendPhotoOrders, photoOrderChanges } from './order'
 import { type ProcessedPhoto } from './process'
 import { compareTimestamps, latestConfirmedPhoto } from './sync-plan'
+import { isLeavingPage } from '../navigation'
 
 export type PhotoEntry = Photo & { id: string; pending: boolean }
 const writing = new Map<string, number>()
@@ -53,7 +54,10 @@ function sortedPhotos(snapshot: QuerySnapshot) {
 }
 
 export function watchCachedPhotos(ref: CollectionReference, receive: (photos: PhotoEntry[]) => void, failed: (error: unknown) => void) {
-  return onSnapshot(ref, { source: 'cache', includeMetadataChanges: true }, snapshot => receive(sortedPhotos(snapshot)), failed)
+  if (isLeavingPage()) return () => {}
+  return onSnapshot(ref, { source: 'cache', includeMetadataChanges: true }, snapshot => receive(sortedPhotos(snapshot)), error => {
+    if (!isLeavingPage()) failed(error)
+  })
 }
 
 export function photoDownloadReporter(ref: CollectionReference, ownerDiagnostics: boolean) {
@@ -81,13 +85,13 @@ export function watchPhotoUpdates(ref: CollectionReference, receive: ((count: nu
 
   async function start() {
     clearTimeout(timer)
-    if (checking || listen || controller.signal.aborted || !navigator.onLine) return
+    if (checking || listen || controller.signal.aborted || !navigator.onLine || isLeavingPage()) return
     checking = true
     try {
       const { since } = await synchronizePhotos(ref, { online: true, received: receive, signal: controller.signal })
       if (!controller.signal.aborted) watch(since ?? Timestamp.fromMillis(0))
     } catch (error) {
-      if (controller.signal.aborted || !navigator.onLine) return
+      if (controller.signal.aborted || !navigator.onLine || isLeavingPage()) return
       recordFailure('讀取', ref.path, error)
       retrying(true)
       timer = setTimeout(start, retryDelay(attempts++))

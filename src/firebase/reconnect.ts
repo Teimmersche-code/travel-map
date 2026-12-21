@@ -6,6 +6,7 @@ export type ReconnectStep = 'pause' | 'token' | 'resume'
 
 export function createReconnect(ops: {
   online: () => boolean
+  leaving?: () => boolean
   pause: () => Promise<void>
   token: () => Promise<void>
   resume: () => Promise<void>
@@ -19,7 +20,9 @@ export function createReconnect(ops: {
   function reconnect(attempt = 0) {
     const current = ++generation
     clearTimeout(retry)
+    if (ops.leaving?.()) return Promise.resolve()
     function valid() {
+      if (ops.leaving?.()) return false
       const reason = current !== generation ? 'superseded' : !ops.online() ? 'offline' : undefined
       if (reason) ops.aborted?.(reason)
       return reason === undefined

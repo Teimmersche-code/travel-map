@@ -9,6 +9,7 @@ import { joinTrip, tripRef } from './data'
 import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
 import { useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError, leavePage } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { myProfile, useMemberTrips } from './member-profile'
 
@@ -49,7 +50,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
     {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
       generation.current++
-      if (invite) location.assign('/join/' + inviteText(invite))
+      if (invite) void leavePage('/join/' + inviteText(invite))
       else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
       <GroupCard rows><div className="ui-field-row invite-paste-row">
@@ -85,6 +86,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     try {
       await joinTrip(invitation.tripId, invitation.code, current, name.trim(), profile?.chosen)
     } catch (reason) {
+      if (isDatabaseClosingError(reason)) return
       // A retried submission may already have reached Firestore.
       const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)
       if (!existing?.data()?.memberUids.includes(current.uid)) {

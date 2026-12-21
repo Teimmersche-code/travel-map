@@ -11,6 +11,7 @@ import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
 import { ActionButton, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { leavePage } from '../navigation'
 import { formatDate } from '../ui/date-label'
 
 function CountriesLine({ names, count }: { names: string[]; count: number }) {
@@ -99,7 +100,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details, profile)
-    location.assign('/trips/' + ref.id + '/settings')
+    void leavePage('/trips/' + ref.id + '/settings')
   }} />
   const canAdd = canCreate(user)
   const footer = (invite: () => void, pick?: () => void, importing?: boolean) => <footer className="trip-list-footer">

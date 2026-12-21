@@ -365,5 +365,13 @@ body {
   color: var(--muted); font-size: var(--text-small); text-align: center;
 }
 .install-content { --safe-top: 0px; --content-top: 0px; min-height: 0; }
+:is(#root, .install-content):has(> .database-warning) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.database-warning {
+  padding: calc(var(--content-top) + .5rem) max(1.25rem, calc((100% - 35rem) / 2)) .5rem;
+}
+.database-warning .ui-warning { margin: 0; }
 .write-notices { position: fixed; top: calc(var(--screen-safe-top) + var(--top-clear)); left: .5rem; right: .5rem; z-index: 101; max-height: 35vh; overflow: auto; }
 .write-notices > div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem; background: var(--sand); color: var(--ink); overflow-wrap: anywhere; }

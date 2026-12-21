@@ -1,6 +1,8 @@
 import { captureFirestoreLogs, diagnosticsEnabled, observeTokens, recordEvent, startStartupDiagnostics } from './diagnostics'
 import { createAppCheckExchange, withAppCheckDeadline } from './app-check'
+import { createDatabaseStartup } from './database-startup'
 import { createReconnect } from './reconnect'
+import { isLeavingPage } from '../navigation'
 import { initializeApp } from 'firebase/app'
 import { CustomProvider, getToken, initializeAppCheck } from 'firebase/app-check'
 import {
@@ -50,6 +52,7 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ cacheSizeBytes: CACHE_SIZE_UNLIMITED, tabManager: persistentMultipleTabManager() }),
 })
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080)
+export const databaseStartup = createDatabaseStartup()
 
 const readyListeners = new Set<() => void>()
 let awaitingServer = true
@@ -65,7 +68,8 @@ export function onNetworkReady(listener: () => void) {
 }
 const reconnect = createReconnect({
   online: () => navigator.onLine,
-  pause: () => disableNetwork(db),
+  leaving: isLeavingPage,
+  pause: () => databaseStartup.watch(() => disableNetwork(db)),
   token: () => ensureAppCheck(),
   resume: () => { awaitingServer = true; return enableNetwork(db) },
   ready: () => { readyListeners.forEach(fn => fn()) },

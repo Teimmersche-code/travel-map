@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ActionButton, BottomSheet, CardAction, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError } from '../navigation'
 import { formatDate } from '../ui/date-label'
 import type { PlaceEntry } from '../places/data'
 import { placeGroups } from '../places/itinerary'
@@ -95,8 +96,8 @@ export function DeleteDaySheet({ tripId, uid, day, online, close, deleted }: {
     let active = true
     void dayPlaces(tripId, day.id).then(result => {
       if (active) setPlaces(result)
-    }, () => {
-      if (active) setError('無法讀取這天的地點，請確認網路後重試。')
+    }, error => {
+      if (active && !isDatabaseClosingError(error)) setError('無法讀取這天的地點，請確認網路後重試。')
     })
     return () => { active = false }
   }, [tripId, day.id])
@@ -109,6 +110,7 @@ export function DeleteDaySheet({ tripId, uid, day, online, close, deleted }: {
       await deleteDay(tripId, day.id, uid, places)
       deleted()
     } catch (reason) {
+      if (isDatabaseClosingError(reason)) return
       setError(reason instanceof Error && reason.message === 'places-changed' ?
         '當日地點已變更，請重新確認後刪除。' : '無法刪除這天，請確認網路與權限。')
       setPlaces(undefined)

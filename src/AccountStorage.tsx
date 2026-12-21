@@ -11,6 +11,7 @@ import { canCreate, trips } from './trips/data'
 import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
+import { isDatabaseClosingError } from './navigation'
 import { CardAction, FinePrint, GroupCard, WarningLine } from './ui/controls'
 
 async function appCacheBytes() {
@@ -99,7 +100,9 @@ export default function AccountStorage({ user }: { user: User }) {
       setUsageError('')
       setCalculating(true)
       try { setUsage(await estimateUsage(uid)) }
-      catch { setUsageError('無法計算 Firestore 用量，請確認連線後再試一次。') }
+      catch (error) {
+        if (!isDatabaseClosingError(error)) setUsageError('無法計算 Firestore 用量，請確認連線後再試一次。')
+      }
       finally { setCalculating(false) }
     }, '無法計算 Firestore 用量，請確認連線後再試一次。')
   }
