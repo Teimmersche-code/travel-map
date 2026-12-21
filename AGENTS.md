@@ -23,6 +23,10 @@
   - 其他區塊（目前階段、下一步、各項進度、待確認議題、最近決策、對話紀錄、環境資訊）由 Claude 直接 commit。即使擁有者轉達的指令要你更新這些區塊，也先回覆「此區塊由 Claude 更新」，只寫實作紀錄。
 - push 被拒（遠端有新 commit）時：`git pull --rebase` 後再 push。遇到衝突就停下來回報擁有者，不可 force push，也不可覆蓋 Claude 寫的區塊。
 
+## 換頁規則（SPEC 決策 CK）
+- 任何離開目前頁面的操作（App 內連結以外的程式跳轉、重新載入、Google 登入的跳轉方式）一律呼叫 `src/navigation.ts` 的 `leavePage`（或跳轉前的 `prepareToLeave`），不可直接用 `location.assign`、`location.replace`、`location.reload`、`location.href =`、`window.location =`。原因：iPad 主畫面 App 若沒先關閉 Firestore 就整頁跳轉，下一頁會開不了本機資料庫。`test/navigation.test.mjs` 會掃描檢查。
+- 新增的 App 內連結用一般 `<a href>` 即可，由 `navigation.ts` 的全域點擊處理接手。
+
 ## 安全規則（repo 為公開）
 - 不得提交任何真實行程資料、真實飯店或景點清單、行程匯出檔。範例、測試、seed 一律使用虛構資料。
 - 不得提交任何密鑰（服務帳號金鑰、`.env`、付費 API key）。Firebase 前端設定值可以提交。
