@@ -950,6 +950,13 @@ const firebaseConfig = {
   - 在 Chrome 延後 IndexedDB 開啟回呼，確認行程列表（離線）、行程、行程設定、帳號設定、加入行程與獨立地圖都顯示警示，解除延遲後消失。警示位於內容上方，10／30 秒診斷仍有紀錄。[七張截圖（390 × 844，裝置像素比 3）](screenshots/pr7b-nav-guard/)。
   - 尚未部署，iPad 主畫面 App 與 Safari 待實機確認。
 
+- 2026-12-21 08:14:47（臺北時間）：經擁有者核准，將 PR 7b 換頁防護（🔧 50，決策 CK，審查版本 `ad6e278`）發布至 `travel-map-ba5ce`。從 `pr7b-layout` 的 `5d9415b` 執行 `npm run build`，以 `firebase deploy --only hosting --project travel-map-ba5ce` 發布。Firebase 正式 Hosting 版本由 `16e507aa7d4e73bc` 更新為 `3f96d5b879dfb2bc`。未部署 Rules、Worker。
+  - 發布包沿用正式站的兩份 PMTiles 及地圖清單。部署前後完整下載，均回 HTTP 200，檔案長度與 SHA-256 都符合既有紀錄。
+    - `salzburg.pmtiles` 為 10,086,006 bytes，SHA-256 為 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+    - `berchtesgaden.pmtiles` 為 4,641,048 bytes，SHA-256 為 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+    - `manifest.json` 為 452 bytes，SHA-256 為 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - 從正式站讀回首頁、主程式與 Service Worker，SHA-256 都與本次建置相符。[正式站](https://travel-map-ba5ce.web.app/)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
