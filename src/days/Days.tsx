@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { ActionButton, BottomSheet, CardAction, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError } from '../navigation'
+import { ServerWait, useAction } from '../trips/ui'
 import { formatDate } from '../ui/date-label'
 import type { PlaceEntry } from '../places/data'
 import { placeGroups } from '../places/itinerary'
@@ -53,10 +54,11 @@ export function DayTabs({ days, filter, remembered, choose, overview, conflict }
   </nav>
 }
 
-export function DayOverview({ days, places, selected, editing, online, creating, close, choose, add, edit, remove, conflict }: {
+export function DayOverview({ days, places, selected, editing, online, creating, addFeedback, close, choose, add, edit, remove, conflict }: {
   days: DayEntry[]; places: PlaceEntry[]; selected?: string; editing: boolean; online: boolean; creating: boolean;
   close: () => void; choose: (day: DayEntry) => void; add: () => void; edit: (day: DayEntry) => void;
   remove: (day: DayEntry) => void; conflict: (day: DayEntry) => void;
+  addFeedback?: ReactNode;
 }) {
   const duplicates = duplicateDates(days)
   const counts = new Map(placeGroups(places, days, { kind: 'all' }).flatMap(group =>
@@ -82,7 +84,7 @@ export function DayOverview({ days, places, selected, editing, online, creating,
     </GroupCard>)}
     {editing && <GroupCard rows><CardAction add disabled={!online || creating} onClick={add}>
       ＋ 新增一天{!online && <small>需要網路</small>}
-    </CardAction></GroupCard>}
+    </CardAction>{addFeedback}</GroupCard>}
   </BottomSheet>
 }
 
@@ -90,7 +92,7 @@ export function DeleteDaySheet({ tripId, uid, day, online, close, deleted }: {
   tripId: string; uid: string; day: DayEntry; online: boolean; close: () => void; deleted: () => void;
 }) {
   const [places, setPlaces] = useState<Awaited<ReturnType<typeof dayPlaces>>>()
-  const [busy, setBusy] = useState(false)
+  const action = useAction()
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
@@ -102,29 +104,28 @@ export function DeleteDaySheet({ tripId, uid, day, online, close, deleted }: {
     return () => { active = false }
   }, [tripId, day.id])
 
-  async function remove() {
-    if (!places || !online || busy) return
-    setBusy(true)
+  function remove() {
+    if (!places || !online || action.busy) return
     setError('')
-    try {
+    void action.run(async () => {
       await deleteDay(tripId, day.id, uid, places)
       deleted()
-    } catch (reason) {
-      if (isDatabaseClosingError(reason)) return
-      setError(reason instanceof Error && reason.message === 'places-changed' ?
-        '當日地點已變更，請重新確認後刪除。' : '無法刪除這天，請確認網路與權限。')
+    }, reason => {
       setPlaces(undefined)
-    } finally { setBusy(false) }
+      return reason instanceof Error && reason.message === 'places-changed' ?
+        '當日地點已變更，請重新確認後刪除。' : '無法刪除這天，請確認網路與權限。'
+    }, 'submit')
   }
-  return <BottomSheet title="刪除這天？" close={() => { if (!busy) close() }} hideClose>
+  return <BottomSheet title="刪除這天？" close={() => { if (!action.busy) close() }} hideClose>
     {places ? <p>這天的 {places.size} 個地點會移到候選。</p> :
-      !error && <p role="status">正在讀取這天的地點…</p>}
-    {error && <WarningLine>{error}</WarningLine>}
+      !(error || action.error) && <p role="status">正在讀取這天的地點…</p>}
+    {(error || action.error) && <WarningLine>{error || action.error}</WarningLine>}
     <GroupCard rows>
-      <CardAction destructive disabled={!places || !online || busy} onClick={() => void remove()}>
+      <CardAction destructive disabled={!places || !online || action.busy} onClick={remove}>
         刪除{!online && <small>需要網路</small>}
       </CardAction>
-      <CardAction disabled={busy} onClick={close}>取消</CardAction>
+      <ServerWait action={action} />
+      <CardAction disabled={action.busy} onClick={close}>取消</CardAction>
     </GroupCard>
   </BottomSheet>
 }

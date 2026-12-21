@@ -36,7 +36,7 @@ export function useFormDismiss(values: unknown, defaultValues?: unknown) {
   const keepEditing = () => setExit(undefined)
   return {
     request,
-    confirmation: exit && <BottomSheet title="要放棄未儲存的內容嗎？" close={keepEditing} hideClose>
+    confirmation: exit && <BottomSheet className="discard-sheet" title="要放棄未儲存的內容嗎？" close={keepEditing} hideClose>
       <GroupCard rows>
         <CardAction destructive onClick={() => { keepEditing(); exit() }}>放棄</CardAction>
         <CardAction onClick={keepEditing}>繼續編輯</CardAction>

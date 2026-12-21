@@ -1,11 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Day } from '../model'
-import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, FinePrint, GroupCard, WarningLine } from '../ui/controls'
 import { dateInputValue, formatDate } from '../ui/date-label'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { dayColors, defaultDayDate, planDayDate, type DayEntry, type DisplacedDay } from './schedule'
 
-type TripDates = { startDate: string | null; endDate: string | null }
+import { DateCalendar, type TripDates } from '../ui/DateCalendar'
 
 export function DayEditor({ trip, days, day, openedDay: initial, online, close, save }: {
   trip: TripDates; days: DayEntry[]; day?: DayEntry; openedDay?: DayEntry; online: boolean; close: () => void;
@@ -78,8 +78,9 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
             input.current?.blur()
             setMonth(month ? '' : (currentDate ?? trip.startDate ?? dateInputValue(new Date())).slice(0, 7))
           }}><span>日期</span><span>{currentDate ? formatDate(currentDate) : '未定'} <span aria-hidden="true">›</span></span></ActionButton>
-          {month && <DayCalendar id={calendarId} month={month} changeMonth={setMonth} value={currentDate}
-            days={days} except={day?.id} trip={trip} choose={chooseDate} />}
+          {month && <DateCalendar id={calendarId} month={month} changeMonth={setMonth} value={currentDate}
+            occupied={new Map(days.flatMap(item => item.date && item.id !== day?.id ? [[item.date, item] as const] : []))}
+            trip={trip} unsetLabel="未定（之後再排）" choose={chooseDate} />}
           {blocked ? <WarningLine>日期重複，請另選日期或改為未定。</WarningLine> : displaced && currentDate &&
             <FinePrint>{formatDate(currentDate)} 已排「{displaced.day.title}」，{displaced.date ?
               `儲存後兩天互換：它改為 ${formatDate(displaced.date)}` : '儲存後它會改為未定'}</FinePrint>}
@@ -90,43 +91,4 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
     </BottomSheet>
     {dismiss.confirmation}
   </>
-}
-
-function DayCalendar({ id, month, changeMonth, value, days, except, trip, choose }: {
-  id: string; month: string; changeMonth: (month: string) => void; value: string | null;
-  days: DayEntry[]; except?: string; trip: TripDates; choose: (date: string | null) => void;
-}) {
-  const first = new Date(month + '-01T00:00:00Z')
-  const last = new Date(first)
-  last.setUTCMonth(first.getUTCMonth() + 1, 0)
-  const leading = (first.getUTCDay() + 6) % 7
-  const [year, monthNumber] = month.split('-').map(Number)
-  const occupied = new Map(days.filter(day => day.date && day.id !== except).map(day => [day.date, day]))
-  function stepMonth(step: number) {
-    const next = new Date(first)
-    next.setUTCMonth(first.getUTCMonth() + step)
-    changeMonth(next.toISOString().slice(0, 7))
-  }
-  return <div className="day-calendar" id={id}>
-    <div className="day-calendar-heading">
-      <ActionButton variant="icon" aria-label="上個月" disabled={month === '0001-01'} onClick={() => stepMonth(-1)}>‹</ActionButton>
-      <strong aria-live="polite">{year} 年 {monthNumber} 月</strong>
-      <ActionButton variant="icon" aria-label="下個月" disabled={month === '9999-12'} onClick={() => stepMonth(1)}>›</ActionButton>
-    </div>
-    <div className="day-calendar-grid">
-      {[...'一二三四五六日'].map(weekday => <span className="day-weekday" key={weekday} aria-hidden="true">{weekday}</span>)}
-      {Array.from({ length: leading }, (_, index) => <span key={`space-${index}`} aria-hidden="true" />)}
-      {Array.from({ length: last.getUTCDate() }, (_, index) => {
-        const date = month + '-' + String(index + 1).padStart(2, '0')
-        const other = occupied.get(date)
-        const duringTrip = !!(trip.startDate && trip.endDate && date >= trip.startDate && date <= trip.endDate)
-        return <button key={date} type="button" aria-pressed={value === date} data-trip-date={duringTrip || undefined}
-          aria-label={formatDate(date, true) + (other ? `，已排「${other.title}」` : '')} onClick={() => choose(date)}>
-          <span>{index + 1}</span>
-          {other && <span className="day-dot" style={{ '--day-color': other.color } as CSSProperties} />}
-        </button>
-      })}
-    </div>
-    <CardAction className="day-calendar-clear" aria-pressed={value === null} onClick={() => choose(null)}>未定（之後再排）</CardAction>
-  </div>
 }

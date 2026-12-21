@@ -33,6 +33,7 @@ import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
 import { dismissTip, readSeenTips, tipText } from './tips'
+import { ServerWait, useAction } from './ui'
 
 let loadedPicker: typeof import('../places/LocationPicker').LocationPicker | undefined
 async function loadPicker() {
@@ -56,7 +57,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const [dayEditor, setDayEditor] = useState<{ day?: DayEntry }>()
   const [dayConflict, setDayConflict] = useState<string>()
   const [dayToDelete, setDayToDelete] = useState<string>()
-  const [creatingDay, setCreatingDay] = useState(false)
+  const dayCreate = useAction()
+  const relocation = useAction()
   const [map, setMap] = useState<Map>()
   const [mode, setMode] = useState<'add' | 'edit' | 'relocate'>()
   const [location, setLocation] = useState<LocationResult>()
@@ -206,9 +208,11 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   function closeEditor() { setMode(undefined); setLocation(undefined); setPickerStage('search') }
   function saveRelocation(place: PlaceEntry, point: LocationResult) {
     if (!navigator.onLine) { setMessage(offlineHint); return }
-    void updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng }).then(() => {
+    if (relocation.busy) return
+    void relocation.run(async () => {
+      await updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng })
       setRelocatedPlaceId(place.id)
-    }, () => setMessage('無法儲存地點，請確認行程權限後重試。'))
+    }, '無法儲存地點，請確認行程權限後重試。', 'submit')
     setFocus({ place: point })
     closeEditor()
   }
@@ -223,7 +227,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     setFocus(undefined)
   }
   function newDay() {
-    if (!online || creatingDay) return
+    if (!online || dayCreate.busy) return
     // Safari's software keyboard needs focus within the tap that opened the form.
     flushSync(() => setDayEditor({}))
   }
@@ -383,6 +387,9 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
       {notice && <p role="status">{notice}</p>}
       {[error, placeError, routes.error].filter(Boolean).map(text => <p role="alert" key={text}>{text}</p>)}
       {message && <p role="status">{message}</p>}
+      <ServerWait action={dayCreate} />
+      <ServerWait action={relocation} />
+      {[dayCreate.error, relocation.error].filter(Boolean).map(text => <WarningLine key={text}>{text}</WarningLine>)}
       {shownPlaceId && shownPlaceId === relocatedPlaceId && <p role="status">已更新位置</p>}
       {routes.message && <p role="status">{routes.message}</p>}
       {listView && tipCard}
@@ -396,8 +403,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
           }} />
       </Suspense>}
       {days && places && !sketchLeg && (mode ? <>
-        {mode === 'edit' && place ? <PlaceForm key={place.id} days={days}
-          initial={place} save={saveEdit} cancel={closeEditor} editing /> : location && mode === 'add' ? <PlaceForm days={days} initial={{
+        {mode === 'edit' && place ? <PlaceForm key={place.id} days={days} trip={trip}
+          initial={place} save={saveEdit} cancel={closeEditor} editing /> : location && mode === 'add' ? <PlaceForm days={days} trip={trip} initial={{
           name: [location.chinese !== location.name ? location.chinese : '', location.name].filter(Boolean).join(' ').slice(0, 200),
           lat: location.lat, lng: location.lng, category: 'sight', dayId: selected?.id ?? null,
           order: 0, plannedTime: null, stayMinutes: null, hours: '', price: '', note: '',
@@ -426,7 +433,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
           close={closeConnection} backLabel={place ? '返回地點詳情' : '返回地點清單'} tip={tip === 'connection' ? tipCard : undefined}
           sketch={option => { setPanelHeight('half'); setSketch({ legId: leg.id, option }) }} />}
         {layer === 'place' && place && <PlaceDetails key={place.id} place={place} days={days} editable={canEdit} online={online} move={move}
-          edit={() => setMode('edit')} relocate={() => networkAction(() => { setPickerStage('adjust'); setMode('relocate') })}
+          edit={() => setMode('edit')} relocateDisabled={relocation.busy}
+          relocate={() => networkAction(() => { setPickerStage('adjust'); setMode('relocate') })}
           depart={() => routes.begin(place)} departDisabled={!routes.ready || routes.busy} close={closePlace}
           remove={() => deletePlaceWithRoutes(trip.id, place.id)}>
           {trip.photosPurged ? <section><h3>照片</h3><p>照片已移出，可從 zip 還原</p></section>
@@ -435,7 +443,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
           <PlaceTransport place={place} days={days} routes={routes} open={openConnection} />
         </PlaceDetails>}
         {(listView || startId) && <>
-          {listView && days.length === 0 && canEdit && <ActionButton className="day-first-add" disabled={!online || creatingDay}
+          {listView && days.length === 0 && canEdit && <ActionButton className="day-first-add" disabled={!online || dayCreate.busy}
             onClick={newDay}>＋ 新增第一天{!online && <small>需要網路</small>}</ActionButton>}
           {listView && days.length === 0 && !emptyPlaces && <h2 className="day-candidate-count">
             候選 · {groups.find(group => group.kind === 'candidates')?.rows.length ?? 0} 個地點
@@ -471,7 +479,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     {days && places && !editing && kind !== 'day' && <ActionButton variant="icon" className="trip-route-toggle"
       aria-label="所有路線" title="所有路線" aria-pressed={showAllRoutes} onClick={() => setShowAllRoutes(value => !value)}><Icon name="routes" /></ActionButton>}
     <TripStatus uid={uid} online={online} queued={pendingChanges} offlineMaps={offlineMaps} showDiagnostics={!tool} />
-    {overview && days && places && <DayOverview days={days} places={places} selected={selected?.id} editing={canEdit} online={online} creating={creatingDay}
+    {overview && days && places && <DayOverview days={days} places={places} selected={selected?.id} editing={canEdit} online={online} creating={dayCreate.busy}
+      addFeedback={<ServerWait action={dayCreate} />}
       close={() => setOverview(false)} choose={day => { setOverview(false); chooseDay({ kind: 'day', id: day.id }) }}
       add={newDay} edit={day => setDayEditor({ day })} remove={day => setDayToDelete(day.id)}
       conflict={day => setDayConflict(day.id)} />}
@@ -486,20 +495,19 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     {dayEditor && days &&
       <DayEditor trip={trip} days={days} online={online} openedDay={dayEditor.day} day={days.find(day => day.id === dayEditor.day?.id)}
         close={() => setDayEditor(undefined)} save={(value, existing, displaced) => {
-          const { id, saved } = saveDay(trip.id, value, existing, displaced)
           setDayEditor(undefined)
           setMessage('')
-          if (!existing) {
-            setCreatingDay(true)
-            setOverview(false)
-            chooseDay({ kind: 'day', id })
-            setPanelHeight(height => height === 'collapsed' ? 'half' : height)
+          if (existing) {
+            write(saveDay(trip.id, value, existing, displaced).saved, '無法儲存這天，請重試。')
+          } else {
+            void dayCreate.run(async () => {
+              const { id, saved } = saveDay(trip.id, value, undefined, displaced)
+              setOverview(false)
+              chooseDay({ kind: 'day', id })
+              setPanelHeight(height => height === 'collapsed' ? 'half' : height)
+              await saved
+            }, '無法儲存這天，請重試。', 'submit')
           }
-          void saved.catch(error => {
-            if (!isDatabaseClosingError(error)) setMessage('無法儲存這天，請重試。')
-          }).finally(() => {
-            if (!existing) setCreatingDay(false)
-          })
         }} />}
     {days?.filter(day => day.id === dayToDelete).map(day => <DeleteDaySheet key={day.id} tripId={trip.id} uid={uid}
       day={day} online={online} close={() => setDayToDelete(undefined)} deleted={() => {

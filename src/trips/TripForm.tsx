@@ -1,11 +1,12 @@
 import { offlineHint, useOnline } from './online'
 import { useMemo, useState } from 'react'
 import type { Details } from './data'
-import { useAction } from './ui'
+import { ServerWait, useAction } from './ui'
 import { countryLimit, countryName, searchCountries } from './countries'
-import { ActionButton, BottomSheet, CardAction, DateTimeField, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, CardAction, DateFields, FormTopBar, GroupCard, Icon, WarningLine } from '../ui/controls'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { allTimezones, countryTimezones, deviceTimezone, distinctTimezones, timezoneDifference, timezoneName } from '../ui/timezone'
+import { dateIsSelectable } from '../ui/calendar-dates'
 
 function CountryTags({ selected, remove }: { selected: string[]; remove: (code: string) => void }) {
   return <div className="country-tags">{selected.map(code => <span key={code}>{countryName(code)}
@@ -98,21 +99,28 @@ export function TripForm({ initial, save, cancel, restoreError }: {
   return <><form className="sheet-form" onSubmit={event => {
     event.preventDefault()
     if (!navigator.onLine) { action.setError(offlineHint); return }
+    if (!dateIsSelectable(end || null, { min: start })) {
+      action.setError('回程日期不可早於出發日期。')
+      return
+    }
     const zone = timezone.trim()
     try { new Intl.DateTimeFormat('zh-TW', { timeZone: zone }) }
     catch { action.setError('請選擇有效的當地時區。'); return }
     void action.run(() => save({ name: name.trim(), startDate: start || null, endDate: end || null, timezone: zone, countries }),
-      '儲存失敗，請確認網路與行程權限後重試。')
+      '儲存失敗，請確認網路與行程權限後重試。', 'submit')
   }}>
     <FormTopBar title={initial ? '編輯行程' : '新增行程'} cancel={() => { if (!action.busy) dismiss.request(cancel) }}
       submit={initial ? '儲存' : '建立'} disabled={action.busy || !online || !name.trim()} />
+    <ServerWait action={action} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!online && <p className="ui-fine-print">需要網路</p>}
     <GroupCard rows>
       <label className="ui-field-row"><input placeholder="行程名稱" aria-label="行程名稱" required maxLength={100}
         value={name} onChange={e => setName(e.target.value)} /></label>
-      <DateTimeField label="出發日期" value={start} max={end || undefined} onChange={setStart} />
-      <DateTimeField label="回程日期" value={end} min={start || undefined} onChange={setEnd} />
+      <DateFields fields={[
+        { label: '出發日期', value: start, max: end || undefined, onChange: setStart },
+        { label: '回程日期', value: end, min: start || undefined, onChange: setEnd },
+      ]} />
     </GroupCard>
     <GroupCard rows title="國家">
       {countries.map(code => <div key={code} className="ui-field-row"><span>{countryName(code)}</span>

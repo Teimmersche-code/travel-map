@@ -39,7 +39,7 @@ export function OptionDetailsEditor({ option, kind, close, save }: {
   }}>
     <FormTopBar title="票價與連結" cancel={cancel} submit="儲存" />
     <GroupCard rows>
-      <label className="ui-field-row">票價<input maxLength={200} value={fareText} onChange={event => setFare(event.target.value)} /></label>
+      <label className="ui-field-row"><span>票價</span><input maxLength={200} value={fareText} onChange={event => setFare(event.target.value)} /></label>
       <label className="ui-field-row"><input aria-label="Google Maps 路線連結" placeholder="Google Maps 路線連結" type="url"
         maxLength={2048} value={urlText} onChange={event => setUrl(event.target.value)} /></label>
     </GroupCard>
@@ -62,9 +62,9 @@ export function OptionDetailsEditor({ option, kind, close, save }: {
     <FormTopBar title={kind === 'google' ? 'Google Maps 數值' : '手動修正時間與距離'}
       cancel={cancel} submit="儲存" disabled={!durationText && !distanceText} />
     <GroupCard rows>
-      <label className="ui-field-row">時間（分鐘）<input name="durationMin" type="number" step="any" min="0" inputMode="decimal"
+      <label className="ui-field-row"><span>時間（分鐘）</span><input name="durationMin" type="number" step="any" min="0" inputMode="decimal"
         value={durationText} onChange={event => setDuration(event.target.value)} /></label>
-      <label className="ui-field-row">距離（公尺）<input name="distanceM" type="number" step="any" min="0" inputMode="decimal"
+      <label className="ui-field-row"><span>距離（公尺）</span><input name="distanceM" type="number" step="any" min="0" inputMode="decimal"
         value={distanceText} onChange={event => setDistance(event.target.value)} /></label>
     </GroupCard>
     {error && <WarningLine>{error}</WarningLine>}

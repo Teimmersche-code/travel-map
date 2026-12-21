@@ -7,7 +7,7 @@ import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
 import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
-import { useAction } from './ui'
+import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError, leavePage } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
@@ -117,12 +117,13 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     </section>}
     {(google || standalone) && <form onSubmit={event => {
       event.preventDefault()
-      void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。')
+      void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。', 'submit')
     }}>
       {google && <p>將以 {user.displayName ?? 'Google 帳號'} 加入。</p>}
       <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
       <button className={online ? "primary" : "needs-network"} disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
+      <ServerWait action={action} />
       {action.error && <p role="alert">{action.error}</p>}
     </form>}
   </>

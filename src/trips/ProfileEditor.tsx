@@ -4,7 +4,7 @@ import { useFormDismiss } from '../ui/form-dismiss'
 import { avatarCode, avatarColors, avatarNames, type myProfile, type Portrait } from './member-profile'
 import { saveMemberProfile } from './data'
 import { offlineHint, useNetworkMessage, useOnline } from './online'
-import { useAction } from './ui'
+import { ServerWait, useAction } from './ui'
 
 const hair = [
   'M7.5 9c1-1 3-1.5 4.5-3 1 1.5 3 2 4.5 2.5',
@@ -46,13 +46,13 @@ function ProfileEditor({ uid, profile, close }: {
   const dismiss = useFormDismiss({ name, code })
   return <>
     <BottomSheet title="編輯個人資料" close={() => { if (!action.busy) dismiss.request(close) }}
-      formAction={{ formId, label: '儲存', disabled: !online || !name.trim() || action.busy }}>
+      formAction={{ formId, label: '儲存', disabled: !online || !name.trim() || action.busy, feedback: <ServerWait action={action} /> }}>
       <form className="sheet-form profile-editor" id={formId} onSubmit={event => {
         event.preventDefault()
         if (name.trim()) void action.run(async () => {
           await saveMemberProfile(uid, name.trim(), code === initial ? profile.chosen : code)
           close()
-        }, error => error instanceof Error && !('code' in error) ? error.message : '無法儲存個人資料，請確認網路與行程權限後重試。')
+        }, error => error instanceof Error && !('code' in error) ? error.message : '無法儲存個人資料，請確認網路與行程權限後重試。', 'submit')
       }}>
         <div className="profile-avatar-preview"><Avatar avatar={avatar} /></div>
         <div role="group" aria-label="人像" className="portrait-options">

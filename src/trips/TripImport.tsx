@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { deleteTrip } from './data'
 import { offlineHint } from './online'
 import type { prepareTripImport } from './trip-transfer'
-import { useAction } from './ui'
+import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, FinePrint, GroupCard, WarningLine } from '../ui/controls'
 import { formatDateRange } from '../ui/date-label'
 import { useFormDismiss } from '../ui/form-dismiss'
@@ -54,7 +54,7 @@ export function TripImport({ user, online, profile, children }: {
   }
   function continueImport(next: Job) {
     if (!online || !navigator.onLine) { action.setError(offlineHint); return }
-    void action.run(() => resume(next), error => '匯入未完成。' + reason(error))
+    void action.run(() => resume(next), error => '匯入未完成。' + reason(error), 'submit')
   }
   function remove(next: Job) {
     if (!online || !navigator.onLine) { action.setError(offlineHint); return }
@@ -66,7 +66,7 @@ export function TripImport({ user, online, profile, children }: {
         setJob(undefined)
         setNotice('已刪除未完成的行程。')
       } finally { setDeleted(undefined) }
-    }, error => '刪除未完成。' + reason(error))
+    }, error => '刪除未完成。' + reason(error), 'delete')
   }
 
   return <>
@@ -103,6 +103,8 @@ export function TripImport({ user, online, profile, children }: {
         : <button onClick={() => { setJob(undefined); action.setError('') }}>取消匯入</button>}
     </div>}
     {deleted !== undefined && <p role="status">正在刪除未完成的行程，已刪除 {deleted} 筆資料…</p>}
+    <ServerWait action={action} />
+    <ServerWait action={action} target="delete" />
     {job && completed && <><p role="status">行程已匯入。<a href={'/trips/' + job.ref.id}>開啟新行程</a></p>
       {!!job.movedPlaces.length && <section><h2>已移到候選的地點</h2>
         <ul>{job.movedPlaces.map((name, index) => <li key={index}>{name}</li>)}</ul></section>}

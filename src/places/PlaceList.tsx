@@ -1,8 +1,8 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { isDatabaseClosingError } from '../navigation'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import { categoryLabels } from './PlaceForm'
-import { offlineHint, useNetworkMessage } from '../trips/online'
+import { offlineHint } from '../trips/online'
+import { ServerWait, useAction } from '../trips/ui'
 import { PlaceTooLargeToDelete } from '../firebase/delete-size'
 import { googleLink } from './search'
 import type { PlaceEntry } from './data'
@@ -90,17 +90,16 @@ function stayDuration(minutes: number) {
   return `${hours} 小時` + (remainder ? ` ${fraction} 分` : '')
 }
 
-export function PlaceDetails({ place, days, editable, online, edit, relocate, move, remove, depart, departDisabled, close, children }: {
+export function PlaceDetails({ place, days, editable, online, edit, relocate, relocateDisabled, move, remove, depart, departDisabled, close, children }: {
   place: PlaceEntry, days: DayEntry[], editable: boolean, online: boolean,
-  edit: () => void, relocate: () => void, move: (id: string | null) => void, remove: () => Promise<void>,
+  edit: () => void, relocate: () => void, relocateDisabled: boolean, move: (id: string | null) => void, remove: () => Promise<void>,
   depart: () => void, departDisabled: boolean, close: () => void,
   children?: ReactNode,
 }) {
   const [moving, setMoving] = useState(false)
   const [dayId, setDayId] = useState('')
   const dismiss = useFormDismiss(moving ? dayId : '', '')
-  const [removing, setRemoving] = useState(false)
-  const [deleteMessage, setDeleteMessage] = useNetworkMessage()
+  const deletion = useAction()
   const lodging = place.category === 'lodging'
   const alternatives = days.filter(day => day.id !== place.dayId)
   const metrics = [!lodging && place.plannedTime && '抵達 ' + place.plannedTime,
@@ -108,29 +107,26 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
   const missing = [!lodging && !place.plannedTime && '抵達時間', !lodging && place.stayMinutes === null && '停留',
     !place.hours.trim() && '營業時間', !place.price.trim() && '票價', !place.note.trim() && '備註'].filter(Boolean)
 
-  async function removePlace() {
-    if (!navigator.onLine) { setDeleteMessage(offlineHint); return }
+  function removePlace() {
+    if (!navigator.onLine) { deletion.setError(offlineHint); return }
+    if (deletion.busy) return
     if (!window.confirm(`確定刪除「${place.name}」及其照片、連線與方案？`)) return
-    setDeleteMessage('')
-    setRemoving(true)
-    try { await remove() }
-    catch (error) {
-      if (isDatabaseClosingError(error)) return
-      setDeleteMessage(error instanceof PlaceTooLargeToDelete
+    void deletion.run(remove, error => error instanceof PlaceTooLargeToDelete
         ? `「${place.name}」的照片與路線資料太多，無法一次刪除。請先逐張刪除照片或刪除部分連線，再刪除地點。`
-        : `無法刪除「${place.name}」，請確認網路後再試一次。`)
-    } finally { setRemoving(false) }
+        : `無法刪除「${place.name}」，請確認網路後再試一次。`, 'submit')
   }
   return <section className="place-detail" aria-label="地點詳情">
     <TopBar leading={<ActionButton variant="icon" onClick={() => dismiss.request(close)} aria-label="返回地點清單"><Icon name="back" /></ActionButton>}
       title={<h2>{place.name}</h2>} subtitle={categoryLabels[place.category]} actions={editable && <MoreMenu label="地點選單">
-        <button className={!online ? 'needs-network' : ''} aria-disabled={!online} onClick={relocate}>重新定位{!online && <small>需要網路</small>}</button>
+        <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={relocateDisabled}
+          onClick={relocate}>重新定位{!online && <small>需要網路</small>}</button>
         {!lodging && alternatives.length > 0 && <button onClick={() => { setDayId(''); setMoving(true) }}>移到其他天</button>}
         {!candidate(place, days) && <button onClick={() => move(null)}>移到候選</button>}
         <a href={googleLink(place)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
-        <button className={'danger' + (!online ? ' needs-network' : '')} disabled={removing} aria-disabled={!online}
-          onClick={() => void removePlace()}>刪除地點{!online && <small>需要網路</small>}</button>
+        <button className={'danger' + (!online ? ' needs-network' : '')} disabled={deletion.busy} aria-disabled={!online}
+          onClick={removePlace}>刪除地點{!online && <small>需要網路</small>}</button>
       </MoreMenu>} />
+    <ServerWait action={deletion} />
     {metrics.length > 0 && <p className="place-metrics">{metrics.join(' · ')}</p>}
     {(place.hours || place.note || place.links.length > 0 || lodging && place.checkInDate) && <dl>
       {lodging && place.checkInDate && <><dt>入住</dt><dd>{formatDate(place.checkInDate)}</dd></>}
@@ -151,7 +147,7 @@ export function PlaceDetails({ place, days, editable, online, edit, relocate, mo
       </select></label></GroupCard>
     </form>}
     {dismiss.confirmation}
-    {deleteMessage && <p role="status">{deleteMessage}</p>}
+    {deletion.error && <p role="status">{deletion.error}</p>}
     {children}
     <div className="place-detail-actions">{editable ? <>
       <ActionButton className="text-action" onClick={edit}>編輯資訊{missing.length > 0 && `（${missing.length} 項未填）`}</ActionButton>

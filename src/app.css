@@ -71,7 +71,6 @@ body {
 .account-footer p { margin: 0; }
 .account-footer a { display: inline-block; padding-block: .35rem; }
 .invite-entry > button { width: 100%; }
-.dates { display: grid; gap: .75rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .members, .trip-list { padding: 0; margin: .75rem 0; list-style: none; }
 .trip-list li { margin-bottom: .75rem; }
@@ -153,7 +152,7 @@ body {
 .day-editor .day-date-field {
   justify-content: space-between; padding-inline: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0;
 }
-.day-date-field > :last-child, .day-weekday { color: var(--muted); }
+.day-date-field > :last-child, .calendar-date-field > :last-child, .day-weekday { color: var(--muted); }
 .day-editor .ui-group p { margin: 0; padding-block: .45rem; }
 .day-calendar-heading { display: flex; align-items: center; justify-content: space-between; }
 .day-calendar-heading button { font-size: 1.35rem; }
@@ -168,8 +167,9 @@ body {
 }
 .day-calendar-grid button[data-trip-date] > :first-child { background: color-mix(in srgb, var(--sand) 60%, var(--surface)); }
 .day-calendar-grid button[aria-pressed=true] > :first-child { color: var(--surface); background: var(--ink); }
+.day-calendar-grid button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .day-calendar-grid .day-dot { position: absolute; bottom: 1px; width: 6px; height: 6px; }
-.day-editor .day-calendar-clear { justify-content: start; padding-inline: 0; border-top: 1px solid var(--line); }
+:is(.sheet, .trip-panel, .ui-sheet) .day-calendar-clear { justify-content: start; padding-inline: 0; border-top: 1px solid var(--line); }
 .day-calendar-clear[aria-pressed=true] { font-weight: 700; }
 .place-search > p { margin: .45rem 0; }
 .place-search .relocate-search {
@@ -181,16 +181,17 @@ body {
 .place-search details { margin-top: .65rem; }
 .place-search summary, .map-link { display: inline-flex; min-height: 44px; align-items: center; cursor: pointer; }
 .place-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-.dates, .place-field-grid:has(.date-time-field) {
-  /* Reserve space for the native value and picker icon beside the clear button. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-}
+.place-timing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .date-time-field { display: grid; gap: .25rem; min-width: 0; }
 .sheet .date-time-field, .trip-panel .date-time-field { gap: .6rem; }
 .date-time-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: .25rem; }
 .date-time-row:has(button) { grid-template-columns: minmax(0, 1fr) auto; }
 .date-time-field.ui-field-row .date-time-row { width: 12rem; }
-:is(.sheet, .trip-panel) .date-time-field.ui-field-row > label { display: block; font-size: var(--text-small); }
+:is(.sheet, .trip-panel) .calendar-date-field {
+  padding-inline: 0; border: 0; border-radius: 0; font-size: var(--text-body); white-space: nowrap;
+}
+.ui-card-rows > div > :is(.calendar-date-field, .day-calendar):not(:first-child) { border-block-start: 1px solid var(--line); }
+.date-time-field.ui-field-row > label { display: block; font-size: var(--text-body); }
 .date-time-value { position: relative; min-width: 0; }
 .date-time-value > span {
   position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; padding-inline-start: .6rem;
@@ -199,7 +200,7 @@ body {
 .ui-card-rows .date-time-value > span { padding-inline-start: 0; }
 .date-time-value[data-empty=true] input:not(:focus)::-webkit-datetime-edit { opacity: 0; }
 .date-time-value[data-empty=true] input:focus + span { visibility: hidden; }
-:root .date-time-row input:is([type=date], [type=time]) {
+:root .date-time-row input[type=time] {
   display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; height: 44px;
 }
 :root .sheet .date-time-row input { height: 46px; }
@@ -208,7 +209,7 @@ body {
   color: var(--muted); font-size: var(--text-small); text-decoration: underline;
 }
 @supports (-webkit-touch-callout: none) {
-  :root .date-time-row input:is([type=date], [type=time]) {
+  :root .date-time-row input[type=time] {
     appearance: none; display: flex; align-items: center; padding-block: 0; text-align: left;
   }
   .date-time-row input::-webkit-date-and-time-value {

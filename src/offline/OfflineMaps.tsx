@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Region } from '../model'
 import { readTrip, trips, type TripEntry } from '../trips/data'
 import { offlineHint, useNetworkMessage, useOnline } from '../trips/online'
+import { ServerWait, useAction } from '../trips/ui'
 import { parseManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalog'
 import { changeTripRegion } from './edit-regions'
 import { isRegionList, regionLimit } from './regions'
@@ -21,7 +22,9 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
   const [free, setFree] = useState<number>()
   const [persisted, setPersisted] = useState<boolean>()
   const [otherTrips, setOtherTrips] = useState<TripEntry[]>([])
-  const [busy, setBusy] = useState('')
+  const [localOperation, setLocalOperation] = useState('')
+  const regionEdit = useAction()
+  const busy = !!localOperation || regionEdit.busy
   const [downloading, setDownloading] = useState(false)
   const [received, setReceived] = useState(0)
   const [error, setError] = useNetworkMessage()
@@ -60,9 +63,10 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
   }, [uid, trip.id])
 
   async function perform(file: string, operation: () => Promise<void>, isDownload = false) {
-    if (active.current) return
+    if (active.current || regionEdit.busy) return
     active.current = new AbortController()
-    setBusy(file); setDownloading(isDownload); setError(''); setReceived(0)
+    setLocalOperation(file); setDownloading(isDownload); setError(''); setReceived(0)
+    regionEdit.setError('')
     try { await operation() }
     catch (reason) {
       if (!active.current?.signal.aborted && !isDatabaseClosingError(reason)) {
@@ -70,7 +74,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
       }
     } finally {
       active.current = null
-      setBusy(''); setDownloading(false)
+      setLocalOperation(''); setDownloading(false)
       await refreshStorage().catch(() => setError('無法讀取裝置儲存資訊。'))
     }
   }
@@ -93,23 +97,30 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
       const names = [trip, ...otherTrips].filter(t => isRegionList(t.offlineRegions) && t.offlineRegions.some(item => item.file === region.file))
       const archivedOnly = !!saved && names.length > 0 && names.every(t => t.status === 'archived')
       const remove = () => void perform(region.file, () => deleteArchive(region.file))
-      const include = () => { if (!online) setError(offlineHint); else void perform(region.file, () => changeTripRegion(trip.id, region, !included)) }
+      const include = () => {
+        if (busy) return
+        if (!online) { setError(offlineHint); return }
+        setError('')
+        void regionEdit.run(() => changeTripRegion(trip.id, region, !included),
+          reason => reason instanceof Error ? reason.message : '離線地圖操作失敗。', region.file)
+      }
       return <li key={region.file}><div className="inline-item"><div><strong>{region.name}</strong>
         <small className="map-file-state">{[formatMB(region.sizeBytes), formatDate(new Date(region.builtAt), true),
           update ? '有新版本' : saved ? '已下載' : '未下載'].join(' · ')}</small>
         {saved && <small className="map-file-state">使用行程 {names.map(t => t.name).join('、') || '無'}</small>}</div>
         <div className="map-file-actions">
-          {included && (!saved || update) && (downloadable || !online) && <ActionButton variant="small" disabled={!!busy || !online}
+          {included && (!saved || update) && (downloadable || !online) && <ActionButton variant="small" disabled={busy || !online}
             onClick={() => startDownload(region)}>{saved ? '更新' : '下載'}{!online && <small>需要網路</small>}</ActionButton>}
-          {!included && canEdit && <ActionButton variant="small" disabled={!!busy || !online || !listValid || !downloadable || selected.length >= regionLimit}
+          {!included && canEdit && <ActionButton variant="small" disabled={busy || !online || !listValid || !downloadable || selected.length >= regionLimit}
             onClick={include}>＋ 加入{!online && <small>需要網路</small>}</ActionButton>}
-          {!included && archivedOnly && <ActionButton variant="small" className="danger" disabled={!!busy} onClick={remove}>刪除</ActionButton>}
+          {!included && archivedOnly && <ActionButton variant="small" className="danger" disabled={busy} onClick={remove}>刪除</ActionButton>}
           {(included && canEdit || saved && (included || !archivedOnly)) && <MoreMenu inline label={`${region.name}操作`}>
-            {included && canEdit && <button disabled={!!busy || !online} onClick={include}>移出行程{!online && <small>需要網路</small>}</button>}
-            {saved && <button className="danger" disabled={!!busy} onClick={remove}>刪除手機上的檔案</button>}
+            {included && canEdit && <button disabled={busy || !online} onClick={include}>移出行程{!online && <small>需要網路</small>}</button>}
+            {saved && <button className="danger" disabled={busy} onClick={remove}>刪除手機上的檔案</button>}
           </MoreMenu>}
         </div></div>
-        {downloading && busy === region.file && <div role="status">已接收 {formatMB(received)} <progress value={received} max={region.sizeBytes} />
+        <ServerWait action={regionEdit} target={region.file} />
+        {downloading && localOperation === region.file && <div role="status">已接收 {formatMB(received)} <progress value={received} max={region.sizeBytes} />
           <button onClick={() => active.current?.abort()}>取消</button></div>}
       </li>
   }
@@ -119,6 +130,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {!listValid && <WarningLine>行程的離線地圖清單格式錯誤。</WarningLine>}
     {error && <WarningLine>{error}</WarningLine>}
+    {regionEdit.error && <WarningLine>{regionEdit.error}</WarningLine>}
     <GroupCard title={`這個行程 ${selected.length}/${regionLimit}`}>
       {mapsForTrip.length ? <ul className="map-files plain-list">{mapsForTrip.map(region => row(region, true))}</ul> : <p>行程尚未加入地圖。</p>}
       {canEdit && selected.length >= regionLimit && <small>已達 10 張上限，請先移出一張地圖。</small>}

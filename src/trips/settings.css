@@ -1,5 +1,6 @@
 .settings-sheet {
   --settings-content-width: 560px;
+  --card-inset: .8rem;
   gap: .8rem;
   padding-inline: max(1.25rem, calc((100% - var(--settings-content-width)) / 2));
 }
@@ -36,8 +37,17 @@
 .storage-usage-row dd { margin: 0; text-align: end; white-space: nowrap; }
 .storage-usage-row small, .cloud-usage small { display: block; color: var(--muted); font-size: var(--text-small); }
 .storage-usage-row small { white-space: nowrap; }
-.cloud-usage summary { box-sizing: border-box; width: 100%; position: relative; padding-right: 1.25rem; list-style: none; }
-.cloud-usage summary::after { content: "›"; position: absolute; right: .3rem; top: .2rem; }
+.settings-sheet .cloud-usage summary {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; position: relative;
+  padding-inline-end: 1.25rem; list-style: none;
+}
+.cloud-usage summary::-webkit-details-marker { display: none; }
+.cloud-usage summary::after {
+  content: "›"; position: absolute; inset-inline-end: .3rem; top: .35rem;
+  width: 1em; line-height: 1; text-align: center;
+}
+.cloud-usage ul { list-style: none; margin: 0; padding: 0; }
+.cloud-usage li { padding-block: .5rem; border-block-start: 1px solid var(--line); }
 .cloud-usage[open] summary::after { transform: rotate(90deg); }
 .cloud-warning { color: #895318; font-size: var(--text-small); }
 .account-avatar {
@@ -69,7 +79,8 @@
 .sheet .timezone-row, .ui-sheet .timezone-row { text-align: start; width: 100%; justify-content: space-between; }
 .timezone-row small { display: block; color: var(--muted); }
 .settings-sheet .ui-group, .offline-maps .ui-group { padding-block: .3rem; }
-.settings-sheet .ui-group > div, .offline-maps .ui-group > div { padding: .65rem .8rem; }
+.settings-sheet .ui-group > div, .offline-maps .ui-group > div { padding: .65rem var(--card-inset); }
+.settings-sheet .ui-card-rows > div { padding-block: 0; }
 .settings-sheet .ui-group > h2 { font-size: var(--text-small); margin: 0 .8rem .25rem; }
 .settings-sheet .ui-group dl { margin: .65rem 0 .2rem; }
 .settings-sheet .ui-group dt { color: var(--muted); }
@@ -80,7 +91,8 @@
 .settings-sheet .ui-group > div > .settings-row, .offline-maps .settings-row, .country-picker button.settings-row {
   width: 100%; text-align: start; justify-content: space-between; border: 0; border-radius: 0;
 }
-.settings-sheet .settings-row + .settings-row, .map-files li + li { border-top: 1px solid var(--line); }
+.settings-sheet .ui-group > div > .settings-row { padding-inline: 0; }
+.settings-sheet .ui-group > div > .settings-row:not(:first-child), .map-files li + li { border-top: 1px solid var(--line); }
 .settings-sheet .settings-row small, .sheet .ui-menu small { display: block; color: var(--muted); }
 .settings-sheet button.danger, .offline-maps button.danger, .danger-text { color: var(--danger); }
 .settings-sheet button.danger { margin-top: 0; }

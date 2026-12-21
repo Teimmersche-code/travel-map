@@ -1,5 +1,23 @@
 import assert from 'node:assert/strict'
 import { collection, doc, getDocFromServer, getDocsFromServer, query, where } from 'firebase/firestore'
+import { formatDate } from '../src/ui/date-label.ts'
+
+export function dateField(page, label) {
+  return page.getByRole('button', { name: new RegExp('^' + label + ' ') })
+}
+
+export async function chooseDate(page, label, date) {
+  await dateField(page, label).click()
+  const calendar = page.locator('.day-calendar')
+  if (date) {
+    const [year, month] = date.split('-').map(Number)
+    const [shownYear, shownMonth] = (await calendar.locator('.day-calendar-heading strong').innerText()).match(/\d+/g).map(Number)
+    const offset = 12 * (year - shownYear) + month - shownMonth
+    const step = calendar.getByRole('button', { name: offset < 0 ? '上個月' : '下個月' })
+    for (let i = 0; i < Math.abs(offset); i++) await step.click()
+  }
+  await calendar.getByRole('button', { name: date ? formatDate(date, true) : '未定', exact: true }).click()
+}
 
 export async function checkLayout(page, name) {
   const problems = await page.evaluate(() => {
@@ -7,7 +25,8 @@ export async function checkLayout(page, name) {
       '.ui-sheet,.ui-sheet-surface,.photo-viewer,.photo-viewer-layout,.sheet-form,.place-form,.place-field-grid,' +
       '.trip-header,.day-tabs,.day-middle,.day-overview-row,.day-editor form,.day-calendar,.day-calendar-grid,.day-palette-colors,' +
       '.location-input,.search-results,.location-confirm,.location-scroll,.location-actions,.search-failure,.coordinates-entry form,' +
-      '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row'
+      '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row,.place-lodging-dates,' +
+      '.cloud-usage,.cloud-usage ul,.discard-sheet .ui-sheet-heading'
     const visible = [...document.querySelectorAll(containers)].filter(element => element.clientWidth > 0)
     const overflow = visible.filter(element => element.scrollWidth > element.clientWidth)
       .map(element => ({
@@ -267,14 +286,13 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
 
   const start = '出發日期', end = '回程日期'
   await button('新增行程').click()
-  await fillDate(start).fill('2027-04-30')
-  await fillDate(end).fill('2027-05-03')
-  await fillDate(end).blur()
+  await chooseDate(page, start, '2027-04-30')
+  await chooseDate(page, end, '2027-05-03')
   await check('new trip form', 'trip-create')
-  await clear(start).click()
-  assert.equal(await fillDate(end).getAttribute('min'), null)
-  await clear(end).click()
-  assert.equal(await fillDate(start).getAttribute('max'), null)
+  await chooseDate(page, start, null)
+  await chooseDate(page, end, null)
+  assert.match(await dateField(page, start).innerText(), /未定/)
+  assert.match(await dateField(page, end).innerText(), /未定/)
   if (capture) {
     const newName = '星港日期清除驗證'
     await fillDate('行程名稱').fill(newName)
@@ -303,7 +321,7 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await button('編輯').click()
   await heading('編輯行程').waitFor()
   await check('edit trip form')
-  assert.equal(await fillDate(start).inputValue(), '2027-04-30')
+  assert.match(await dateField(page, start).innerText(), /4\/30（五）/)
   await close()
 
   await go(`/trips/${tripId}`)
@@ -401,10 +419,10 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
   await button('浮光旅宿 入住').click()
   await editPlace.click()
   await check('lodging form', 'lodging-form')
-  await clear('入住日期').click()
-  assert.equal(await fillDate('退房日期').getAttribute('min'), null)
+  await chooseDate(page, '入住日期', null)
+  assert.match(await dateField(page, '入住日期').innerText(), /未定/)
   assert.equal(await page.getByText(/起訖日每天顯示/).count(), 0)
-  await clear('退房日期').click()
+  await chooseDate(page, '退房日期', null)
   if (capture) {
     await button('儲存').click()
     await editPlace.waitFor()

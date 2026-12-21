@@ -1,11 +1,12 @@
 import { useId, useState, type CSSProperties } from 'react'
-import { isDatabaseClosingError } from '../navigation'
-import { offlineHint, useNetworkMessage } from '../trips/online'
+import { offlineHint } from '../trips/online'
+import { ServerWait, useAction } from '../trips/ui'
 import { dayLabel, type DayEntry } from '../days/schedule'
 import type { Place } from '../model'
 import type { PlaceFields } from './data'
-import { ActionButton, BottomSheet, CardAction, DateTimeField, FormTopBar, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
+import { ActionButton, BottomSheet, CardAction, DateFields, DateTimeField, FormTopBar, GroupCard, MoreMenu, WarningLine } from '../ui/controls'
 import { useFormDismiss } from '../ui/form-dismiss'
+import type { TripDates } from '../ui/DateCalendar'
 
 export const categoryLabels: Record<Place['category'], string> = {
   sight: '景點', food: '餐廳', cafe: '咖啡廳', shop: '購物', lodging: '住宿', station: '車站', other: '其他',
@@ -20,8 +21,8 @@ const examples: Record<Place['category'], [string, string, string]> = {
   other: ['開放時段', '費用或免費入場', '要記得的事'],
 }
 
-export function PlaceForm({ initial, days, save, cancel, editing = false, machineTranslated }: {
-  initial: PlaceFields, days: DayEntry[], save: (fields: PlaceFields, original: PlaceFields) => Promise<void>, cancel: () => void, editing?: boolean,
+export function PlaceForm({ initial, days, trip, save, cancel, editing = false, machineTranslated }: {
+  initial: PlaceFields, days: DayEntry[], trip: TripDates, save: (fields: PlaceFields, original: PlaceFields) => Promise<void>, cancel: () => void, editing?: boolean,
   machineTranslated?: boolean,
 }) {
   const [original] = useState<PlaceFields>(() => ({
@@ -31,8 +32,7 @@ export function PlaceForm({ initial, days, save, cancel, editing = false, machin
   }))
   const [fields, setFields] = useState(original)
   const dismiss = useFormDismiss(fields)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useNetworkMessage()
+  const action = useAction()
   const [linkEditor, setLinkEditor] = useState<{ index: number; link: PlaceFields['links'][number] }>()
   const lodging = fields.category === 'lodging'
   const currentDay = days.find(day => day.id === fields.dayId)
@@ -42,29 +42,23 @@ export function PlaceForm({ initial, days, save, cancel, editing = false, machin
   function change<K extends keyof PlaceFields>(key: K, value: PlaceFields[K]) {
     setFields(current => ({ ...current, [key]: value }))
   }
-  return <><form className="place-form" onSubmit={async event => {
+  return <><form className="place-form" onSubmit={event => {
     event.preventDefault()
-    if (saving || !fields.name.trim()) return
+    if (action.busy || !fields.name.trim()) return
     if (fields.links.some(link => !/^https?:\/\/[^\s]+$/.test(link.url))) {
-      setError('連結須以 http:// 或 https:// 開頭。'); return
+      action.setError('連結須以 http:// 或 https:// 開頭。'); return
     }
     if (lodging && fields.checkOutDate && (!fields.checkInDate || fields.checkInDate > fields.checkOutDate)) {
-      setError(fields.checkInDate ? '退房日期不可早於入住日期。' : '請先填入住日期。'); return
+      action.setError(fields.checkInDate ? '退房日期不可早於入住日期。' : '請先填入住日期。'); return
     }
-    setError('')
-    setSaving(true)
-    try {
-      await save({ ...fields, name: fields.name.trim(), dayId: lodging ? null : fields.dayId,
-        checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null }, original)
-    } catch (error) {
-      if (!isDatabaseClosingError(error)) {
-        setError(error instanceof Error && error.message === offlineHint ? offlineHint : '無法儲存地點，請確認行程權限後重試。')
-      }
-      setSaving(false)
-    }
+    void action.run(() => save({ ...fields, name: fields.name.trim(), dayId: lodging ? null : fields.dayId,
+      checkInDate: lodging ? fields.checkInDate : null, checkOutDate: lodging ? fields.checkOutDate : null }, original),
+    error => error instanceof Error && error.message === offlineHint ? offlineHint : '無法儲存地點，請確認行程權限後重試。',
+    editing ? undefined : 'submit')
   }}>
-    <FormTopBar title={editing ? '編輯地點' : '新增地點'} cancel={() => { if (!saving) dismiss.request(cancel) }}
-      submit={editing ? '儲存' : '新增'} disabled={saving || !fields.name.trim()} />
+    <FormTopBar title={editing ? '編輯地點' : '新增地點'} cancel={() => { if (!action.busy) dismiss.request(cancel) }}
+      submit={editing ? '儲存' : '新增'} disabled={action.busy || !fields.name.trim()} />
+    <ServerWait action={action} />
     <GroupCard rows><label className="ui-field-row"><input aria-label="名稱" placeholder="名稱" required maxLength={200}
       value={fields.name} onChange={event => change('name', event.target.value)} /></label>
       {machineTranslated && fields.name === original.name && <small className="ui-field-note ui-fine-print">中文為機器翻譯</small>}
@@ -72,24 +66,24 @@ export function PlaceForm({ initial, days, save, cancel, editing = false, machin
     <div className="choice-tags" role="group" aria-label="分類">{(Object.keys(categoryLabels) as Place['category'][]).map(value =>
       <ActionButton key={value} aria-pressed={fields.category === value} onClick={() => change('category', value)}>{categoryLabels[value]}</ActionButton>)}</div>
     <GroupCard rows>
-      {!lodging && <label className="ui-field-row">天<span className="place-day-select">
+      {!lodging && <label className="ui-field-row"><span>天</span><span className="place-day-select">
         <span aria-hidden="true" className={currentDay ? 'day-dot' : 'candidate-dot'}
           style={currentDay && { '--day-color': currentDay.color } as CSSProperties} />
         <select value={currentDay?.id ?? ''} onChange={event => change('dayId', event.target.value || null)}>
           <option value="">候選</option>{days.map(day => <option value={day.id} key={day.id}>{dayLabel(day)}</option>)}
         </select>
       </span></label>}
-      <div className={'place-field-grid ' + (lodging ? 'place-lodging-dates' : 'place-timing')}>{lodging ? <>
-        <DateTimeField label="入住日期" value={fields.checkInDate ?? ''} max={fields.checkOutDate ?? undefined}
-          onChange={value => change('checkInDate', value || null)} />
-        <DateTimeField label="退房日期" value={fields.checkOutDate ?? ''} min={fields.checkInDate ?? undefined}
-          onChange={value => change('checkOutDate', value || null)} />
-      </> : <>
+      {lodging ? <DateFields trip={trip} paired fields={[
+        { label: '入住日期', value: fields.checkInDate ?? '', max: fields.checkOutDate ?? undefined,
+          onChange: value => change('checkInDate', value || null) },
+        { label: '退房日期', value: fields.checkOutDate ?? '', min: fields.checkInDate ?? undefined,
+          onChange: value => change('checkOutDate', value || null) },
+      ]} /> : <div className="place-field-grid place-timing">
         <DateTimeField label="抵達時間" type="time" value={fields.plannedTime ?? ''} onChange={value => change('plannedTime', value || null)} />
         <label className="ui-field-row"><span>停留</span><input aria-label="停留" type="number" min="0" step="any" inputMode="numeric"
           placeholder="例：90" value={fields.stayMinutes ?? ''}
           onChange={event => change('stayMinutes', event.target.value === '' ? null : event.target.valueAsNumber)} /><small>分鐘</small></label>
-      </>}</div>
+      </div>}
       {lodging ? nights !== null && nights >= 0 && <small className="ui-field-note ui-fine-print">共 {nights} 晚 · 起訖日每天顯示</small>
         : <small className="ui-field-note ui-fine-print">僅供參考</small>}
     </GroupCard>
@@ -108,7 +102,7 @@ export function PlaceForm({ initial, days, save, cancel, editing = false, machin
       </div>)}
       {fields.links.length < 20 && <CardAction add onClick={() => setLinkEditor({ index: fields.links.length, link: { label: '', url: '' } })}>＋ 新增連結</CardAction>}
     </GroupCard>
-    {error && <WarningLine>{error}</WarningLine>}
+    {action.error && <WarningLine>{action.error}</WarningLine>}
   </form>
     {linkEditor && <LinkForm title={linkEditor.index === fields.links.length ? '新增連結' : '修改連結'} link={linkEditor.link}
       close={() => setLinkEditor(undefined)} save={link => {

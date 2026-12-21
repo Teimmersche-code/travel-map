@@ -76,7 +76,7 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
       setForm(undefined)
     }}>
       <FormTopBar title={selectedTurn?.station ? '修改站名' : '標記為站點'} cancel={backToSketch} submit="儲存" disabled={!stationName.trim()} />
-      <GroupCard rows><label className="ui-field-row">站名<input value={stationName} onChange={event => setStationName(event.target.value)}
+      <GroupCard rows><label className="ui-field-row"><span>站名</span><input value={stationName} onChange={event => setStationName(event.target.value)}
         maxLength={200} required /></label></GroupCard>
     </form> : form === 'details' ? <BottomSheet title="新增手動方案" backLabel="返回描線" close={backToSketch}>
       <form className="place-form" onSubmit={event => {
@@ -87,7 +87,7 @@ export function RouteSketch({ map, from, to, option, cancel, save }: {
         <div className="choice-tags" role="group" aria-label="交通方式">{manualModes.map(mode =>
           <ActionButton key={mode} aria-pressed={manualMode === mode} onClick={() => setManualMode(mode)}>{modeLabels[mode]}</ActionButton>)}</div>
         <GroupCard rows>
-          <label className="ui-field-row">時間（分鐘）<input name="durationMin" type="number" min="0" step="any" inputMode="decimal"
+          <label className="ui-field-row"><span>時間（分鐘）</span><input name="durationMin" type="number" min="0" step="any" inputMode="decimal"
             value={durationText} onChange={event => setDuration(event.target.value)} required /></label>
           <div className="ui-field-row"><span>路線距離</span><span>{formatDistance(built.distanceM)}</span></div>
         </GroupCard>

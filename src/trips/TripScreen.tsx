@@ -13,7 +13,7 @@ import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
-import { ShellHeader, useAction } from './ui'
+import { ServerWait, ShellHeader, useAction } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError, leavePage } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
@@ -76,7 +76,8 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
     {!full && <ActionButton variant="primary" className={!online ? 'needs-network' : ''} disabled={action.busy || !online}
       onClick={() => void action.run(async () => {
       setSelected(await createInvite(id, uid)); setMessage('')
-    }, '無法建立邀請，請確認網路與裝置時間後重試。')}>邀請旅伴{!online && <small>需要網路</small>}</ActionButton>}
+    }, '無法建立邀請，請確認網路與裝置時間後重試。', 'submit')}>邀請旅伴{!online && <small>需要網路</small>}</ActionButton>}
+    <ServerWait action={action} />
     {selected && valid?.some(item => item.code === selected) && <div className="share">
       <label>邀請連結<input readOnly value={link} onFocus={e => e.target.select()} /></label>
       <button disabled={!online} onClick={() => void shareLink()}>{typeof navigator.share === 'function' ? '分享邀請連結' : '複製邀請連結'}</button>
@@ -91,8 +92,9 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
         <button className="danger" disabled={action.busy || !online} onClick={() => void action.run(async () => {
           await observeResult('寫入', doc(tripRef(id), 'invites', code).path, deleteDoc(doc(tripRef(id), 'invites', code)))
           if (selected === code) setSelected('')
-        }, '撤銷失敗，請重試。')}>撤銷{!online && <small>需要網路</small>}</button></MoreMenu>
+        }, '撤銷失敗，請重試。', 'revoke')}>撤銷{!online && <small>需要網路</small>}</button></MoreMenu>
     </li>)}</ul>
+    <ServerWait action={action} target="revoke" />
     <p className="ui-fine-print">每個邀請連結只供一人使用，7 天內有效；對方加入後會自動從清單移除。</p>
   </div>
 }
@@ -131,7 +133,7 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
     void action.run(async () => {
       await setTripArchived(trip, editable)
       setEditing(undefined)
-    }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。')
+    }, editable ? '無法封存行程，請確認網路後再試一次。' : '無法取消封存，請確認網路後再試一次。', 'archive')
   }
   return <main className="sheet settings-sheet">
     <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
@@ -157,26 +159,29 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
           {owner && editable && uid !== user.uid && <MoreMenu label={`成員 ${name} 操作`} inline><button className="danger"
             disabled={action.busy || !online} onClick={() => {
             if (window.confirm('確定移除「' + name + identifier + '」？')) {
-              void action.run(() => removeMember(trip, uid), '移除失敗，請重新確認成員名單。')
+              void action.run(() => removeMember(trip, uid), '移除失敗，請重新確認成員名單。', 'remove-member')
             }
           }}>移除{networks}</button></MoreMenu>}</li>
       })}</ul>
+      <ServerWait action={action} target="remove-member" />
       {editor.feedback}
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
-    <GroupCard title="離線">
+    <GroupCard title="離線" rows>
       <button className="settings-row" onClick={() => setMaps(true)}>離線地圖</button>
       <button {...networkProps} onClick={() => online ? setPrepare(true) : action.setError(offlineHint)}>準備離線{networks}</button>
     </GroupCard>
-    <GroupCard title="資料"><TripExport id={trip.id} online={online} action={action} />
+    <GroupCard title="資料" rows><TripExport id={trip.id} online={online} action={action} />
       {owner && <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>}
     </GroupCard>
     {action.error && <WarningLine>{action.error}</WarningLine>}
     {owner && !editable && <ActionButton variant="primary" className={!online ? 'needs-network' : undefined} aria-disabled={!online}
       disabled={action.busy} onClick={toggleArchived}>取消封存{networks}</ActionButton>}
+    {!editable && <ServerWait action={action} target="archive" />}
     {owner && <GroupCard rows>
       {editable && <CardAction className={!online ? 'needs-network' : undefined} aria-disabled={!online}
         disabled={action.busy} onClick={toggleArchived}>封存行程{networks}</CardAction>}
+      {editable && <ServerWait action={action} target="archive" />}
       <CardAction destructive className={!online ? 'needs-network' : undefined} aria-disabled={!online} disabled={action.busy} onClick={() => {
         if (!online) { action.setError(offlineHint); return }
         if (!window.confirm('確定永久刪除「' + trip.name + '」及每天的安排、地點、照片、連線、方案與邀請？')) return
@@ -191,8 +196,9 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
         }, () => unarchived
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
           : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
-            : '無法取消封存，請確認網路後再試一次。')
+            : '無法取消封存，請確認網路後再試一次。', 'delete')
       }}>刪除行程{networks}</CardAction>
+      <ServerWait action={action} target="delete" />
       {deleted !== undefined && <p role="status">正在刪除行程，已刪除 {deleted} 筆資料…</p>}
     </GroupCard>}
   </main>

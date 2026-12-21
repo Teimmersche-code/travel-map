@@ -448,8 +448,8 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
         else setError('請輸入有效的緯度與經度。')
       }}>
         <GroupCard rows>
-          <label className="ui-field-row">緯度<input name="latitude" type="number" inputMode="decimal" step="any" min="-90" max="90" required /></label>
-          <label className="ui-field-row">經度<input name="longitude" type="number" inputMode="decimal" step="any" min="-180" max="180" required /></label>
+          <label className="ui-field-row"><span>緯度</span><input name="latitude" type="number" inputMode="decimal" step="any" min="-90" max="90" required /></label>
+          <label className="ui-field-row"><span>經度</span><input name="longitude" type="number" inputMode="decimal" step="any" min="-180" max="180" required /></label>
         </GroupCard>
         <button className={!online ? 'needs-network' : ''}>使用座標{!online && <small>需要網路</small>}</button>
       </form>

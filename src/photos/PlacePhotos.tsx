@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { isDatabaseClosingError } from '../navigation'
 import { offlineHint, useNetworkMessage } from '../trips/online'
+import { ServerWait, useAction } from '../trips/ui'
 import { addPhotos, changePhotoCaption, photoDownloadReporter, photosRef, removePhoto, reorderPhotos,
   watchCachedPhotos, watchPhotoUpdates, type PhotoEntry } from './data'
 import { photoLimit, processPhoto, type ProcessedPhoto } from './process'
@@ -28,10 +29,10 @@ function Caption({ photo, save }: { photo: PhotoEntry; save: (caption: string) =
   </label>
 }
 
-function PhotoViewer({ photos, index, place, editable, online, select, close, caption, move, remove, message }: {
+function PhotoViewer({ photos, index, place, editable, online, select, close, caption, move, remove, removing, message }: {
   photos: PhotoEntry[]; index: number; place: string; editable: boolean; online: boolean; select: (id: string) => void; close: () => void;
   caption: (photo: PhotoEntry, value: string) => void; move: (from: number, to: number) => void;
-  remove: (photo: PhotoEntry) => void; message: string;
+  remove: (photo: PhotoEntry) => void; removing: boolean; message: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pointer = useRef<{ id: number; x: number; y: number }>(null)
@@ -63,7 +64,7 @@ function PhotoViewer({ photos, index, place, editable, online, select, close, ca
           <button disabled={index === 0} onClick={() => move(index, index - 1)}>往前移</button>
           <button disabled={index === photos.length - 1} onClick={() => move(index, index + 1)}>往後移</button>
           <button className={'danger' + (!online ? ' needs-network' : '')} aria-disabled={!online}
-            onClick={() => remove(photo)}>刪除照片{!online && <small>需要網路</small>}</button>
+            disabled={removing} onClick={() => remove(photo)}>刪除照片{!online && <small>需要網路</small>}</button>
         </MoreMenu>} />
       <div className="photo-viewer-image"
         onPointerDown={event => {
@@ -100,12 +101,19 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
   const [selected, select] = useState<string>()
   const [progress, setProgress] = useState('')
   const [message, showMessage] = useNetworkMessage()
+  const uploadAction = useAction()
+  const removeAction = useAction()
   const [cacheError, setCacheError] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const index = photos?.findIndex(photo => photo.id === selected) ?? -1
   const atLimit = (photos?.length ?? 0) >= photoLimit
   function showFailure(error: unknown, message: string) {
     if (!isDatabaseClosingError(error)) showMessage(message)
+  }
+  function clearMessages() {
+    showMessage('')
+    uploadAction.setError('')
+    removeAction.setError('')
   }
   useEffect(() => {
     const stop = watchCachedPhotos(ref, rows => {
@@ -125,7 +133,7 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
     if (!navigator.onLine) { showMessage(offlineHint); return }
     if (files.length + photos.length > photoLimit) { showMessage('每個地點最多可加入 5 張照片'); return }
     uploadLock.current = true
-    showMessage('')
+    clearMessages()
     try {
       const processed: ProcessedPhoto[] = []
       for (const file of files) {
@@ -133,7 +141,8 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
         processed.push(await processPhoto(file))
       }
       setProgress(`上傳 ${processed.length} 張照片…`)
-      await addPhotos(ref, processed, place, owner)
+      await uploadAction.run(() => addPhotos(ref, processed, place, owner), error => error instanceof Error && !('code' in error)
+        ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。', 'submit')
     } catch (error) {
       showFailure(error, error instanceof Error && !('code' in error) ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。')
     } finally {
@@ -165,9 +174,11 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
 
   function remove(photo: PhotoEntry) {
     if (!navigator.onLine) { showMessage(offlineHint); return }
+    if (removeAction.busy) return
     if (window.confirm('確定要刪除這張照片？')) {
+      clearMessages()
       select(undefined)
-      void removePhoto(ref, photo.id, place).catch(error => showFailure(error, '無法刪除照片，請稍後重試。'))
+      void removeAction.run(() => removePhoto(ref, photo.id, place), '無法刪除照片，請稍後重試。', 'submit')
     }
   }
 
@@ -180,7 +191,7 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
         void upload(files)
       }} />}
     <ul className="photo-strip">{photos?.map((photo, i) => <li key={photo.id}>
-      <button onClick={() => { showMessage(''); select(photo.id) }} aria-label={`開啟照片 ${i + 1}${photo.caption ? `：${photo.caption}` : ''}`}>
+      <button onClick={() => { clearMessages(); select(photo.id) }} aria-label={`開啟照片 ${i + 1}${photo.caption ? `：${photo.caption}` : ''}`}>
         <PhotoImage photo={photo} alt="" />
       </button>
     </li>)}{editable && !atLimit && <li><button disabled={!!progress || !photos} className={!online ? 'needs-network photo-add' : 'photo-add'}
@@ -189,10 +200,12 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
     {atLimit && editable && <p>已達 5 張照片上限</p>}
     {progress && <p role="status">{progress}</p>}
     {(cacheError || online && retrying) && <p role="status">{cacheError ? '無法讀取本機照片。' : '照片正在重新連線…'}</p>}
-    {message && index < 0 && <p role="status">{message}</p>}
+    <ServerWait action={uploadAction} />
+    <ServerWait action={removeAction} />
+    {(message || uploadAction.error || removeAction.error) && index < 0 && <p role="status">{message || uploadAction.error || removeAction.error}</p>}
     {photos && index >= 0 && <PhotoViewer photos={photos} index={index} place={place} editable={editable} online={online}
-      select={select} close={() => { select(undefined); showMessage('') }} caption={(photo, value) => {
+      select={select} close={() => { select(undefined); clearMessages() }} caption={(photo, value) => {
         void changePhotoCaption(ref, photo.id, value, place).catch(error => showFailure(error, '無法儲存照片說明，請稍後重試。'))
-      }} move={move} remove={remove} message={message} />}
+      }} move={move} remove={remove} removing={removeAction.busy} message={message || uploadAction.error || removeAction.error} />}
   </section>
 }

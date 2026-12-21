@@ -131,7 +131,7 @@ export default function AccountStorage({ user }: { user: User }) {
       {action.error && <WarningLine>{action.error}</WarningLine>}
     </GroupCard>
     <FinePrint>清除後雲端資料不變。有網路時打開行程會自動重新下載；沒網路時要先重新「準備離線」才看得到。</FinePrint>
-    {canCreate(user) && <GroupCard title="雲端用量">
+    {canCreate(user) && <GroupCard title="雲端用量" rows>
       {usage ? <details className="cloud-usage"><summary>約 {formatMB(usage.bytes)}／1 GiB（{percent!
         .toLocaleString('zh-TW', { maximumFractionDigits: 0 })}%）<small>照片 {usage.photos} 張</small></summary>
         <ul>{usage.trips.map(trip => <li key={trip.id}>{trip.name} · 約 {formatMB(trip.bytes)} · 照片 {trip.photos} 張</li>)}</ul>

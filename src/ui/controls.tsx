@@ -1,4 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ComponentPropsWithRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { DateCalendar, type TripDates } from './DateCalendar'
+import { dateInputValue, formatDate } from './date-label'
 
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
@@ -46,20 +48,60 @@ function FormSubmit({ label, formId, disabled }: { label: string; formId?: strin
   return <ActionButton className="ui-text ui-form-submit" type="submit" form={formId} disabled={disabled}>{label}</ActionButton>
 }
 
-export function DateTimeField({ label, type = 'date', value, onChange, required, min, max }: {
-  label: string; type?: 'date' | 'time'; value: string; onChange: (value: string) => void;
-  required?: boolean; min?: string; max?: string;
-}) {
+type DateField = { label: string; value: string; onChange: (value: string) => void; min?: string; max?: string }
+
+export function DateFields({ fields, trip, paired }: { fields: [DateField, DateField]; trip?: TripDates; paired?: boolean }) {
+  const [open, setOpen] = useState<{ index: number; month: string }>()
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const calendarId = useId()
+  const calendar = open && <DateCalendar id={calendarId} month={open.month} value={fields[open.index].value || null}
+    min={fields[open.index].min} max={fields[open.index].max} trip={trip}
+    changeMonth={month => setOpen({ index: open.index, month })} choose={date => {
+      fields[open.index].onChange(date ?? '')
+      setOpen(undefined)
+      buttons.current[open.index]?.focus({ preventScroll: true })
+    }} />
+  const rows = fields.map(({ label, value }, index) => <Fragment key={label}>
+    <DateTimeField label={label} value={value} date={{
+      open: open?.index === index, calendarId,
+      buttonRef: element => { buttons.current[index] = element },
+      toggle: () => {
+        const focused = document.activeElement
+        if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) focused.blur()
+        setOpen(open?.index === index ? undefined : {
+          index, month: (value || fields[1 - index].value || trip?.startDate || dateInputValue(new Date())).slice(0, 7),
+        })
+      },
+    }} />
+    {!paired && open?.index === index && calendar}
+  </Fragment>)
+  return paired ? <div className="place-lodging-dates">{rows}{calendar}</div> : <>{rows}</>
+}
+
+type DateFieldControl = {
+  open: boolean; calendarId: string; toggle: () => void; buttonRef: (button: HTMLButtonElement | null) => void
+}
+
+export function DateTimeField(props: { label: string; value: string } & (
+  { date: DateFieldControl } | { type: 'time'; onChange: (value: string) => void }
+)) {
+  const { label, value } = props
   const id = useId()
+  if ('date' in props) {
+    const { date } = props
+    return <ActionButton ref={date.buttonRef} className="calendar-date-field ui-field-row" onClick={date.toggle}
+      aria-expanded={date.open} aria-controls={date.open ? date.calendarId : undefined}>
+      <span>{label}</span><span>{value ? formatDate(value) : '未定'} <span aria-hidden="true">›</span></span>
+    </ActionButton>
+  }
   return <div className="date-time-field ui-field-row">
     <label htmlFor={id}>{label}</label>
     <div className="date-time-row">
       <div className="date-time-value" data-empty={!value}>
-        <input id={id} type={type} value={value} required={required} min={min} max={max}
-          onChange={event => onChange(event.currentTarget.value)} />
+        <input id={id} type="time" value={value} onChange={event => props.onChange(event.currentTarget.value)} />
         {!value && <span aria-hidden="true">未定</span>}
       </div>
-      {!required && value && <ActionButton className="clear-date-time" aria-label={`清除${label}`} onClick={() => onChange('')}>清除</ActionButton>}
+      {value && <ActionButton className="clear-date-time" aria-label={`清除${label}`} onClick={() => props.onChange('')}>清除</ActionButton>}
     </div>
   </div>
 }
@@ -100,7 +142,7 @@ export function MoreMenu({ label, children, inline = false, upwards = false }: {
       event.currentTarget.querySelector('summary')?.focus()
     }
   }}>
-    <summary className="ui-button ui-icon-button" aria-label={label}><Icon name="more" /></summary>
+    <summary className="ui-button ui-icon-button" aria-label={label}><span className="ui-more-icon"><Icon name="more" /></span></summary>
     <div className="ui-menu" ref={menu} onClick={event => {
       if ((event.target as Element).closest('button, a')) details.current!.open = false
     }}>{children}</div>
@@ -127,7 +169,7 @@ export function FinePrint({ children }: { children: ReactNode }) {
 
 export function BottomSheet({ title, close, children, backLabel, hideClose, formAction, initialFocus, className, dragContent }: {
   title: string; close: () => void; children: ReactNode; backLabel?: string; hideClose?: boolean
-  formAction?: { formId: string; label: string; disabled?: boolean }
+  formAction?: { formId: string; label: string; disabled?: boolean; feedback?: ReactNode }
   initialFocus?: RefObject<HTMLElement | null>; className?: string; dragContent?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -205,7 +247,9 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
             onClick={close}><Icon name="close" /></ActionButton>} />
       </div>
       <div className="ui-sheet-content" data-drag-content={dragContent || undefined}
-        {...(dragContent ? { ...dragEvents, onPointerDown: event => startDrag(event, event.currentTarget) } : {})}>{children}</div>
+        {...(dragContent ? { ...dragEvents, onPointerDown: event => startDrag(event, event.currentTarget) } : {})}>
+        {formAction?.feedback}{children}
+      </div>
     </div>
   </dialog>
 }

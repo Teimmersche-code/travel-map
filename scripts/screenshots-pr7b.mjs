@@ -11,6 +11,7 @@ import { verifyFix2 } from './pr7b-fix2-checks.mjs'
 import { verifyFix3A } from './pr7b-fix3-a-checks.mjs'
 import { verifyFix3B } from './pr7b-fix3-b-checks.mjs'
 import { verifyFix3C } from './pr7b-fix3-c-checks.mjs'
+import { verifyFix4A } from './pr7b-fix4-a-checks.mjs'
 import { checkLayout } from './pr7b-fix2-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
@@ -36,7 +37,8 @@ const bfix = stage === 'fix3-c-bfix'
 const cfix = stage === 'fix3-d-cfix'
 const fix3C = stage === 'fix3-c' || cfix
 const fix3D = stage === 'fix3-d'
-const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D
+const fix4A = stage === 'fix4-a'
+const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
 const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
@@ -70,7 +72,7 @@ async function seed() {
     const db = context.firestore()
     const batch = writeBatch(db)
     const stamp = Timestamp.now()
-    if (fix3D) {
+    if (fix3D || fix4A) {
       for (const [code, age] of [['VALIDFIXTURE', 1], ['EXPIREDFIXTURE', 8]]) {
         const created = stamp.toMillis() - age * 86400000
         batch.set(doc(db, 'trips', tripId, 'invites', code), { createdAt: Timestamp.fromMillis(created),
@@ -585,7 +587,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
     viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B || fix3C ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+      fix3B || fix3C || fix4A ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
     reducedMotion: 'reduce', serviceWorkers: bfix ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
@@ -642,6 +644,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix4A) {
+      await signIn(page)
+      await verifyFix4A({ page, context, origin, tripId, archiveId, screenshot, seedPhotos })
+      assert.deepEqual(errors, [])
+      return
+    }
     if (fix3D) {
       const backup = page.getByRole('button', { name: /^登入完又回到這裡？\s*換一種方式登入$/ })
       if (device === '320') {
@@ -1192,7 +1200,7 @@ try {
   await mkdir(output, { recursive: true })
   server = await preview(baselineRoot ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = fix3D ? ['320', '390'] : fix3C ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
+  const devices = fix3D ? ['320', '390'] : fix3C || fix4A ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
   if (stage === 'g') for (const device of devices) await verify(browser, origin, device, true)
