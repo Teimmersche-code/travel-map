@@ -1036,6 +1036,15 @@ const firebaseConfig = {
   - 15 張截圖存於 `docs/screenshots/pr7b/`，檔名前綴 `fix4-d-`。390 px 包含 `owner-{menu,list}`、`guest-menu`、`timezone-{portugal,us,edit}`、`profile-editor`、`members-legacy`、`account`。390 與 1280 px 均拍攝 `import-complete`、`invite-{before,after}`。
   - 📱 待 iPhone／iPad 實機驗收邀請的 Safari 與主畫面 App 流程、各尺寸頭像清晰度及離線重開 App 後的顯示。
 
+- 2026-12-21 22:32:06（臺北時間）經擁有者核准，從 `pr7b-layout` 的 `2dc9318` 部署 PR 7b 修正 4 至 `travel-map-ba5ce`。依序部署 Firestore Rules 與 Hosting，Worker 未部署，PR #13 未合併。
+  - 以 `firebase use` 與 `firebase projects:list` 核對目標。執行 `firebase deploy --only firestore:rules --project travel-map-ba5ce`，正式 `cloud.firestore` release 更新成功，規則集 ID 為 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`。已在交付驗證中通過 Rules Emulator 41／41。
+  - `npm run build` 通過。將發布前從正式站下載的兩份 PMTiles 與地圖清單原檔放入 `dist/tiles/`，以 `firebase deploy --only hosting --project travel-map-ba5ce` 發布。正式頻道從 `3f96d5b879dfb2bc` 更新至 `763855f83505a787`，以 `firebase hosting:channel:list` 讀回確認。
+  - 部署前後對 `/tiles/` 完整下載，兩份 PMTiles 及清單均回 HTTP 200，長度與 SHA-256 逐檔一致。
+    - `salzburg.pmtiles` 共 10,086,006 bytes，SHA-256 為 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+    - `berchtesgaden.pmtiles` 共 4,641,048 bytes，SHA-256 為 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+    - `manifest.json` 共 452 bytes，SHA-256 為 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+  - 正式站首頁、入口 JavaScript 與 Service Worker 均回 HTTP 200，SHA-256 與本機建置相符。擁有者驗收仍待進行。 [正式站](https://travel-map-ba5ce.web.app/) · [PR #13 驗收清單](https://github.com/Teimmersche-code/travel-map/pull/13)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
