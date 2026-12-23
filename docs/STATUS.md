@@ -612,6 +612,8 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 8a 階段 C 完成（2026-12-23，Codex）**：已合併私人 repo PR #1，校驗兩張既有地圖的原檔後搬入私人 Release 與 `state` 初始清單，首次 `publish` 成功。超限及名稱衝突均回預期代碼，網站、清單、附件未變動。跨境測試打包、比對後已清理，網站與附件恢復為兩張原地圖；海邊比對在縮放 12–14 級的道路、建築、水域與名稱均未檢出差異。各次執行的時間與連結記在本機私人工作目錄的階段 C 明細。Cloudflare 盤點 4 個 Worker 後僅部署 `travel-map-shortlink`，新版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`。正式短網址與地點搜尋均為 HTTP 200，未登入的 `/maps/job` 為 HTTP 401。App 首頁、`/tiles/` 三檔 SHA-256 均與開始時相同。已啟動本機驗收頁並確認 HTTP 200，等擁有者設定 Worker secret 後交 Claude 驗收。公開 PR #14 仍開啟，App 網站與 Rules 均未部署。[本機驗收頁](http://localhost:5173/dev/maps.html) · [公開 PR #14](https://github.com/Teimmersche-code/travel-map/pull/14)
+
 - **PR 8a 修正 1 完成（2026-12-23，Codex）**：依 `docs/tasks/pr8a-fix1.md` 修正 Google 公開金鑰與 GitHub log 的轉址相容性、執行與 log 404 的工作復原，以及金鑰端點不可用時的 `503 auth_unavailable`。模擬上游拒絕 Workers 不支援的轉址值，操作手冊已補上錯誤處理及重新部署方式。正式建置、App 174/174、Worker 40/40 通過，待 Claude 以 workerd 複查。未合併、部署 Worker 或執行 `maps.yml`。[公開 repo PR #14](https://github.com/Teimmersche-code/travel-map/pull/14)
 
 - **PR 8a 階段 A、B 完成（2026-12-23，Codex）**：私人 repo 階段 A（`2550bab`）完成打包、刪除、發布與海邊比對 workflow，包含已刪除名單及部署失敗後的復原；公開 repo 階段 B（`917d916`）完成既有 Worker 的身分驗證與工作轉接、本機驗收頁及操作手冊。Geofabrik 九組指定範圍的選區驗證通過，核對現行索引後沿用任務檔的跨區組合排除清單。私人 repo 單元測試 18/18、App 174/174、Worker 34/34、Rules Emulator 41/41、正式建置與驗收頁排除檢查均通過；本機 Chrome 以模擬回應驗證驗收頁。兩個 PR 已互附連結，等 Claude 審查。尚未合併、部署 Worker 或執行 `maps.yml`。[私人 repo 階段 A PR](https://github.com/Teimmersche-code/travel-map-tiles/pull/1) · [公開 repo 階段 B PR](https://github.com/Teimmersche-code/travel-map/pull/14)
