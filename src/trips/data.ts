@@ -12,6 +12,7 @@ import { offlineHint } from './online'
 import { isCountryList } from './countries'
 import { serverDocuments } from './server-data'
 import { normalizeRegions } from '../offline/regions'
+import { removePreparation } from '../offline/preparation-record'
 
 export const trips = collection(db, 'trips')
 export const memberTrips = (uid: string) => query(trips, where('memberUids', 'array-contains', uid))
@@ -134,6 +135,7 @@ export async function deleteTrip(id: string, progress: (deleted: number) => void
   const uid = auth.currentUser?.uid
   if (!uid) throw new Error('請先登入再刪除行程。')
   const ref = tripRef(id)
-  return observeResult('寫入', ref.path, deleteTripCascade(ref, uid, progress,
+  await observeResult('寫入', ref.path, deleteTripCascade(ref, uid, progress,
     (target, path) => observeResult('讀取', path, getDocsFromServer(target))))
+  removePreparation(uid, id)
 }

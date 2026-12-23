@@ -115,6 +115,15 @@ export async function readBlob(item: StoredRegion): Promise<Blob> {
   if (blob?.size !== item.region.sizeBytes) throw new SizeMismatch('裝置上的地圖不完整，請重新下載。')
   return blob
 }
+
+export async function installedRegions(signal?: AbortSignal) {
+  const valid: Region[] = []
+  for (const item of await listStored()) {
+    signal?.throwIfAborted()
+    if (await readBlob(item).then(() => true, () => false)) valid.push(item.region)
+  }
+  return valid
+}
 async function discard(item: StoredRegion) {
   if (item.backend === 'opfs') await (await directory()).removeEntry(item.key)
   else if (item.backend === 'cache') await (await caches.open(namespace)).delete(cachePath(item.key))

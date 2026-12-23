@@ -22,10 +22,11 @@ import { timezoneDifference, timezoneName } from '../ui/timezone'
 import { Avatar, useProfileEdit } from './ProfileEditor'
 import { myProfile, useMemberTrips } from './member-profile'
 import { tripAvatars } from './portraits'
+import { PrepareOfflineEntry } from '../offline/PrepareOfflineEntry'
+import { removePreparation } from '../offline/preparation-record'
 
 export const TravelMap = lazy(() => import('../map/TravelMap'))
 const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
-const OfflineMaps = lazy(() => import('../offline/OfflineMaps'))
 const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
 
 function lastSeen(time: Timestamp) {
@@ -107,7 +108,6 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
   const avatars = tripAvatars(trip, { uid: user.uid, avatar: profile.avatar })
   const [editing, setEditing] = useState<TripEntry>()
   const [deleted, setDeleted] = useState<number>()
-  const [maps, setMaps] = useState(false)
   const [prepare, setPrepare] = useState(false)
   const action = useAction()
   const online = useOnline()
@@ -116,18 +116,15 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
   useEffect(() => {
     if (location.hash === '#invite-traveler' && owner && editable && online) document.getElementById('invite-traveler')?.scrollIntoView()
   }, [owner, editable, online])
-  if (maps || prepare) return <main className="sheet settings-sheet">
+  if (prepare) return <main className="sheet settings-sheet">
     <Suspense fallback={<p>正在讀取離線資料…</p>}>
-      {maps && <OfflineMaps trip={trip} uid={user.uid} close={() => setMaps(false)} restoreError={restoreError} />}
-      {prepare && <div hidden={maps}><PrepareOffline tripId={trip.id} owner={owner} online={online} fromSettings
-        close={() => setPrepare(false)} openMaps={() => setMaps(true)} restoreError={restoreError} /></div>}
+      <PrepareOffline trip={trip} user={user} online={online} close={() => setPrepare(false)} restoreError={restoreError} />
     </Suspense>
   </main>
   if (editing && editable) return <main className="sheet settings-sheet"><TripForm initial={editing} restoreError={restoreError} cancel={() => setEditing(undefined)} save={async details => {
       await editTrip(trip.id, editing, details); setEditing(undefined)
     }} /></main>
   const networks = !online && <small>需要網路</small>
-  const networkProps = { className: 'settings-row' + (!online ? ' needs-network' : ''), 'aria-disabled': !online }
   function toggleArchived() {
     if (!online) { action.setError(offlineHint); return }
     if (editable && !window.confirm('封存後行程變為唯讀，所有成員都無法修改，並移到列表底部的「已封存」。照片照常保留。之後可取消封存。')) return
@@ -169,8 +166,7 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
     <GroupCard title="離線" rows>
-      <button className="settings-row" onClick={() => setMaps(true)}>離線地圖</button>
-      <button {...networkProps} onClick={() => online ? setPrepare(true) : action.setError(offlineHint)}>準備離線{networks}</button>
+      <PrepareOfflineEntry trip={trip} user={user} open={() => setPrepare(true)} />
     </GroupCard>
     <GroupCard title="資料" rows><TripExport id={trip.id} online={online} action={action} />
       {owner && <Suspense fallback={null}><PhotoArchiveSettings trip={trip} uid={user.uid} online={online} action={action} /></Suspense>}
@@ -237,7 +233,7 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
         if (!result.metadata.fromCache) receivedServerSnapshot()
         return !result.metadata.fromCache && !result.metadata.hasPendingWrites && !result.docs.some(row => row.id === id)
       },
-      lost: () => { setTrip(null); setRetrying(false) },
+      lost: () => { removePreparation(user.uid, id); setTrip(null); setRetrying(false) },
     })
     return () => { active = false; stop() }
   }, [id, user.uid])

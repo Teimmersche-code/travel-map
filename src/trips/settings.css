@@ -178,10 +178,30 @@
 .map-file-actions { display: flex; align-items: center; gap: .25rem; }
 .map-file-actions small { display: block; }
 .map-files li { padding-block: .55rem; }
-.prepare-steps { display: grid; gap: .65rem; }
-.prepare-steps > div { display: grid; grid-template-columns: 1.2rem 1fr; gap: .5rem; }
-.prepare-steps small { display: block; color: var(--muted); }
-.prepare-steps progress { display: block; width: 100%; margin-top: .3rem; }
+.prepare-offline { overflow-wrap: anywhere; }
+.prepare-steps { display: grid; }
+.prepare-step { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr); gap: .5rem; padding-block: .55rem; }
+.prepare-step + .prepare-step { border-top: 1px solid var(--line); }
+.prepare-step-label, .prepare-map-row, .prepare-map-edit, .prepare-photo-failures { display: flex; align-items: center; gap: .5rem; }
+.prepare-step-label, .prepare-map-row, .prepare-photo-failures { justify-content: space-between; }
+.prepare-photo-failures { flex-wrap: wrap; }
+.prepare-offline small { display: block; color: var(--muted); }
+.prepare-offline progress { display: block; width: 100%; height: .4rem; margin-block: .45rem; accent-color: var(--ink); }
+.prepare-offline .map-files li { padding-block: .6rem; }
+.prepare-offline .map-files li > strong, .prepare-map-row strong { line-height: 1.4; }
+.prepare-map-edit .ui-icon-button { flex: 0 0 auto; }
+.prepare-map-row > div { min-width: 0; }
+.prepare-map-row .ui-more { flex-shrink: 0; }
+.prepare-actions, .prepare-secondary { display: grid; gap: .4rem; margin-block: .8rem; }
+.prepare-actions .prepare-secondary { margin-block: .35rem 0; }
+.prepare-actions .ui-fine-print, .prepare-secondary .ui-fine-print { margin-block: 0; }
+.prepare-actions:empty { display: none; }
+.prepare-actions button, .prepare-secondary button { white-space: normal; }
+.prepare-settings-row { gap: .5rem; }
+.prepare-settings-row > span:first-child { flex: 1; }
+.prepare-settings-row small { font-size: var(--text-small); text-align: end; }
+.settings-sheet .prepare-settings-row small.danger-text { color: var(--danger); }
+.prepare-chevron { color: var(--muted); }
 [data-standalone] body:has(.settings-sheet)::before {
   position: fixed; z-index: 4; inset: 0 0 auto; pointer-events: none; content: ''; height: var(--safe-top);
   background: color-mix(in srgb, var(--ink) 72%, transparent);

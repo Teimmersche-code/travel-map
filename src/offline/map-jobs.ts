@@ -165,10 +165,12 @@ export function mapJobClient(getToken: Token, {
 }
 
 export function watchMapJob(read: (signal: AbortSignal) => Promise<JobStatus>,
-  update: (result: JobStatus | Error) => void, { visibility = document, interval = 30_000 } = {}) {
+  update: (result: JobStatus | Error) => void, { visibility = document, interval = 30_000, initial }: {
+    visibility?: Document; interval?: number; initial?: JobStatus;
+  } = {}) {
   let current: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
-  let active = false
+  let active = activeMapJob(initial?.state ?? null)
 
   function pause() {
     clearTimeout(timer)
@@ -195,6 +197,7 @@ export function watchMapJob(read: (signal: AbortSignal) => Promise<JobStatus>,
   }
 
   visibility.addEventListener('visibilitychange', check)
-  void check()
+  if (!initial) void check()
+  else if (active && visibility.visibilityState === 'visible') timer = setTimeout(check, interval)
   return () => { visibility.removeEventListener('visibilitychange', check); pause() }
 }
