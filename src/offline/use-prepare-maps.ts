@@ -15,7 +15,7 @@ import { activeMapJob, failedMapBounds, jobForTrip, mapJobMessage, rememberTooLa
 import { allocateMapNames } from './map-names'
 import { missingMapPlaces, planOfflineMaps, type MapGroup } from './map-plan'
 import type { PlanningData } from './prepare-data'
-import { buildProgress, failedTripBuild, isOldMap, isSubmittedJob, jobClockTolerance, tripMapRows } from './prepare-state'
+import { buildProgress, failedTripBuild, isNewMapJob, isOldMap, isSubmittedJob, jobClockTolerance, tripMapRows } from './prepare-state'
 import { savePreparation } from './preparation-record'
 import { mapFileName, normalizeRegions, regionLimit, validMapLabel } from './regions'
 import { downloadMaps, installedRegions, listStored, todayUsage, watchArchives, type DownloadProgress } from './storage'
@@ -27,7 +27,7 @@ const groupKey = (group: MapGroup) => group.bbox.join(',')
 const message = (error: unknown, otherwise: string) =>
   error instanceof Error && !(error instanceof FirebaseError) ? error.message : otherwise
 type Titles = Awaited<ReturnType<NonNullable<ReturnType<typeof mapActions>>['titles']>>
-type BuildIntent = { rebuild: string[]; previousId?: string | null }
+type BuildIntent = { rebuild: string[]; previousId?: string | null; sentAt: number }
 type DownloadFailure = { file?: string; message: string; remaining: Region[] }
 
 export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<PlanningData>, online: boolean) {
@@ -49,7 +49,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   const [jobError, setJobError] = useState('')
   const [buildError, setBuildError] = useState<(BuildIntent & { message: string })>()
   const [error, setError] = useState('')
-  const [downloadFailure, setDownloadFailure] = useState<DownloadFailure>()
+  const [lastDownloadFailure, setDownloadFailure] = useState<DownloadFailure>()
   const [progress, setProgress] = useState<DownloadProgress>()
   const [operation, setOperation] = useState<'build' | 'join' | 'download' | 'remove'>()
   const [waiting, setWaiting] = useState<string>()
@@ -135,7 +135,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
           failure.rebuild.some(file => mapFileName(file) === map.name))
         return running || related ? undefined : failure
       }
-      return belongs && (running || job?.state === 'succeeded') ? undefined : failure
+      return belongs && job && isNewMapJob(job, failure) ? undefined : failure
     })
     if (!job) return
     setObservedProgress(previous => buildProgress(job, previous))
@@ -254,7 +254,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   function build(rebuild: string[] = []) {
     if (!client || (rebuild.length ? buildDisabled : groupBuildDisabled) || host.fetchedAt === null || !regions) return
     const previous = seenJob.current
-    const wanted = { rebuild, previousId: previous ? previous.job?.id ?? null : undefined }
+    const wanted = { rebuild, previousId: previous ? previous.job?.id ?? null : undefined, sentAt: Date.now() }
     void perform('build', async signal => {
       let sent: { request: MapRequest; sentAt: number; previousId?: string | null } | undefined
       stopWatch.current?.()
@@ -286,7 +286,8 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
               .map(({ name, label, bbox }) => ({ name, label, bbox }))
           }
           const request = { kind: 'build', maps } as const
-          sent = { request, sentAt: Date.now(), previousId: wanted.previousId }
+          wanted.sentAt = Date.now()
+          sent = { request, sentAt: wanted.sentAt, previousId: wanted.previousId }
           return request
         }, signal)
         if (!result) return
@@ -354,7 +355,9 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   const updates = rows.filter(row => row.update).map(row => row.region)
   const old = editable ? rows.filter(row => !row.removed && isOldMap(row.region) &&
     host.regions.some(item => item.file === row.region.file)).map(row => row.region) : []
-  const unfinished = downloadFailure?.remaining.flatMap(item => {
+  const downloadFailure = rows.some(row => row.region.file === lastDownloadFailure?.file && !row.removed)
+    ? lastDownloadFailure : undefined
+  const unfinished = lastDownloadFailure?.remaining.flatMap(item => {
     const row = rows.find(row => row.region.file === item.file)
     return row && !row.removed && (!row.saved || row.update) ? [row.region] : []
   }) ?? []

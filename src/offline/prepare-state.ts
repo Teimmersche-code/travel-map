@@ -60,15 +60,18 @@ export function settingsReminder({ failed, building, missing, download, update }
 
 export const jobClockTolerance = 120_000
 
+export function isNewMapJob(job: MapJob, { sentAt, previousId }: { sentAt: number; previousId?: string | null }) {
+  return previousId === undefined
+    ? Math.abs(Date.parse(job.requestedAt) - sentAt) <= jobClockTolerance
+    : job.id !== previousId
+}
+
 export function isSubmittedJob(result: JobStatus, request: MapRequest, { sentAt, previousId }: {
   sentAt: number; previousId?: string | null;
 }) {
   const { job } = result
   if (!job || job.kind !== request.kind) return false
-  const isNew = previousId === undefined
-    ? Math.abs(Date.parse(job.requestedAt) - sentAt) <= jobClockTolerance
-    : job.id !== previousId
-  if (!isNew) return false
+  if (!isNewMapJob(job, { sentAt, previousId })) return false
   if (request.kind === 'delete') {
     return request.names.length === job.maps.length && request.names.every(name => job.maps.some(map => map.name === name))
   }

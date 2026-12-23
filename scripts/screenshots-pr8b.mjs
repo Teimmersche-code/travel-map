@@ -667,6 +667,31 @@ try {
       assert.deepEqual(calls.downloads, [[firstMap.file, date]])
     })
 
+  for (const newJob of [true, false]) {
+    const exhausted = { code: 'minutes_exhausted', resetsAt: '2027-01-01T08:00:00Z' }
+    const failed = mapJob([{ name: firstMap.name, label: firstMap.label, bbox: firstMap.bbox }], 'failed', exhausted)
+    await scenario(newJob ? 'network-recovered-failed' : 'network-keeps-previous-failure', {
+      abortSubmit: true, job: newJob ? null : failed,
+    }, async ({ page, state, calls, button, text, open }) => {
+      await open()
+      await button(newJob ? '打包缺少的地圖（1 張）' : '重試打包').click()
+      const warning = text('暫時連不上打包服務，請稍後重試', false)
+      await warning.waitFor()
+      if (newJob) state.job = failed
+      const status = page.waitForResponse(response => response.url() === workerOrigin + '/maps/job')
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await (await status).finished()
+      if (newJob) {
+        await text(/本月打包時間已用完，1\/1（五）恢復/).waitFor()
+        await warning.waitFor({ state: 'hidden' })
+      } else {
+        await warning.waitFor()
+        assert.equal(await text(/本月打包時間已用完/).count(), 0)
+      }
+      assert.equal(calls.post.length, 1)
+    })
+  }
+
   for (const acceptOnAbortOffset of [-60_000, 60_000]) {
     await scenario(`clock-${acceptOnAbortOffset}`, { abortSubmit: true, acceptOnAbortOffset },
       async ({ calls, button, text, open }) => {
@@ -718,6 +743,24 @@ try {
     await text('可以離線使用了').waitFor()
     assert.deepEqual(calls.downloads, [[firstMap.file, date], [firstMap.file, date], [secondMap.file, date]])
   })
+
+  await scenario('404-later-removed', { ...twoMaps, archive: [cloudRegion(secondMap)], transfer: { [firstMap.file]: 404 } },
+    async ({ page, context, state, calls, button, text, open }) => {
+      await open()
+      await button(/^下載地圖/).click()
+      await page.getByRole('alert').filter({ hasText: '這張地圖已從主機刪除' }).waitFor()
+      assert.equal(await page.locator('.prepare-steps .danger-text').count(), 1)
+      assert.equal(await text('已從主機刪除').count(), 0)
+      state.host = [secondMap]
+      await context.setOffline(true)
+      await page.waitForFunction(() => !navigator.onLine)
+      await context.setOffline(false)
+      await text('已從主機刪除').waitFor()
+      await text('可以離線使用了').waitFor()
+      assert.equal(await page.getByRole('alert').filter({ hasText: '這張地圖已從主機刪除' }).count(), 0)
+      assert.equal(await page.locator('.prepare-steps .danger-text').count(), 0)
+      assert.deepEqual(calls.downloads, [[firstMap.file, date]])
+    })
 
   await scenario('offline-names', { points: [places[0]] }, async ({ page, context, calls, text, open, back, shoot }) => {
     await open()
