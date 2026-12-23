@@ -40,6 +40,12 @@ const keysResponse = (keys = [publicKey]) => Response.json({ keys }, { headers: 
 const prepareDone = { name: 'Prepare', status: 'completed', conclusion: 'success' }
 const buildDone = { name: 'Build maps', status: 'completed', conclusion: 'failure' }
 
+function checkFetchRedirect(redirect) {
+  if (redirect !== undefined && redirect !== 'follow' && redirect !== 'manual') {
+    throw new TypeError('Invalid redirect value. Use "follow" or "manual".')
+  }
+}
+
 function fixture({ configured = true } = {}) {
   const data = new Map()
   const calls = []
@@ -53,13 +59,14 @@ function fixture({ configured = true } = {}) {
   const control = {
     runs, calls, data, keys: [publicKey],
     advance: milliseconds => { clock += milliseconds },
-    dispatch: null, preflight: null, log: '',
+    dispatch: null, preflight: null, keyResponse: null, jobsResponse: null, logResponse: null, log: '',
   }
   async function upstream(target, options = {}) {
+    checkFetchRedirect(options.redirect)
     const url = new URL(target)
     const headers = new Headers(options.headers)
     calls.push({ url, headers, method: options.method ?? 'GET', body: options.body, redirect: options.redirect })
-    if (url.hostname === 'www.googleapis.com') return keysResponse(control.keys)
+    if (url.hostname === 'www.googleapis.com') return control.keyResponse?.() ?? keysResponse(control.keys)
     if (url.hostname === 'logs.example') return new Response(control.log)
     assert.equal(url.hostname, 'api.github.com')
     assert.equal(headers.get('Authorization'), `Bearer ${secret}`)
@@ -81,13 +88,14 @@ function fixture({ configured = true } = {}) {
       return Response.json({ total_count: runs.length, workflow_runs: runs.slice(start, start + 100) })
     }
     if (url.pathname.endsWith('/logs')) {
-      return new Response(null, { status: 302, headers: { Location: 'https://logs.example/signed-log' } })
+      return control.logResponse?.() ??
+        new Response(null, { status: 302, headers: { Location: 'https://logs.example/signed-log' } })
     }
     const match = url.pathname.match(/\/runs\/(\d+)(\/jobs)?$/)
     assert.ok(match, url.pathname)
     const run = runs.find(item => item.id === Number(match[1]))
     if (!run) return new Response(null, { status: 404 })
-    if (match[2]) return Response.json({ jobs: run.jobs ?? [] })
+    if (match[2]) return control.jobsResponse?.() ?? Response.json({ jobs: run.jobs ?? [] })
     return Response.json(run)
   }
   function makeCoordinator() {
@@ -159,7 +167,8 @@ test('Firebase JWK cache honors max-age and refreshes once for a new kid', async
   let time = now * 1000
   let hits = 0
   const rotated = { ...publicKey, kid: 'rotated' }
-  const authorize = createMapsAuthenticator(async () => {
+  const authorize = createMapsAuthenticator(async (_url, options) => {
+    checkFetchRedirect(options.redirect)
     hits++
     return keysResponse(hits === 1 ? [publicKey] : [publicKey, rotated])
   }, () => time)
@@ -172,6 +181,31 @@ test('Firebase JWK cache honors max-age and refreshes once for a new kid', async
   time += 61_000
   assert.equal(await authorize(`Bearer ${rotatedToken}`), 200)
   assert.equal(hits, 3)
+})
+
+test('unavailable Firebase signing keys return 503 on both routes without calling GitHub', async () => {
+  const fake = fixture()
+  for (const keyResponse of [
+    () => { throw new TypeError(secret) },
+    () => new Response(secret, { status: 503 }),
+    () => new Response(null, { status: 302, headers: { Location: 'https://keys.example/' } }),
+    () => new Response(secret),
+  ]) {
+    fake.keyResponse = keyResponse
+    const previousCalls = fake.calls.length
+    for (const response of [await fake.recent(), await fake.start()]) {
+      assert.equal(response.status, 503)
+      assert.deepEqual(response.body, { error: 'auth_unavailable' })
+    }
+    const calls = fake.calls.slice(previousCalls)
+    assert.equal(calls.length, 2)
+    assert.ok(calls.every(call => call.url.hostname === 'www.googleapis.com' && call.redirect === 'manual'))
+  }
+  assert.equal(fake.githubCalls().length, 0)
+  fake.keyResponse = null
+  const recovered = await fake.recent()
+  assert.equal(recovered.status, 200)
+  assert.equal(recovered.body, null)
 })
 
 test('only the two maps routes allow their authenticated methods and preflights', async () => {
@@ -320,6 +354,62 @@ test('a dispatch server error returns 503 while its uncertain job blocks a retry
   assert.equal(fake.dispatches().length, 1)
 })
 
+for (const missing of ['run', 'jobs']) {
+  test(`a missing ${missing} preserves progress for two minutes, then fails and permits a new job`, async () => {
+    const fake = fixture()
+    await fake.start()
+    const run = fake.runs[0]
+    Object.assign(run, { status: 'in_progress', jobs: [{ id: 901, steps: [prepareDone] }] })
+    const previous = (await fake.recent()).body
+    assert.equal(previous.state, 'running')
+    if (missing === 'run') {
+      fake.runs.length = 0
+    } else {
+      Object.assign(run, { status: 'completed', conclusion: 'failure' })
+      fake.jobsResponse = () => new Response(secret, { status: 404 })
+    }
+    fake.advance(119_999)
+    const calls = fake.githubCalls().length
+    assert.deepEqual((await fake.recent()).body, previous)
+    const busy = await fake.start()
+    assert.equal(busy.status, 409)
+    assert.deepEqual(busy.body, { error: 'busy', job: previous, state: 'running' })
+    assert.ok(fake.githubCalls().slice(calls).every(call => !call.url.pathname.endsWith('/workflows/maps.yml/runs')))
+    assert.equal(fake.dispatches().length, 1)
+
+    fake.advance(1)
+    const failed = await fake.recent()
+    assert.equal(failed.status, 200)
+    assert.deepEqual(failed.body, {
+      ...previous, state: 'failed', finishedAt: '2026-12-23T12:02:00.000Z', error: { code: 'failed' },
+    })
+    assert.ok(fake.githubCalls().slice(calls).some(call => call.url.pathname.endsWith('/workflows/maps.yml/runs')))
+    const callsAfterFailure = fake.githubCalls().length
+    fake.restart()
+    assert.deepEqual((await fake.recent()).body, failed.body)
+    assert.equal(fake.githubCalls().length, callsAfterFailure)
+    assert.equal((await fake.start()).status, 202)
+    assert.equal(fake.dispatches().length, 2)
+  })
+}
+
+test('a missing run with an unavailable workflow list leaves the tracked job unchanged', async () => {
+  const fake = fixture()
+  await fake.start()
+  const snapshot = structuredClone(fake.data.get('maps-job'))
+  fake.runs.length = 0
+  fake.advance(120_001)
+  for (const [status, error] of [[404, 'token_invalid'], [502, 'github_unavailable']]) {
+    fake.preflight = () => new Response(secret, { status })
+    for (const response of [await fake.recent(), await fake.start()]) {
+      assert.equal(response.status, 503)
+      assert.deepEqual(response.body, { error })
+    }
+    assert.deepEqual(fake.data.get('maps-job'), snapshot)
+    assert.equal(fake.dispatches().length, 1)
+  }
+})
+
 test('missing secret and GitHub permission, outage and rate-limit errors do not expose credentials', async () => {
   const noSecret = fixture({ configured: false })
   const response = await noSecret.start()
@@ -342,6 +432,13 @@ test('missing secret and GitHub permission, outage and rate-limit errors do not 
   fake.preflight = () => { throw new Error(secret) }
   assert.deepEqual((await fake.start()).body, { error: 'github_unavailable' })
   assert.equal(fake.dispatches().length, 0)
+
+  const missingDispatch = fixture()
+  missingDispatch.dispatch = () => new Response(secret, { status: 404 })
+  const failure = await missingDispatch.start()
+  assert.equal(failure.status, 503)
+  assert.deepEqual(failure.body, { error: 'token_invalid' })
+  assert.equal((await missingDispatch.recent()).body, null)
 })
 
 test('job failure results are cached and redirected log downloads have no authorization header', async () => {
@@ -364,11 +461,46 @@ test('job failure results are cached and redirected log downloads have no author
     assert.deepEqual(failed.body.error, error)
     const redirect = fake.calls.find(call => call.url.hostname === 'logs.example')
     assert.ok(redirect)
+    assert.equal(redirect.redirect, 'manual')
     assert.equal(redirect.headers.has('Authorization'), false)
     const calls = fake.calls.length
     assert.deepEqual((await fake.recent()).body, failed.body)
     assert.equal(fake.calls.length, calls)
   }
+})
+
+test('a missing job log ends the job and permits a new job', async () => {
+  const fake = fixture()
+  await fake.start()
+  Object.assign(fake.runs[0], {
+    status: 'completed', conclusion: 'failure', updated_at: doneAt,
+    jobs: [{ id: 998, conclusion: 'failure', steps: [prepareDone, buildDone] }],
+  })
+  fake.logResponse = () => new Response(secret, { status: 404 })
+  const failed = await fake.recent()
+  assert.equal(failed.status, 200)
+  assert.equal(failed.body.state, 'failed')
+  assert.deepEqual(failed.body.error, { code: 'failed' })
+  const calls = fake.githubCalls().length
+  assert.deepEqual((await fake.recent()).body, failed.body)
+  assert.equal(fake.githubCalls().length, calls)
+  assert.equal((await fake.start()).status, 202)
+})
+
+test('a job log rejected with 401 or 403 still returns token_invalid', async () => {
+  const fake = fixture()
+  await fake.start()
+  Object.assign(fake.runs[0], {
+    status: 'completed', conclusion: 'failure', updated_at: doneAt,
+    jobs: [{ id: 998, conclusion: 'failure', steps: [prepareDone, buildDone] }],
+  })
+  for (const status of [401, 403]) {
+    fake.logResponse = () => new Response(secret, { status })
+    const response = await fake.recent()
+    assert.equal(response.status, 503)
+    assert.deepEqual(response.body, { error: 'token_invalid' })
+  }
+  assert.equal(fake.dispatches().length, 1)
 })
 
 test('failure before any step ran yields the quota estimate and stores the upstream statuses', async () => {

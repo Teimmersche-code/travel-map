@@ -159,33 +159,37 @@ export class MapsCoordinator {
     })
   }
 
+  async finishMissingRun(record, verifyAccess) {
+    const { job, deadline } = record.latest
+    const now = this.now()
+    if (now < deadline) return job
+    // A private run's 404 can also mean that the token lost access to its repository.
+    if (verifyAccess) await this.github.workflowRuns(1)
+    job.state = 'failed'
+    job.error = { code: 'failed' }
+    job.finishedAt = new Date(now).toISOString()
+    await this.store(record)
+    return job
+  }
+
   async status(record) {
     const entry = record.latest
     const job = entry?.job ?? null
     if (!isActive(job)) return job
     const run = entry.runId ? await this.github.run(entry.runId) : await this.github.findRun(job)
-    if (!run) {
-      if (this.now() >= entry.deadline) {
-        job.state = 'failed'
-        job.error = { code: 'failed' }
-        job.finishedAt = new Date(this.now()).toISOString()
-        await this.store(record)
-      }
-      return job
-    }
-    if (!entry.runId) {
-      entry.runId = run.id
-      await this.store(record)
-    }
+    if (!run) return this.finishMissingRun(record, !!entry.runId)
     if (run.status !== 'completed' && runState(run) === 'queued') {
-      if (job.state !== 'queued') {
+      if (!entry.runId || job.state !== 'queued') {
+        entry.runId = run.id
         job.state = 'queued'
         await this.store(record)
       }
       return job
     }
 
-    const jobs = await this.github.jobs(entry.runId)
+    const jobs = await this.github.jobs(run.id)
+    if (!jobs) return this.finishMissingRun(record, true)
+    entry.runId = run.id
     const steps = jobs.flatMap(item => Array.isArray(item.steps) ? item.steps : [])
     job.step = progress(steps, job.step)
     if (run.status !== 'completed') {

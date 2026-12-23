@@ -2,6 +2,7 @@ import { authenticateMapsRequest } from './maps-auth.mjs'
 import { readMapsRequest } from './maps-request.mjs'
 
 export const isMapsRoute = path => path === '/maps/jobs' || path === '/maps/job'
+const authErrors = { 401: 'invalid_token', 403: 'forbidden', 503: 'auth_unavailable' }
 
 export async function handleMapsRequest(request, pathname, headers, env, upstream) {
   const method = pathname === '/maps/jobs' ? 'POST' : 'GET'
@@ -15,7 +16,7 @@ export async function handleMapsRequest(request, pathname, headers, env, upstrea
   const reply = (body, status) => new Response(JSON.stringify(body), { status, headers })
   if (request.method !== method) return reply({ error: 'method_denied' }, 405)
   const authStatus = await authenticateMapsRequest(request, upstream)
-  if (authStatus !== 200) return reply({ error: authStatus === 401 ? 'invalid_token' : 'forbidden' }, authStatus)
+  if (authStatus !== 200) return reply({ error: authErrors[authStatus] }, authStatus)
 
   const input = method === 'POST' ? await readMapsRequest(request) : null
   if (method === 'POST' && !input) return reply({ error: 'invalid_request' }, 400)

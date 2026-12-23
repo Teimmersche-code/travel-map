@@ -18,8 +18,11 @@ export function createMapsAuthenticator(upstream, now = Date.now) {
   let keySet
 
   async function refresh() {
-    const response = await upstream(keyUrl, { redirect: 'error', signal: AbortSignal.timeout(8000) })
-    if (!response.ok) throw new Error('Firebase signing keys unavailable')
+    const response = await upstream(keyUrl, { redirect: 'manual', signal: AbortSignal.timeout(8000) })
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      throw new Error('Firebase signing keys unavailable')
+    }
     const age = response.headers.get('Cache-Control')?.match(/(?:^|,)\s*max-age\s*=\s*(\d+)/i)
     const seconds = age ? Number(age[1]) : 0
     const elapsed = Number(response.headers.get('Age')) || 0
@@ -33,6 +36,7 @@ export function createMapsAuthenticator(upstream, now = Date.now) {
       }, false, ['verify'])
       byId.set(jwk.kid, key)
     }
+    if (!byId.size) throw new Error('Firebase signing keys unavailable')
     keySet = { expiresAt, byId }
     return keySet
   }
@@ -55,9 +59,14 @@ export function createMapsAuthenticator(upstream, now = Date.now) {
           typeof claims.sub !== 'string' || !claims.sub.trim()) return 401
 
       const cached = keySet && keySet.expiresAt > now()
-      const keys = cached ? keySet : await refresh()
-      let key = keys.byId.get(header.kid)
-      if (!key && cached) key = (await refresh()).byId.get(header.kid)
+      let key
+      try {
+        const keys = cached ? keySet : await refresh()
+        key = keys.byId.get(header.kid)
+        if (!key && cached) key = (await refresh()).byId.get(header.kid)
+      } catch {
+        return 503
+      }
       if (!key || !await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, signature,
         new TextEncoder().encode(`${headerPart}.${payloadPart}`))) return 401
 

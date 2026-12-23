@@ -26,7 +26,7 @@ export class MapsGithub {
     }
   }
 
-  async request(path, options = {}) {
+  async request(path, { allowLogRedirect = false, allowMissing = false, ...options } = {}) {
     let response
     const upstream = this.upstream
     try {
@@ -38,8 +38,8 @@ export class MapsGithub {
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError'
       throw new MapsGithubError('github_unavailable', options.method === 'POST', timeout)
     }
-    if (response.ok || (options.allowLogRedirect && response.status === 302)) return response
     const status = response.status
+    if (response.ok || (allowLogRedirect && status === 302) || (allowMissing && status === 404)) return response
     let rateLimited = status === 429 || response.headers.get('X-RateLimit-Remaining') === '0' ||
       response.headers.has('Retry-After')
     if (status === 403 && !rateLimited) {
@@ -48,14 +48,18 @@ export class MapsGithub {
     } else {
       await response.body?.cancel().catch(() => {})
     }
-    if (status === 401 || (!rateLimited && (status === 403 || status === 404))) {
+    if (status === 401 || status === 404 || (!rateLimited && status === 403)) {
       throw new MapsGithubError('token_invalid')
     }
     throw new MapsGithubError('github_unavailable', status >= 500 && options.method === 'POST')
   }
 
-  async json(path) {
-    const response = await this.request(path)
+  async json(path, options) {
+    const response = await this.request(path, options)
+    if (response.status === 404) {
+      await response.body?.cancel().catch(() => {})
+      return undefined
+    }
     try {
       return await response.json()
     } catch {
@@ -76,14 +80,19 @@ export class MapsGithub {
     return null
   }
 
+  async workflowRuns(page) {
+    const data = await this.json(`${workflow}/runs?per_page=100&page=${page}`)
+    if (!Number.isSafeInteger(data?.total_count) || !Array.isArray(data.workflow_runs) ||
+        !data.workflow_runs.every(run => githubRunId(run?.id) && typeof run.status === 'string')) {
+      throw new MapsGithubError('github_unavailable')
+    }
+    return data
+  }
+
   async activeRun() {
     // Avoid separate status filters: a run could switch statuses between those responses.
     for (let page = 1; ; page++) {
-      const data = await this.json(`${workflow}/runs?per_page=100&page=${page}`)
-      if (!Number.isSafeInteger(data?.total_count) || !Array.isArray(data.workflow_runs) ||
-          !data.workflow_runs.every(run => githubRunId(run?.id) && typeof run.status === 'string')) {
-        throw new MapsGithubError('github_unavailable')
-      }
+      const data = await this.workflowRuns(page)
       const active = data.workflow_runs.find(run => run.status !== 'completed')
       if (active) return active
       if (data.workflow_runs.length < 100 || data.total_count <= page * 100) return null
@@ -104,27 +113,32 @@ export class MapsGithub {
   }
 
   async run(runId) {
-    const data = await this.json(`/actions/runs/${runId}`)
+    const data = await this.json(`/actions/runs/${runId}`, { allowMissing: true })
+    if (data === undefined) return null
     if (data?.id !== runId || typeof data.status !== 'string') throw new MapsGithubError('github_unavailable')
     return data
   }
 
   async jobs(runId) {
-    const data = await this.json(`/actions/runs/${runId}/jobs`)
+    const data = await this.json(`/actions/runs/${runId}/jobs`, { allowMissing: true })
+    if (data === undefined) return null
     if (!Array.isArray(data?.jobs)) throw new MapsGithubError('github_unavailable')
     return data.jobs
   }
 
   async jobLog(jobId) {
-    const response = await this.request(`/actions/jobs/${jobId}/logs`, { allowLogRedirect: true })
-    if (response.status === 200) return response.text()
+    const response = await this.request(`/actions/jobs/${jobId}/logs`, {
+      allowLogRedirect: true, allowMissing: true,
+    })
+    if (response.ok) return response.text()
     const location = response.headers.get('Location')
     await response.body?.cancel().catch(() => {})
+    if (response.status === 404) return ''
     try {
       const target = new URL(location)
       if (target.protocol !== 'https:' || target.username || target.password) throw new Error('Invalid log URL')
       const upstream = this.upstream
-      const log = await upstream(target.href, { redirect: 'error', signal: AbortSignal.timeout(8000) })
+      const log = await upstream(target.href, { redirect: 'manual', signal: AbortSignal.timeout(8000) })
       if (!log.ok) throw new Error('Log unavailable')
       return await log.text()
     } catch {

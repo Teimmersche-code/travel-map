@@ -18,6 +18,8 @@
 
 打包或刪除已完成 **Save maps**，但後續部署步驟失敗時，可以直接重新部署目前的清單。
 
+請勿按 GitHub 的 **Re-run jobs**。它會沿用同一個執行編號，若地圖檔已上傳，重新執行會因檔名重複而失敗。請依下列步驟以 `publish` 重新部署，或重新送出打包請求。
+
 1. 在私人 repo `travel-map-tiles` 開啟 **Actions**，選 **Maps**，按 **Run workflow**。
 2. 分支選 `main`。在 PowerShell 執行 `[guid]::NewGuid().ToString()`，把結果填入 **id**。
 3. 在 **request** 填入 `{"kind":"publish"}`，保留 **max_bytes** 預設值，按選單內的 **Run workflow**。
@@ -41,6 +43,7 @@
 | 405 `method_denied` | 使用測試頁上的 **開始打包**、**開始刪除** 或 **更新狀態**。 |
 | 400 `invalid_request` | 檢查 JSON、地圖名稱與範圍。一次最多 10 張，每邊最多 51 km。 |
 | 409 `busy` | 等進行中的工作完成後再送出。若回應的 `job` 為 `null`，到私人 repo 的 **Actions → Maps** 查看手動執行。 |
+| 503 `auth_unavailable` | 暫時無法取得 Google 公開金鑰。請稍後再試，無需重新登入。 |
 | 503 `not_configured` | 在 Cloudflare 設定 `GITHUB_MAPS_TOKEN`。 |
 | 503 `token_invalid` | 確認鑰匙仍有效、涵蓋私人 repo，且 **Actions** 為 **Read and write**。需要時依上節更換。 |
 | 503 `github_unavailable` | 稍後先按 **更新狀態**。如果失敗發生在送出時，Worker 可能還在確認 GitHub 是否收件。 |
