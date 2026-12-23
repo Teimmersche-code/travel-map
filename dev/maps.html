@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>離線地圖打包驗收</title>
+  <link rel="stylesheet" href="./maps.css">
+</head>
+<body>
+  <main>
+    <h1>離線地圖打包驗收</h1>
+    <section aria-labelledby="auth-heading">
+      <h2 id="auth-heading">登入</h2>
+      <p id="account" role="status">正在讀取登入狀態</p>
+      <div class="actions">
+        <button type="button" id="google">使用 Google 登入</button>
+        <button type="button" id="anonymous">以匿名身分登入</button>
+        <button type="button" id="logout">登出</button>
+      </div>
+    </section>
+    <div class="requests">
+      <form id="build">
+        <label for="build-request">打包請求 JSON</label>
+        <textarea id="build-request" spellcheck="false"></textarea>
+        <button type="submit">開始打包</button>
+      </form>
+      <form id="delete">
+        <label for="delete-request">刪除請求 JSON</label>
+        <textarea id="delete-request" spellcheck="false"></textarea>
+        <button type="submit">開始刪除</button>
+      </form>
+    </div>
+    <section aria-labelledby="request-heading">
+      <h2 id="request-heading">開始請求的回應</h2>
+      <pre id="request-output" aria-live="polite">尚未送出</pre>
+    </section>
+    <section aria-labelledby="status-heading">
+      <div class="actions">
+        <h2 id="status-heading">最近的工作</h2>
+        <button type="button" id="refresh">更新狀態</button>
+      </div>
+      <pre id="status-output" aria-live="polite">尚未查詢</pre>
+    </section>
+  </main>
+  <script type="module" src="./maps.mjs"></script>
+</body>
+</html>

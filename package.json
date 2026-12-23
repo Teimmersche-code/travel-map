@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build",
+    "build": "node scripts/check-basemap.mjs && tsc --noEmit && vite build && node scripts/check-no-maps-dev.mjs",
     "test": "node --test test/*.test.mjs",
     "test:worker": "node --test worker/test/*.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-travel-map \"node --test test/rules/*.test.mjs\"",

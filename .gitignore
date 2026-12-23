@@ -168,5 +168,6 @@ service-account*.json
 *.pmtiles
 dist-tiles/
 /public/basemap/
+/.map-tiles/
 # 地圖原始資料
 *.osm.pbf
