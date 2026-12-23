@@ -1,7 +1,8 @@
 import { FirebaseError } from 'firebase/app'
 import type { User } from 'firebase/auth'
-import { getDocsFromCache, type QuerySnapshot } from 'firebase/firestore'
+import { documentId, orderBy, query, type QuerySnapshot } from 'firebase/firestore'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { watchQuery } from '../firebase/subscriptions'
 import type { Region } from '../model'
 import { memberTrips, trips } from '../trips/data'
 import { useOnline } from '../trips/online'
@@ -35,6 +36,12 @@ function countUsage(snapshot: QuerySnapshot) {
   return counts
 }
 
+function readHostUsage(uid: string) {
+  // Keep server reads off the live phone query so they cannot reuse its last snapshot.
+  const target = query(memberTrips(uid), orderBy(documentId(), 'desc'))
+  return serverDocuments(target, trips.path).then(countUsage)
+}
+
 function deleteMessage(error: unknown) {
   return error instanceof Error && !(error instanceof FirebaseError)
     ? error.message.replace(/^打包失敗/, '刪除失敗') : '刪除失敗，請稍後重試'
@@ -56,6 +63,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
   setRegions: (regions: Region[]) => void; online: boolean;
 }) {
   const [usage, setUsage] = useState<Map<string, MapUse>>()
+  const [usageUnavailable, setUsageUnavailable] = useState(false)
   const [hostError, setHostError] = useState('')
   const [status, setStatus] = useState(emptyJob)
   const [statusError, setStatusError] = useState('')
@@ -73,19 +81,22 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
     const id = ++revision.current
     const latest = await loadManifest(signal)
     if (signal.aborted || id !== revision.current) return
-    setRegions(latest.regions)
+    if (latest.fetchedAt !== null) setRegions(latest.regions)
     setHostError(latest.fresh ? '' : '無法讀取伺服器地圖清單。')
   }
 
   useEffect(() => {
     setUsage(undefined)
+    setUsageUnavailable(false)
     if (!online) return
     const controller = new AbortController()
     reading.current = controller
     void refreshManifest(controller.signal).catch(() => {})
-    void serverDocuments(memberTrips(uid), trips.path).then(countUsage).then(counts => {
+    void readHostUsage(uid).then(counts => {
       if (!controller.signal.aborted) setUsage(counts)
-    }).catch(() => {})
+    }).catch(() => {
+      if (!controller.signal.aborted) setUsageUnavailable(true)
+    })
     return () => controller.abort()
   }, [online, uid])
 
@@ -137,8 +148,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
           setRegions(latest)
           setHostError('')
           if (!latest.some(item => item.file === region.file)) return null
-          setUsage(undefined)
-          const counts = countUsage(await serverDocuments(memberTrips(uid), trips.path))
+          const counts = await readHostUsage(uid)
           signal.throwIfAborted()
           setUsage(counts)
           if (counts.get(region.file)?.active) throw new Error('這張地圖仍有未封存的行程使用，無法從主機刪除。')
@@ -167,6 +177,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
   return <GroupCard title="主機上的地圖">
     {!online ? <FinePrint>需要網路</FinePrint> : <>
       {hostError && <WarningLine>{hostError}</WarningLine>}
+      {usageUnavailable && <WarningLine>{usageError}</WarningLine>}
       {statusError && <WarningLine>{statusError}</WarningLine>}
       {regions?.length ? <ul className="map-files plain-list">{regions.map(region => {
         const count = usage && (usage.get(region.file) ?? unused)
@@ -188,7 +199,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
           {deleting && <p role="status" className="ui-fine-print">刪除中</p>}
           {error && <WarningLine>{error}</WarningLine>}
         </li>
-      })}</ul> : <FinePrint>{regions ? '主機上沒有地圖。' : '正在讀取主機上的地圖…'}</FinePrint>}
+      })}</ul> : (regions || !hostError) && <FinePrint>{regions ? '主機上沒有地圖。' : '正在讀取主機上的地圖…'}</FinePrint>}
     </>}
     {online && !busy && confirmation && <DeleteMapSheet host label={regionLabel(confirmation)} close={() => setConfirmation(undefined)}
       remove={() => remove(confirmation)} />}
@@ -222,10 +233,12 @@ export default function AccountMaps({ user, close }: { user: User; close: () => 
     }
     refresh()
     const stop = watchArchives(refresh)
-    void getDocsFromCache(memberTrips(user.uid)).then(countUsage).then(counts => {
-      if (current) setUsage(counts)
-    }).catch(() => {})
-    return () => { current = false; stop() }
+    const stopTrips = watchQuery(memberTrips(user.uid), trips.path, snapshot => {
+      try {
+        setUsage(snapshot.metadata.fromCache && snapshot.empty ? undefined : countUsage(snapshot))
+      } catch { setUsage(undefined) }
+    }, retrying => { if (retrying) setUsage(undefined) })
+    return () => { current = false; stop(); stopTrips() }
   }, [user.uid])
 
   async function remove(file: string) {

@@ -142,13 +142,24 @@ async function scenario(name, fixtures, verify) {
   if (only && !only.includes(name)) return
   const id = `pr8b-${name}`
   const state = { host: [], job: null, status: 200, manual: null, transfer: {}, archive: [], ...fixtures }
-  await seed(id, state)
-  const viewport = state.ipad ? { width: 1194, height: 834 } : { width: 390, height: 844 }
+  if (!state.noTrips) await seed(id, state)
+  const viewport = state.viewport ?? (state.ipad ? { width: 1194, height: 834 } : { width: 390, height: 844 })
+  const apple = state.ipad ? 'iPad' : state.iphone ? 'iPhone' : undefined
   const context = await browser.newContext({
     viewport, serviceWorkers: 'block', locale: 'zh-TW',
-    ...(state.ipad && { hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Safari/604.1' }),
+    ...(state.workspace && { reducedMotion: 'reduce' }),
+    ...(apple && { hasTouch: true, isMobile: true, userAgent: `Mozilla/5.0 (${apple}; CPU OS 18_0 like Mac OS X) Safari/604.1` }),
   })
-  if (state.ipad) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  if (apple) await context.addInitScript(safeTop => {
+    Object.defineProperty(navigator, 'standalone', { value: true })
+    const applyInsets = () => {
+      document.documentElement.style.setProperty('--screen-safe-top', `${safeTop}px`)
+      document.documentElement.style.setProperty('--safe-bottom', '20px')
+    }
+    if (document.documentElement) applyInsets()
+    else document.addEventListener('DOMContentLoaded', applyInsets, { once: true })
+  }, state.iphone ? 47 : 24)
+  const firestore = state.coldAccount ? Promise.withResolvers() : undefined
   const calls = { manifest: 0, status: 0, post: [], downloads: [], searches: 0, photos: [], deniedWrites: 0, unexpected: [] }
   const errors = []
   const cors = { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -167,6 +178,31 @@ async function scenario(name, fixtures, verify) {
     }
     if (space !== undefined) navigator.storage.estimate = async () => ({ quota: space, usage: 0 })
   }, { space: state.space })
+
+  if (state.delayArchives) await context.addInitScript(id => {
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function (name, ...args) {
+      const request = open.call(this, name, ...args)
+      if (name === 'travel-map-offline-v1' && location.pathname === '/') {
+        const ready = Promise.withResolvers()
+        const release = Promise.withResolvers()
+        window.archiveReadStarted = ready.promise
+        window.releaseArchiveRead = release.resolve
+        Object.defineProperty(request, 'onsuccess', { set(handler) {
+          request.addEventListener('success', event => {
+            ready.resolve()
+            void release.promise.then(() => handler.call(request, event))
+          }, { once: true })
+        } })
+      }
+      return request
+    }
+    window.tripCardHistory = []
+    new MutationObserver(() => {
+      const card = document.querySelector(`.ticket-list a[href="/trips/${id}"]`)
+      if (card) window.tripCardHistory.push([card.textContent, card.getBoundingClientRect().height])
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  }, id)
 
   await context.route('**/*', async route => {
     const request = route.request()
@@ -190,8 +226,17 @@ async function scenario(name, fixtures, verify) {
         } })
       }
     }
-    if (url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) return route.continue()
-    if (state.ipad && url.hostname === 'apis.google.com' && url.pathname === '/js/api.js') return route.abort()
+    if (url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) {
+      if (url.port === '8080' && firestore) await firestore.promise
+      if (url.port === '8080' && state.failFirestore) return route.abort('connectionfailed')
+      return route.continue()
+    }
+    // Firestore's transport probes reachability when the emulator connection fails.
+    if (url.origin === 'https://www.google.com' && url.pathname === '/images/cleardot.gif') {
+      if (state.failFirestore) return route.abort('connectionfailed')
+      return route.fulfill({ contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACwAAAAAAQABAAA=', 'base64') })
+    }
+    if ((apple || state.workspace || state.coldAccount) && url.hostname === 'apis.google.com' && url.pathname === '/js/api.js') return route.abort()
     if (state.workspace && url.hostname === 'tiles.openfreemap.org') {
       const headers = { 'access-control-allow-origin': '*' }
       if (url.pathname === '/planet') return route.fulfill({ headers, json: {
@@ -256,7 +301,7 @@ async function scenario(name, fixtures, verify) {
           name: state.reverseEnglish ?? 'Star Bay', namedetails: { 'name:zh-Hant': '星灣' }, address: { country_code: 'xx' },
         } })
       }
-      if (state.ipad && url.pathname === '/nominatim/search') {
+      if (state.workspace && url.pathname === '/nominatim/search') {
         return route.fulfill({ headers: cors, json: [
           { name: '流光塔', lat: '0.18', lon: '0.08', display_name: '虛構星灣北岸', osm_id: 11, osm_type: 'node' },
           { name: '月影亭', lat: '-0.02', lon: '0.10', display_name: '虛構星灣南岸', osm_id: 12, osm_type: 'node' },
@@ -269,7 +314,7 @@ async function scenario(name, fixtures, verify) {
   const page = await context.newPage()
   page.setDefaultTimeout(12_000)
   page.on('pageerror', error => errors.push(error.message))
-  const identity = state.guest ? companion : owner
+  const identity = state.noTrips ? await auth('accounts:signUp', { returnSecureToken: true }) : state.guest ? companion : owner
   try {
     await page.goto(origin + '/pr8b-fixture')
     await page.evaluate(async ({ apiKey, identity, providerId, archives, list, id }) => {
@@ -324,7 +369,10 @@ async function scenario(name, fixtures, verify) {
     const back = () => button('關閉準備離線').click()
     const fastClick = locator => locator.evaluate(element => { element.click(); element.click() })
     const shoot = (image, extra) => screenshot(page, image, extra)
-    if (state.account || state.list) {
+    if (state.coldAccount) {
+      await page.goto(origin + '/settings')
+      await button('離線地圖').waitFor()
+    } else if (state.account || state.list) {
       await page.goto(origin)
       await page.locator(`a[href="/trips/${id}"]`).waitFor({ state: 'attached' })
       if (state.account) {
@@ -339,11 +387,13 @@ async function scenario(name, fixtures, verify) {
       await entry.waitFor()
       assert.equal(await button('離線地圖').count(), 0)
     }
-    await verify({ page, context, state, calls, button, text, entry, open, back, fastClick, shoot, id })
+    await verify({ page, context, state, calls, button, text, entry, open, back, fastClick, shoot, id,
+      releaseFirestore: firestore?.resolve })
     assert.deepEqual(calls.unexpected, [])
     assert.deepEqual(errors, [])
     reports.push({ name, manifest: calls.manifest, status: calls.status, posts: calls.post.length, downloads: calls.downloads.length })
   } finally {
+    firestore?.resolve()
     await context.close()
   }
 }
@@ -436,6 +486,76 @@ try {
     assert.equal(calls.status, 0)
   })
 
+  const coldUsageFixture = name => {
+    const map = cloudRegion(manifestRegion(name, '月影果園', { sizeBytes: 1_000_000 }))
+    return { coldAccount: true, guest: true, regions: [map], archive: [map] }
+  }
+  await scenario('account-usage-cache-empty-offline', coldUsageFixture('offline-orchard'), async ({ button, context, page, text }) => {
+    await context.setOffline(true)
+    await button('離線地圖').click()
+    await text('約 1 MB · 無法確認使用的行程').waitFor()
+    await page.locator('summary[aria-label="月影果園手機操作"]').click()
+    await button('刪除').click()
+    await page.getByRole('dialog', { name: '刪除手機上的地圖？' }).waitFor()
+  })
+
+  await scenario('account-usage-cache-empty-then-used', coldUsageFixture('slow-orchard'), async ({ button, text, releaseFirestore }) => {
+    await button('離線地圖').click()
+    await text('約 1 MB · 無法確認使用的行程').waitFor()
+    releaseFirestore()
+    await text('約 1 MB · 1 個行程使用').waitFor()
+  })
+
+  await scenario('account-usage-server-empty', { ...coldUsageFixture('unused-orchard'), noTrips: true }, async ({ button, text, releaseFirestore }) => {
+    await button('離線地圖').click()
+    await text('約 1 MB · 無法確認使用的行程').waitFor()
+    releaseFirestore()
+    await text('約 1 MB · 沒有行程使用').waitFor()
+  })
+
+  await scenario('account-host-delete-usage-failure', { account: true, host: [firstMap, secondMap] }, async ({ page, button, state, text, calls }) => {
+    await button('離線地圖').click()
+    const bayMenu = page.locator('summary[aria-label="星灣主機操作"]')
+    const capeMenu = page.locator('summary[aria-label="雲岬主機操作"]')
+    await bayMenu.click()
+    await button('從主機刪除').click()
+    const confirm = page.getByRole('dialog', { name: '從主機刪除地圖？' }).getByRole('button', { name: '從主機刪除' })
+    state.failFirestore = true
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+    await confirm.click()
+    await page.getByRole('alert').filter({ hasText: '刪除失敗，請稍後重試' }).waitFor({ timeout: 20_000 })
+    assert.deepEqual(calls.post, [])
+    assert.equal(await bayMenu.isVisible(), true)
+    assert.equal(await capeMenu.isVisible(), true)
+    assert.equal(await text(/0 個行程使用/).count(), 2)
+
+    state.failFirestore = false
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await bayMenu.click()
+    await button('從主機刪除').click()
+    const retried = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
+    await confirm.click()
+    await (await retried).finished()
+    await text('刪除中').waitFor()
+    assert.deepEqual(calls.post, [{ kind: 'delete', names: ['star-bay'] }])
+  })
+
+  await scenario('account-host-open-usage-failure', { ...accountFixtures, coldAccount: true, failFirestore: true },
+    async ({ page, button, text, releaseFirestore }) => {
+      releaseFirestore()
+      await button('離線地圖').click()
+      await page.getByRole('alert').filter({ hasText: '無法確認哪些行程正在使用地圖，請稍後重試。' }).waitFor({ timeout: 20_000 })
+      await text('白沙丘').waitFor()
+      assert.equal(await page.locator('summary[aria-label$="主機操作"]').count(), 0)
+    })
+
+  await scenario('account-host-manifest-unavailable', { ...accountFixtures, status: 503 }, async ({ page, button, text }) => {
+    await button('離線地圖').click()
+    await page.getByRole('alert').filter({ hasText: '無法讀取伺服器地圖清單。' }).waitFor()
+    assert.equal(await text('主機上沒有地圖。').count(), 0)
+    assert.equal(await text('正在讀取主機上的地圖…').count(), 0)
+  })
+
   const newerOrchard = { ...orchard, builtAt: '2026-12-20T00:00:00Z' }
   for (const ready of [false, true]) {
     const name = ready ? 'list-update' : 'list-unprepared'
@@ -459,29 +579,82 @@ try {
     })
   }
 
-  await scenario('ipad-search-padding', { workspace: true, ipad: true }, async ({ page, button }) => {
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty('--screen-safe-top', '24px')
-      document.documentElement.style.setProperty('--safe-bottom', '20px')
-    })
-    await button('編輯行程內容').click()
-    if (await button('知道了').isVisible()) await button('知道了').click()
-    await button('新增地點').click()
-    const search = page.getByRole('searchbox')
-    await search.fill('星灣展望')
-    await search.press('Enter')
-    const all = button('看全部')
-    await all.waitFor()
-    await page.locator('.result-select').first().click()
-    await all.click()
-    await page.waitForFunction(() => {
-      const pin = document.querySelector('.search-pin')?.getBoundingClientRect()
-      const map = document.querySelector('.map')?.getBoundingClientRect()
-      return pin && map && Math.abs(pin.top + pin.height / 2 - map.top - 64) <= 2
-    })
+  await scenario('list-waits-for-archives', {
+    delayArchives: true, clock: new Date(2026, 11, 24, 12), startDate: '2027-01-28',
+    host: [orchard], regions: [cloudRegion(orchard)], archive: [cloudRegion(orchard)],
+    list: { preparation: { completedAt: 1, missingMaps: 0 } },
+  }, async ({ page, id }) => {
+    const card = page.locator(`a[href="/trips/${id}"]`)
+    const mapCount = card.locator('dl div').filter({ hasText: '離線地圖' }).locator('dd')
+    await page.evaluate(() => window.archiveReadStarted)
     await page.evaluate(() => document.fonts.ready)
-    if (capture) await page.screenshot({ path: output + 'c3-ipad-search-1194.png', animations: 'disabled' })
+    assert.equal((await mapCount.textContent()).trim(), '')
+    const valueHeight = (await mapCount.boundingBox()).height
+    await page.evaluate(() => window.releaseArchiveRead())
+    await mapCount.getByText('1/1', { exact: true }).waitFor()
+    assert.equal((await mapCount.boundingBox()).height, valueHeight)
+    const history = await page.evaluate(() => window.tripCardHistory)
+    assert.ok(history.length >= 2)
+    assert.ok(history.every(([content]) => !/還沒準備離線|無法讀取/.test(content)), JSON.stringify(history))
   })
+
+  const removedOrchard = cloudRegion({ ...orchard, name: 'removed-orchard', file: 'removed-orchard.pmtiles' })
+  for (const [name, list, guest] of [
+    ['companion', { cachedHost: [] }, true], ['owner', { cachedHost: [] }, false], ['unknown-host', {}, false],
+  ]) {
+    await scenario(`list-removed-map-${name}`, {
+      clock: new Date(2026, 11, 24, 12), startDate: '2027-01-28', regions: [removedOrchard], status: 503, guest,
+      list: { ...list, preparation: { completedAt: 1, missingMaps: 0 } },
+    }, async ({ page, id }) => {
+      const card = page.locator(`a[href="/trips/${id}"]`)
+      await card.getByText('0/1', { exact: true }).waitFor()
+      assert.equal(await card.getByText('還沒準備離線', { exact: true }).count(), name === 'unknown-host' ? 1 : 0)
+    })
+  }
+
+  for (const [name, device, contentTop, sidebar] of [
+    ['ipad-search-padding', { ipad: true }, 64, true],
+    ['ipad-portrait-map-padding', { ipad: true, viewport: { width: 820, height: 1180 } }, 64, false],
+    ['iphone-map-padding', { iphone: true }, 87, false],
+    ['desktop-map-padding', { viewport: { width: 1280, height: 800 } }, 0, true],
+  ]) {
+    const points = [{ id: 'a', lat: 0.18, lng: 0.08 }, { id: 'b', lat: -0.02, lng: 0.08 }]
+    const landscape = name === 'ipad-search-padding'
+    await scenario(name, { workspace: true, points, ...device }, async ({ page, button }) => {
+      await page.waitForFunction(({ contentTop, sidebar }) => {
+        const map = document.querySelector('.map')?.getBoundingClientRect()
+        const panel = document.querySelector('.trip-panel')?.getBoundingClientRect()
+        const header = document.querySelector('.trip-heading')?.getBoundingClientRect()
+        const marker = document.querySelector('.trip-marker-face')?.getBoundingClientRect()
+        if (!map || !panel || !header || !marker || (panel.right <= map.left + 1) !== sidebar) return false
+        const top = sidebar ? contentTop : Math.max(0, header.bottom - map.top)
+        const bottom = sidebar ? 0 : Math.max(0, map.bottom - panel.top)
+        const padding = top + Math.min(42, (map.height - top - bottom) / 4)
+        return Math.abs(marker.top + marker.height / 2 - map.top - padding) <= 2 &&
+          (!sidebar || marker.top >= contentTop)
+      }, { contentTop, sidebar })
+
+      await button('編輯行程內容').click()
+      if (await button('知道了').isVisible()) await button('知道了').click()
+      await button('新增地點').click()
+      const search = page.getByRole('searchbox')
+      await search.fill('星灣展望')
+      await search.press('Enter')
+      const all = button('看全部')
+      await all.waitFor()
+      await page.locator('.result-select').first().click()
+      await all.click()
+      await page.waitForFunction(({ padding, fadeBottom }) => {
+        const pin = document.querySelector('.search-pin')?.getBoundingClientRect()
+        const map = document.querySelector('.map')?.getBoundingClientRect()
+        return pin && map && Math.abs(pin.top + pin.height / 2 - map.top - padding) <= 2 && pin.top >= fadeBottom
+      }, { padding: landscape ? 104 : 40, fadeBottom: landscape ? contentTop : 0 })
+      if (landscape && capture) {
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: output + 'c3-ipad-search-1194.png', animations: 'disabled' })
+      }
+    })
+  }
 
   await scenario('empty-day-delete', { workspace: true, emptyDay: true }, async ({ page, button }) => {
     await button('編輯行程內容').click()

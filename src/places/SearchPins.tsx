@@ -10,7 +10,7 @@ function searchPadding(map: Map) {
   const ipad = /iPad/i.test(userAgent) || /Macintosh/i.test(userAgent) && isAppleMobile(userAgent, maxTouchPoints)
   if (!ipad || !isStandalone() || !matchMedia('(orientation: landscape)').matches) return base
   const container = map.getContainer()
-  const top = fitTopPadding(base, container.getBoundingClientRect(), measureSafeAreaBottom(container.ownerDocument))
+  const top = fitTopPadding(base, container.getBoundingClientRect(), measureSafeAreaBottom(container.ownerDocument, '--content-top'))
   return { top, bottom: base, left: base, right: base }
 }
 

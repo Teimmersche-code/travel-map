@@ -29,3 +29,22 @@ test('incomplete preparation takes priority and missing coverage only applies to
   assert.equal(offlineTripReminder(trip, today, true, ready, saved, [region]), undefined)
   assert.equal(offlineTripReminder(trip, today, true, ready, saved, []), undefined)
 })
+
+test('suppresses reminders while reading installed maps and still warns if the read fails', () => {
+  assert.equal(offlineTripReminder(trip, today, true, {}, undefined, newVersion), undefined)
+  assert.equal(offlineTripReminder(trip, today, true, ready, undefined, newVersion), undefined)
+  assert.equal(offlineTripReminder(trip, today, true, ready, null, newVersion), '還沒準備離線')
+})
+
+test('a companion can finish preparation without maps removed from the host', () => {
+  assert.equal(offlineTripReminder(trip, today, false, ready, new Map(), []), undefined)
+})
+
+test('a removed map only reminds the owner if their last check found missing coverage', () => {
+  assert.equal(offlineTripReminder(trip, today, true, ready, new Map(), []), undefined)
+  assert.equal(offlineTripReminder(trip, today, true, { ...ready, missingMaps: 1 }, new Map(), []), '還沒準備離線')
+})
+
+test('a map remains undownloaded when the host list has never been read', () => {
+  assert.equal(offlineTripReminder(trip, today, false, ready, new Map()), '還沒準備離線')
+})

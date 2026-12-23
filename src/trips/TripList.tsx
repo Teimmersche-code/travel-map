@@ -50,14 +50,15 @@ function TicketCountries({ codes }: { codes: string[] }) {
     </span>
   </span>
 }
-function offlineMapStatus(trip: TripEntry, installed: Map<string, Region> | undefined) {
+function offlineMapStatus(trip: TripEntry, installed: Map<string, Region> | null | undefined) {
   if (!trip.offlineRegions.length) return '未設定'
-  if (!installed) return '無法讀取'
+  if (installed === undefined) return '\u00a0'
+  if (installed === null) return '無法讀取'
   const downloaded = trip.offlineRegions.filter(region => installed.has(region.file)).length
   return `${downloaded}/${trip.offlineRegions.length}`
 }
 function TripCards({ rows, installed, today, uid, host }: {
-  rows: TripEntry[]; installed: Map<string, Region> | undefined; today: string; uid: string; host: Region[];
+  rows: TripEntry[]; installed: Map<string, Region> | null | undefined; today: string; uid: string; host?: Region[];
 }) {
   return <ul className="trip-list ticket-list">{rows.map(trip => {
     const inProgress = trip.status === 'active' && trip.startDate && trip.startDate <= today && today <= (trip.endDate ?? trip.startDate)
@@ -88,16 +89,20 @@ function TripCards({ rows, installed, today, uid, host }: {
 }
 function MembersTrips({ user, restoreError }: { user: User; restoreError?: string }) {
   const { rows, error } = useMemberTrips(user.uid)
-  const [installed, setInstalled] = useState<Map<string, Region>>()
-  const [host, setHost] = useState(() => savedManifest()?.regions ?? [])
+  const [installed, setInstalled] = useState<Map<string, Region> | null>()
+  const [host, setHost] = useState(() => savedManifest()?.regions)
   const online = useOnline()
   const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
   useEffect(() => {
     let current = true
-    const refresh = () => { void listStored().then(items => {
-      if (current) setInstalled(new Map(items.map(({ region }) => [region.file, region])))
-    }, () => { if (current) setInstalled(undefined) }) }
+    let revision = 0
+    const refresh = () => {
+      const id = ++revision
+      void listStored().then(items => {
+        if (current && id === revision) setInstalled(new Map(items.map(({ region }) => [region.file, region])))
+      }, () => { if (current && id === revision) setInstalled(null) })
+    }
     refresh()
     const stop = watchArchives(refresh)
     return () => { current = false; stop() }
@@ -106,7 +111,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
     if (!navigator.onLine) return
     const controller = new AbortController()
     void loadManifest(controller.signal).then(manifest => {
-      if (!controller.signal.aborted) setHost(manifest.regions)
+      if (!controller.signal.aborted && manifest.fetchedAt !== null) setHost(manifest.regions)
     }).catch(() => {})
     return () => controller.abort()
   }, [])
