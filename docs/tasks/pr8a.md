@@ -57,11 +57,14 @@
 
 `checkout`、`setup-*` 等步驟名稱自訂。刪除與 publish 跳過中間不需要的步驟。
 
-### A2. 驗證（與 Worker 相同，兩邊都做）
+### A2. 驗證
+格式（`name`、`label`、`bbox`、張數、名稱不重複）由 Worker 與 workflow **兩邊都驗證**；名稱衝突只由 workflow 的 `Prepare` 判定，Worker 不讀 manifest，只把結果放進工作狀態的 `error`。
 - `name`：`^[a-z0-9]+(-[a-z0-9]+)*$`，最長 40 字元；`label`：去頭尾空白後 1–40 字，不含控制字元。
 - `bbox`：4 個有限數字，西 < 東、南 < 北，經度 ±180、緯度 ±85.05；東西與南北邊長各不超過 **51 km**（SPEC「約 50 km」加換算誤差）。
 - 一次 1–10 張，名稱不重複。
-- **名稱衝突**：讀地圖網站現行 `manifest.json`。同名且 `bbox` 相同 → 重新打包、取代；同名但 `bbox` 不同 → 失敗 `name_conflict`，避免蓋掉另一張地圖。刪除清單中沒有的名稱視為已刪除，不算錯（照樣記入 A5 的 `deleted` 並重新部署）。
+- **名稱衝突**：讀地圖網站現行 `manifest.json`。同名且 `bbox` 相同 → 重新打包、取代；同名但 `bbox` 不同 → 失敗 `name_conflict`，避免蓋掉另一張地圖。
+  - **只比對網站 manifest，不比對 `state` 的 `maps`**：已存檔但部署失敗、從未上過網站的地圖，允許同名不同範圍的新打包直接取代（舊附件照 A5 清理）。原因：App 只看得到網站上的地圖，檔名由 App 產生、擁有者不能改（SPEC §7.7）；若這時也擋，擁有者加了地點、範圍改變後重試，會一直失敗又找不到原因。被取代的地圖沒有人用過，也已回報打包失敗，不算遺失。
+- **刪除**清單中沒有的名稱視為已刪除，不算錯（照樣記入 A5 的 `deleted` 並重新部署）。
 
 ### A3. 自動挑 Geofabrik 區域（SPEC §9.1 步驟 3-1）
 資料：`https://download.geofabrik.de/index-v1.json`（多邊形即該檔實際裁切範圍）。
@@ -104,7 +107,7 @@ Planetiler 的 1.4 GB 固定資料（海岸線、自然地理）**存在 Release
 另做手動 workflow `compare.yml`：同一範圍以「先裁切」與「不裁切」各打包一次，用 `compare.py` 比對，不存檔、不部署。範圍用斯普利特（海岸線與島嶼多，只需克羅埃西亞一個區域）。
 
 ### 階段 A 測試
-`node --test`，並在 push 到 `pr8a` 時於 Actions 執行（只跑單元測試，省分鐘數）。至少涵蓋：請求驗證、名稱衝突、挑區域、20 km 換算（赤道、北緯 47 度、北緯 65 度、南半球）、清單新增／取代／刪除、部署防呆、manifest 欄位。部署防呆至少含：
+`node --test`，並在 push 到 `pr8a` 時於 Actions 執行（只跑單元測試，省分鐘數）。至少涵蓋：請求驗證、名稱衝突、挑區域、20 km 換算（赤道、北緯 47 度、北緯 65 度、南半球）、清單新增／取代／刪除、已存檔但未上網站的地圖以同名不同範圍重新打包（放行並取代）、部署防呆、manifest 欄位。部署防呆至少含：
 - 刪除已存檔但部署失敗後，執行 `publish`、打包另一張、刪除另一張，都放行，且新 manifest 沒有已刪除的地圖。
 - 連續刪除兩張都部署失敗後，`publish` 放行。
 - 重新打包已刪除的名稱後，該名稱移出 `deleted`；之後它若從 `maps` 意外消失，擋下。
@@ -133,7 +136,7 @@ Planetiler 的 1.4 GB 固定資料（海岸線、自然地理）**存在 Release
   "step": { "key": "download", "index": 2, "count": 5 },
   "error": null }
 ```
-`step` 由 A1 的步驟名稱對應（`prepare`、`download`、`build`、`save`、`publish`）。失敗時 `error` 例：`{ "code": "too_large", "name": "…", "sizeBytes": 123 }`。
+刪除工作的 `maps` 格式相同，請求沒有 `label`，所以 `label` 填 `name`（中文名由 8b 的 App 以網站 manifest 對照顯示）。`step` 由 A1 的步驟名稱對應（`prepare`、`download`、`build`、`save`、`publish`）。失敗時 `error` 例：`{ "code": "too_large", "name": "…", "sizeBytes": 123 }`。
 
 ### B2. 身分驗證（§6.1）
 `Authorization: Bearer <Firebase ID token>`，以 WebCrypto 驗證，不加套件：
