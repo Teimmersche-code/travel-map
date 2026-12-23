@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 8a（離線地圖：打包後台）完成**：PR #14（`pr8-offline-maps` → `main`）2026-12-23 驗收 8 項全部通過，由 Claude 以 GitHub API 合併（擁有者同意）；私人 repo PR #1 已合併（`8ae0532`）。Worker 程式版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`（之後擁有者在主控台加入 secret `GITHUB_MAPS_TOKEN`，版本編號會不同，程式相同）；App 網站、Rules 未部署，App 仍讀 `/tiles/`。**目前階段：PR 8b（離線地圖：App 畫面）任務檔 `docs/tasks/pr8b.md` 完成**（2026-12-23）；**階段 A 完成並審查**（Codex `21d60df`）：地圖判斷規則、Worker、換鍵、下載主流程通過，4 項小修 🔧（`docs/tasks/pr8b-fix1.md`）併入階段 B 開頭一起做。**目前：Codex 修正 1＋階段 B。**
+**PR 8a（離線地圖：打包後台）完成**：PR #14（`pr8-offline-maps` → `main`）2026-12-23 驗收 8 項全部通過，由 Claude 以 GitHub API 合併（擁有者同意）；私人 repo PR #1 已合併（`8ae0532`）。Worker 程式版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`（之後擁有者在主控台加入 secret `GITHUB_MAPS_TOKEN`，版本編號會不同，程式相同）；App 網站、Rules 未部署，App 仍讀 `/tiles/`。**目前階段：PR 8b（離線地圖：App 畫面）任務檔 `docs/tasks/pr8b.md` 完成**（2026-12-23）；**階段 A 完成並審查**（Codex `21d60df`）：地圖判斷規則、Worker、換鍵、下載主流程通過，4 項小修 🔧（`docs/tasks/pr8b-fix1.md`）併入階段 B 開頭一起做。修正 1 完成並複查通過（`2eb7cd2`）。**目前：Codex 階段 B（含 B0 Worker 補充）。**
 
 （以下為合併前的紀錄）**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23）；**階段 A、B 完成並審查**：私人 repo 通過，公開 repo Worker 3 項 🔧 已修正並複查通過（`a95a086`）；**階段 C 完成並經 Claude 核對通過**（Codex `3cd6f4e`，Worker 版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`）；**驗收 8 項全部通過**（2026-12-23，Claude）；下一步擁有者同意後合併 PR #14，並設定地圖網站版本保留數。
 
@@ -20,7 +20,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 8b 修正 1＋階段 B（Codex）**：擁有者把指令貼給 Codex。先依 `docs/tasks/pr8b-fix1.md` 修 4 項並單獨 commit，接著做 `docs/tasks/pr8b.md` 階段 B（準備離線頁、行程設定），完成後停下回報「PR 8b 階段 B 完成」，Claude 一併複查修正 1 與審查階段 B。之後階段 C（帳號設定、卡片、小修、手冊、開 PR）→ 部署 Worker 與 App 網站（擁有者核准）→ Claude 電腦先驗 → 擁有者 iPhone 驗收 → 合併。新對話「接續：PR 8b 階段 B 審查。」
+**PR 8b 階段 B（Codex）**：修正 1 已完成並複查通過（`2eb7cd2`，4 項都不再重現；App 195／195、Worker 41／41、瀏覽器儲存測試通過）。Codex 開工前回報 Worker 查狀態時看不到手動觸發的工作，已在 `docs/tasks/pr8b.md` 補 B0（SPEC 不改）。擁有者把指令貼給 Codex：先做 B0 並單獨 commit，再做 B1–B3，完成後停下回報「PR 8b 階段 B 完成」，Claude 審查。之後階段 C（帳號設定、卡片、小修、手冊、開 PR）→ 部署 Worker 與 App 網站（擁有者核准）→ Claude 電腦先驗 → 擁有者 iPhone 驗收 → 合併。新對話「接續：PR 8b 階段 B 審查。」
 
 **階段 A 審查結果**（2026-12-23，Claude，`21d60df`）：
 - ✅ 重跑 App 194／194、Worker 41／41、型別檢查與 Vite 打包通過；瀏覽器儲存測試在 Linux Chrome 也通過。Claude 環境沒有字型檔與 Firebase 工具，完整的 `npm run build` 與 Rules 測試沒有重跑，以 Codex 結果為準（本次未改 Rules）。
@@ -147,7 +147,7 @@
 | 7a | 多行程與資料管理 | **PR #12 已部署**（Hosting `03e71d96b3c493b6`）；程式審查與修正 1（決策 BG）通過；**已合併**（PR #12，2026-12-05）；修正 1（決策 BG）、修正 2（清除快取提示）；電腦 6 步、iPhone 5 步全部通過（正式站 `f00ba3f529c3e33e`） |
 | 7b | 版面整理（依 `docs/design.md`，SPEC v5.3 起，完成時為 v8.8） | **已合併**（PR #13，2026-12-23）；A–G、修正 1–5 完成；電腦 9 步、iPhone／iPad 實機、修正 5 五項驗收全部通過（正式站 `c2a8d4b9028fc349`） |
 | 8a | 離線地圖：打包後台（SPEC §6.1、§7.4、§9.1，決策 BZ、CX–DA） | **已合併**（PR #14，2026-12-23）；驗收 8 項全部通過 |
-| 8b | 離線地圖：App 畫面（SPEC §7.7、§8，決策 BZ、DA）＋PR 7b 兩項小修 | 階段 A 完成並審查（`21d60df`），修正 1（4 項小修）與階段 B 進行中（分支 `pr8b-offline-ui`） |
+| 8b | 離線地圖：App 畫面（SPEC §7.7、§8，決策 BZ、DA）＋PR 7b 兩項小修 | 階段 A 完成並審查（`21d60df`），修正 1 複查通過（`2eb7cd2`），階段 B 進行中（分支 `pr8b-offline-ui`） |
 
 ### PR 7b 驗收進度（2026-12-06 起，正式站 `8fb0336e452f8501`）
 | # | 項目 | 狀態 |
@@ -1276,3 +1276,4 @@ const firebaseConfig = {
 | 2026-12-23 | PR 8b 任務檔準備 | 讀完 SPEC、design 與現有離線程式，三題逐一定案（地圖太大、額度用完、下載時保持螢幕亮著），SPEC v9.3（DB–DE）與 design 更新。另提 8 項補充細節，擁有者全部同意，SPEC v9.4（DF）；切分規則以 3,000 組隨機地點驗證。任務檔 `docs/tasks/pr8b.md` 完成（A 資料與規則、B 準備離線頁、C 帳號設定與收尾）。查證：地點取名需要的 reverse 參數 Worker 已允許，不需為此改 Worker。本對話收尾。下一步：Codex 階段 A |
 | 2026-12-23 | PR 8b 階段 A 開工前更正 | Codex 停下回報 2 點（切分後併組、超出製圖範圍的地點），SPEC v9.5 與任務檔 A3 補齊。下一步：Codex 繼續階段 A |
 | 2026-12-23 | PR 8b 階段 A 審查 | Codex 階段 A 完成（`21d60df`）。Claude 重跑測試並另做隨機案例與瀏覽器模擬，主要規則全部通過；找到 4 項小修，任務檔 `pr8b-fix1.md`，為省一次往返，併入階段 B 開頭做、單獨 commit。另記 3 點階段 B 接線注意事項。本對話收尾。下一步：Codex 修正 1＋階段 B |
+| 2026-12-23 | PR 8b 修正 1 複查、階段 B 開工前更正 | 修正 1（`2eb7cd2`）4 項複查通過。Codex 停下回報：`GET /maps/job` 看不到不是由 App 觸發的工作，畫面無法標「處理中」。SPEC 已有此要求、不改，任務檔補 B0：Worker 查狀態改回 `{ job, state }`，與 409 一致。下一步：Codex 階段 B |
