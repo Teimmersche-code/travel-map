@@ -15,7 +15,7 @@ import { activeMapJob, failedMapBounds, jobForTrip, mapJobMessage, rememberTooLa
 import { allocateMapNames } from './map-names'
 import { missingMapPlaces, planOfflineMaps, type MapGroup } from './map-plan'
 import type { PlanningData } from './prepare-data'
-import { buildProgress, isOldMap, isSubmittedJob, tripMapRows } from './prepare-state'
+import { buildProgress, failedTripBuild, isOldMap, isSubmittedJob, jobClockTolerance, tripMapRows } from './prepare-state'
 import { savePreparation } from './preparation-record'
 import { mapFileName, normalizeRegions, regionLimit, validMapLabel } from './regions'
 import { downloadMaps, installedRegions, listStored, todayUsage, watchArchives, type DownloadProgress } from './storage'
@@ -27,7 +27,7 @@ const groupKey = (group: MapGroup) => group.bbox.join(',')
 const message = (error: unknown, otherwise: string) =>
   error instanceof Error && !(error instanceof FirebaseError) ? error.message : otherwise
 type Titles = Awaited<ReturnType<NonNullable<ReturnType<typeof mapActions>>['titles']>>
-type BuildIntent = { rebuild: string[] }
+type BuildIntent = { rebuild: string[]; previousId?: string | null }
 type DownloadFailure = { file?: string; message: string; remaining: Region[] }
 
 export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<PlanningData>, online: boolean) {
@@ -60,7 +60,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   const active = useRef<AbortController>(null)
   const reading = useRef<AbortController>(null)
   const stopWatch = useRef<() => void>(null)
-  const seenJob = useRef<JobStatus>(noJob)
+  const seenJob = useRef<JobStatus | undefined>(undefined)
   const checkedSince = useRef(Date.now())
   const phoneRevision = useRef(0)
   const hostRevision = useRef(0)
@@ -126,11 +126,24 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     setJobStatus(value)
     setJobError('')
     const job = value.job
+    const running = activeMapJob(value.state)
+    const belongs = jobForTrip(value, regions ?? [], plan?.missing ?? []) === 'trip'
+    setBuildError(failure => {
+      if (!failure || (job && job.id === failure.previousId)) return failure
+      if (failure.rebuild.length) {
+        const related = job?.kind === 'build' && job.maps.some(map =>
+          failure.rebuild.some(file => mapFileName(file) === map.name))
+        return running || related ? undefined : failure
+      }
+      return belongs && (running || job?.state === 'succeeded') ? undefined : failure
+    })
     if (!job) return
     setObservedProgress(previous => buildProgress(job, previous))
     if (job.state === 'succeeded') {
       setLastSuccess(job)
-      if (prior.job?.id !== job.id ? Date.parse(job.finishedAt ?? '') >= checkedSince.current : activeMapJob(prior.state)) {
+      if (prior?.job?.id !== job.id
+        ? Date.parse(job.finishedAt ?? '') >= checkedSince.current - jobClockTolerance
+        : activeMapJob(prior.state)) {
         const signal = reading.current?.signal
         if (signal && !signal.aborted) void refreshHost(signal).catch(() => {})
       }
@@ -154,21 +167,34 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   const building = activeMapJob(jobStatus.state) && disposition === 'trip'
   const foreignJob = activeMapJob(jobStatus.state) && disposition !== 'trip'
   const activeBuild = building ? job : null
-  const failedJob = disposition === 'trip' && job?.state === 'failed' ? job : null
-  const rebuildFiles = (failedJob?.maps ?? []).flatMap(map =>
-    regions?.filter(item => mapFileName(item.file) === map.name).map(item => item.file) ?? [])
-  const failedRebuild = !!rebuildFiles.length
-  const stopRetrying = failedRebuild && failedJob?.error?.code === 'too_large'
-  const recap = buildError?.message || (failedJob && mapJobMessage(failedJob.error ?? { code: 'failed' }, undefined, failedRebuild)) || ''
   const groups = plan?.groups ?? []
   const available = plan?.selected ?? []
   const groupKeys = groups.map(groupKey).join('|')
+  const failedJob = useMemo(() => failedTripBuild(jobStatus, regions ?? [], host,
+    plan?.groups.flatMap(group => group.places) ?? []) ?? null, [jobStatus, regions, host, plan])
+  const rebuildWarnings = new Map<string, string>()
+  if (editable && job?.kind === 'build' && job.state === 'failed') {
+    const names = new Set(job.maps.map(map => map.name))
+    for (const row of rows) {
+      const name = mapFileName(row.region.file)
+      if (!name || !names.has(name) || !host.regions.some(region => region.name === name)) continue
+      const reason = job.error?.name && job.error.name !== name ? undefined : job.error
+      rebuildWarnings.set(row.region.file, mapJobMessage(reason ?? { code: 'failed' }, undefined, true))
+    }
+  }
+  if (buildError) for (const file of buildError.rebuild) rebuildWarnings.set(file, buildError.message)
+  const recap = (buildError && !buildError.rebuild.length && (!plan || groups.length) ? buildError.message : '') ||
+    (failedJob && mapJobMessage(failedJob.error ?? { code: 'failed' })) || ''
+
+  useEffect(() => {
+    if (plan && !plan.groups.length && buildError && !buildError.rebuild.length) setBuildError(undefined)
+  }, [plan, buildError])
 
   useEffect(() => {
     if (!failedJob || host.fetchedAt === null) return
-    const bounds = rememberTooLarge(failedJob, [...host.regions, ...(regions ?? [])])
+    const bounds = rememberTooLarge(failedJob, host.regions)
     if (bounds) setTooLarge(previous => previous.some(item => item.join() === bounds.join()) ? previous : [...previous, bounds])
-  }, [failedJob, host, regions])
+  }, [failedJob, host])
 
   useEffect(() => {
     if (!plan || !online || !host.fresh || checkingHost) return
@@ -177,16 +203,16 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
 
   const resolveTitles = useEffectEvent(async (signal: AbortSignal) => {
     if (!client) return
-    const missing = groups.filter(group => !titles[groupKey(group)])
+    const missing = online ? groups.filter(group => !titles[groupKey(group)]) : groups
     if (!missing.length) return
-    const values = await client.titles(missing, signal)
+    const values = await client.titles(missing, signal, online)
     if (!signal.aborted) setTitles(previous => ({
       ...previous, ...Object.fromEntries(missing.map((group, index) => [groupKey(group), values[index]])),
     }))
   })
   useEffect(() => {
     const controller = new AbortController()
-    if (online && operation !== 'build') void resolveTitles(controller.signal).catch(() => {})
+    if (operation !== 'build') void resolveTitles(controller.signal).catch(() => {})
     return () => controller.abort()
   }, [groupKeys, online, client, operation === 'build'])
 
@@ -227,9 +253,10 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
 
   function build(rebuild: string[] = []) {
     if (!client || (rebuild.length ? buildDisabled : groupBuildDisabled) || host.fetchedAt === null || !regions) return
-    const wanted = { rebuild }
+    const previous = seenJob.current
+    const wanted = { rebuild, previousId: previous ? previous.job?.id ?? null : undefined }
     void perform('build', async signal => {
-      let sent: { request: MapRequest; at: number } | undefined
+      let sent: { request: MapRequest; sentAt: number; previousId?: string | null } | undefined
       stopWatch.current?.()
       setBuildError(undefined)
       let following: JobStatus | undefined
@@ -259,18 +286,18 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
               .map(({ name, label, bbox }) => ({ name, label, bbox }))
           }
           const request = { kind: 'build', maps } as const
-          sent = { request, at: Date.now() }
+          sent = { request, sentAt: Date.now(), previousId: wanted.previousId }
           return request
         }, signal)
         if (!result) return
-        if (result.outcome === 'uncertain' && (!sent || !isSubmittedJob(result, sent.request, sent.at))) {
+        if (result.outcome === 'uncertain' && (!sent || !isSubmittedJob(result, sent.request, sent))) {
           throw new Error(mapJobMessage({ code: 'network' }))
         }
         following = result
         acceptStatus(result)
       } finally {
         if (!signal.aborted && navigator.onLine) {
-          setMonitor({ initial: following ?? seenJob.current })
+          setMonitor({ initial: following ?? seenJob.current ?? noJob })
         }
       }
     }, text => setBuildError({ ...wanted, message: text }))
@@ -282,7 +309,11 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     setDownloadFailure(undefined)
     let last: DownloadProgress | undefined
     try {
-      await downloadMaps(list, signal, value => { last = value; setProgress(value) }, !owner)
+      await downloadMaps(list, signal, value => { last = value; setProgress(value) }, !owner, latest => {
+        ++hostRevision.current
+        setManifest(latest)
+        setCheckingHost(false)
+      })
     } catch (reason) {
       if (!signal.aborted) {
         setDownloadFailure({
@@ -325,14 +356,14 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     host.regions.some(item => item.file === row.region.file)).map(row => row.region) : []
   const unfinished = downloadFailure?.remaining.flatMap(item => {
     const row = rows.find(row => row.region.file === item.file)
-    return row && (!row.saved || row.update) ? [row.region] : []
+    return row && !row.removed && (!row.saved || row.update) ? [row.region] : []
   }) ?? []
 
   return {
     editable, authorized: !!client, regions, host, rows, installed, storageError, used, space, checkingHost, jobError,
     error, checkingJob, plan, groups, available, building, activeBuild, lastSuccess, progress: observedProgress?.value ?? 0,
-    recap, retryBuild: !!recap && !stopRetrying && !building && (!!groups.length || failedRebuild || !!buildError?.rebuild.length),
-    rebuildFiles: buildError?.rebuild ?? rebuildFiles, buildDisabled, groupBuildDisabled, operation, waiting, downloadProgress: progress,
+    recap, retryBuild: !!recap && !building && !!groups.length, rebuildWarnings,
+    buildDisabled, groupBuildDisabled, operation, waiting, downloadProgress: progress,
     newDownloads, updates, old, unfinished, downloadFailure, named: namedGroups(groups), manifestError,
     companionMissing: !owner && trip.status === 'active' && planning.places && regions
       ? missingMapPlaces(planning.places, regions, host.fetchedAt === null ? regions : host.regions).length : 0,

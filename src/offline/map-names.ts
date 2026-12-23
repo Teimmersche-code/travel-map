@@ -57,7 +57,7 @@ let reverseQueue = Promise.resolve()
 
 export async function resolveMapTitles(groups: readonly MapGroup[], signal: AbortSignal,
   { online = navigator.onLine, request = fetch, pause = wait } = {}) {
-  const result: MapTitle[] = []
+  const result: (MapTitle | undefined)[] = []
   for (const group of groups) {
     signal.throwIfAborted()
     const { lat, lng } = mapNamingPoint(group)
@@ -66,7 +66,7 @@ export async function resolveMapTitles(groups: readonly MapGroup[], signal: Abor
     })
     const key = params.toString()
     const cached = readTitle(key)
-    if (cached || !online) { result.push(cached ?? fallback); continue }
+    if (cached || !online) { result.push(cached); continue }
     const next = reverseQueue.then(async () => {
       signal.throwIfAborted()
       const cached = readTitle(key)

@@ -1,6 +1,7 @@
 import type { Region } from '../model/index.ts'
 import { deletedFromHost, hasUpdate, type Manifest } from './catalog.ts'
-import type { JobStatus, MapJob, MapRequest } from './map-jobs.ts'
+import { jobForTrip, type JobStatus, type MapJob, type MapRequest } from './map-jobs.ts'
+import type { MapPlace } from './map-plan.ts'
 import { regionLabel } from './regions.ts'
 
 export function tripMapRows(trip: readonly Region[], manifest: Manifest, installed: readonly Region[]) {
@@ -17,18 +18,34 @@ export function tripMapRows(trip: readonly Region[], manifest: Manifest, install
   })
 }
 
-export function prepareAction({ retryBuild, build, join, retryDownload, download, update, building, ready }: {
-  retryBuild: boolean; build: number; join: number; retryDownload: number; download: number;
-  update: number; building: boolean; ready: boolean;
+type DownloadActions = { retryDownload: number; download: number; update: number }
+
+function downloadAction({ retryDownload, download, update }: DownloadActions) {
+  if (retryDownload) return 'retryDownload'
+  if (download) return 'download'
+  if (update) return 'update'
+}
+
+export function prepareAction({ retryBuild, build, join, building, ready, ...downloads }: DownloadActions & {
+  retryBuild: boolean; build: number; join: number; building: boolean; ready: boolean;
 }) {
   if (retryBuild) return 'retryBuild'
   if (build && !building) return 'build'
   if (join && !building) return 'join'
-  if (retryDownload) return 'retryDownload'
-  if (download) return 'download'
-  if (update) return 'update'
-  if (building) return
-  if (ready) return 'done'
+  return downloadAction(downloads) ?? (!building && ready ? 'done' : undefined)
+}
+
+export function prepareSecondaryAction({ join, ...downloads }: DownloadActions & { join: number }) {
+  return join ? 'join' : downloadAction(downloads)
+}
+
+export function failedTripBuild(status: JobStatus, trip: readonly Region[], host: Manifest, missing: readonly MapPlace[]) {
+  const { job } = status
+  if (job?.kind !== 'build' || job.state !== 'failed' || host.fetchedAt === null) return
+  const existing = new Set(host.regions.map(region => region.name))
+  const maps = job.maps.filter(map => !existing.has(map.name))
+  const build = { ...job, maps }
+  if (jobForTrip({ ...status, job: build }, trip, missing) === 'trip') return build
 }
 
 export function settingsReminder({ failed, building, missing, download, update }: {
@@ -41,9 +58,17 @@ export function settingsReminder({ failed, building, missing, download, update }
   if (update) return { label: `${update} 張地圖有新版本` }
 }
 
-export function isSubmittedJob(result: JobStatus, request: MapRequest, sentAt: number) {
+export const jobClockTolerance = 120_000
+
+export function isSubmittedJob(result: JobStatus, request: MapRequest, { sentAt, previousId }: {
+  sentAt: number; previousId?: string | null;
+}) {
   const { job } = result
-  if (!job || job.kind !== request.kind || !(Date.parse(job.requestedAt) >= sentAt)) return false
+  if (!job || job.kind !== request.kind) return false
+  const isNew = previousId === undefined
+    ? Math.abs(Date.parse(job.requestedAt) - sentAt) <= jobClockTolerance
+    : job.id !== previousId
+  if (!isNew) return false
   if (request.kind === 'delete') {
     return request.names.length === job.maps.length && request.names.every(name => job.maps.some(map => map.name === name))
   }

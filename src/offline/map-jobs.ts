@@ -39,7 +39,8 @@ export function mapJobMessage(error: JobError, status?: number, rebuilding = fal
     case 'network':
     case 'timeout': return '暫時連不上打包服務，請稍後重試'
   }
-  return status === 503 ? '暫時連不上打包服務，請稍後重試' : '打包失敗，請稍後重試'
+  if (status === 503) return '暫時連不上打包服務，請稍後重試'
+  return rebuilding ? '重新打包失敗，舊地圖仍可使用' : '打包失敗，請稍後重試'
 }
 
 const errorCodes = new Set(['minutes_exhausted', 'token_invalid', 'not_configured', 'too_large', 'network', 'timeout',
@@ -129,10 +130,10 @@ export function mapJobClient(getToken: Token, {
     return { job, state: job?.state ?? null }
   }
 
-  function failure(status: number, body: { error?: unknown }) {
+  function failure(status: number, body: { error?: unknown }, rebuilding = false) {
     const error = { code: typeof body?.error === 'string' ? body.error : 'unknown' }
     report(diagnostic(error, status))
-    return new Error(mapJobMessage(error, status))
+    return new Error(mapJobMessage(error, status, rebuilding))
   }
 
   async function status(signal?: AbortSignal) {
@@ -156,7 +157,8 @@ export function mapJobClient(getToken: Token, {
       if (result.status === 409 && result.body?.error === 'busy') {
         return { outcome: 'busy', ...observed(result.body.job), state: result.body.state }
       }
-      const error = failure(result.status, result.body)
+      const rebuilding = input.kind === 'build' && input.maps.every(map => host.some(region => region.name === map.name))
+      const error = failure(result.status, result.body, rebuilding)
       if (result.status !== 0 || result.unsent) throw error
       const latest = await status(signal).catch(() => { signal?.throwIfAborted(); throw error })
       return { outcome: 'uncertain', ...latest }

@@ -12,6 +12,7 @@ export function mapActions(user: User) {
       report: ({ code, sizeBytes, status }) => recordEvent(`離線地圖 ${code}${status === undefined ? '' : ' · HTTP ' + status}` +
         (sizeBytes === undefined ? '' : ` · ${sizeBytes} bytes`)),
     }),
-    titles: (groups: readonly MapGroup[], signal: AbortSignal) => resolveMapTitles(groups, signal),
+    titles: (groups: readonly MapGroup[], signal: AbortSignal, online = navigator.onLine) =>
+      resolveMapTitles(groups, signal, { online }),
   }
 }

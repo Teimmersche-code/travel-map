@@ -29,8 +29,9 @@ const manifestRegion = (name, label, overrides = {}) => ({
 const cloudRegion = region => ({ ...region, file: mapOrigin + '/' + region.file })
 const firstMap = manifestRegion('star-bay', '星灣')
 const secondMap = manifestRegion('cloud-cape', '雲岬', { sizeBytes: 2_100_000 })
+let nextJob = 0
 const mapJob = (maps, state, error = null, step = 'prepare') => ({
-  id: 'fixture-' + maps[0].name, kind: 'build', maps, state, error,
+  id: 'fixture-' + ++nextJob, kind: 'build', maps, state, error,
   requestedAt: new Date().toISOString(), finishedAt: ['succeeded', 'failed'].includes(state) ? new Date().toISOString() : null,
   step: { key: step, index: step === 'download' ? 2 : 1, count: 5 },
 })
@@ -93,7 +94,7 @@ async function serverRegions(id) {
 }
 
 async function screenshot(page, name, extra = false) {
-  const sizes = extra ? [390, 320, 1280] : [390]
+  const sizes = Array.isArray(extra) ? extra : extra ? [390, 320, 1280] : [390]
   for (const width of sizes) {
     const height = width === 320 ? 667 : 844
     await page.setViewportSize({ width, height })
@@ -111,6 +112,18 @@ async function screenshot(page, name, extra = false) {
       return { clipped, collisions }
     })
     assert.deepEqual(layout, { clipped: [], collisions: [] }, `${name} at ${width}px`)
+    if (name === '01-settings-reminder') {
+      const row = await page.locator('.prepare-settings-row').evaluate(element => {
+        const [label, reminder, chevron] = [...element.children].map(node => node.getBoundingClientRect())
+        const center = box => (box.top + box.bottom) / 2
+        return {
+          height: element.clientHeight,
+          aligned: Math.abs(center(label) - center(reminder)) <= 1 && Math.abs(center(label) - center(chevron)) <= 1,
+          ordered: label.right <= reminder.left && reminder.right < chevron.left,
+        }
+      })
+      assert.ok(row.height >= 44 && row.aligned && row.ordered, `Setting alignment at ${width}px: ${JSON.stringify(row)}`)
+    }
     const fullHeight = await page.locator('.settings-sheet').evaluate(sheet => sheet.scrollHeight)
     if (fullHeight > height) await page.setViewportSize({ width, height: fullHeight })
     await page.locator('.settings-sheet').evaluate(sheet => { sheet.scrollTop = 0 })
@@ -174,14 +187,14 @@ async function scenario(name, fixtures, verify) {
     if (url.origin === mapOrigin) {
       const file = url.pathname.slice(1)
       calls.downloads.push([file, url.searchParams.get('builtAt')])
+      const failure = state.transfer[file]
+      if (typeof failure === 'number') return route.fulfill({ status: failure, headers: cors })
       const region = state.host.find(item => item.file === file)
       assert.ok(region, `Unexpected map request ${file}`)
-      const failure = state.transfer[file]
       if (failure === 'hold') {
         await state.release
         return route.abort()
       }
-      if (typeof failure === 'number') return route.fulfill({ status: failure, headers: cors })
       return route.fulfill({ headers: { ...cors, 'access-control-expose-headers': 'x-fixture-transfer',
         ...(failure === 'interrupt' && { 'x-fixture-transfer': 'interrupt' }) },
       body: Buffer.alloc(failure === 'interrupt' ? 1 : region.sizeBytes) })
@@ -200,7 +213,13 @@ async function scenario(name, fixtures, verify) {
         assert.match(request.headers().authorization, /^Bearer .+/)
         const requestBody = request.postDataJSON()
         calls.post.push(requestBody)
-        if (state.abortSubmit) return route.abort('connectionfailed')
+        if (state.abortSubmit) {
+          if (state.acceptOnAbortOffset !== undefined) {
+            state.job = { ...mapJob(requestBody.maps, 'running', null, 'download'),
+              requestedAt: new Date(Date.now() + state.acceptOnAbortOffset).toISOString() }
+          }
+          return route.abort('connectionfailed')
+        }
         if (state.postError) return route.fulfill({ headers: cors, ...state.postError })
         state.job = mapJob(requestBody.maps, 'queued')
         return route.fulfill({ status: 202, headers: cors, json: state.job })
@@ -209,7 +228,7 @@ async function scenario(name, fixtures, verify) {
         calls.searches++
         assert.equal(url.searchParams.get('zoom'), '10')
         return route.fulfill({ headers: cors, json: {
-          name: 'Star Bay', namedetails: { 'name:zh-Hant': '星灣', 'name:en': 'Star Bay' }, address: { country_code: 'xx' },
+          name: state.reverseEnglish ?? 'Star Bay', namedetails: { 'name:zh-Hant': '星灣' }, address: { country_code: 'xx' },
         } })
       }
     }
@@ -292,7 +311,6 @@ try {
     await shoot('01-missing', true)
     await back()
     assert.match(await entry.getByText('缺 1 張地圖').textContent(), /缺 1 張/)
-    await shoot('01-settings-reminder')
     await open()
     await text('打包成「星灣」').waitFor()
     await button('修改地圖名稱').click()
@@ -497,7 +515,7 @@ try {
       await text(/打包 · 已下載/).waitFor()
       assert.equal(await text('缺少地圖的地點').count(), 0)
       assert.equal(await button('星灣操作').count(), 0)
-      assert.equal(calls.status, 1, 'The archived settings entry checks once; preparation performs no job polling')
+      assert.equal(calls.status, 0, 'Archived trips never query a packaging job')
       await shoot('16-archived')
     })
 
@@ -613,6 +631,211 @@ try {
       await shoot('23-download-volume')
       assert.deepEqual(calls.downloads, [])
     })
+
+  const tenMaps = Array.from({ length: 10 }, (_, index) => manifestRegion(`bay-${index + 1}`, `海灣 ${index + 1}`))
+  const tenCopies = tenMaps.map(map => cloudRegion({ ...map, builtAt: oldDate, sizeBytes: 64 }))
+  await scenario('settings-row', { host: tenMaps, regions: tenCopies, archive: tenCopies },
+    async ({ entry, shoot }) => {
+      await entry.getByText('10 張地圖有新版本').waitFor()
+      await shoot('01-settings-reminder', [390, 320])
+    })
+
+  await scenario('network-recovered', { abortSubmit: true, clock: true },
+    async ({ page, state, calls, button, text, open, shoot }) => {
+      await open()
+      await button('打包缺少的地圖（1 張）').click()
+      const warning = text('暫時連不上打包服務，請稍後重試', false)
+      await warning.waitFor()
+      state.job = mapJob(calls.post[0].maps, 'running', null, 'download')
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await text('打包中').waitFor()
+      await warning.waitFor({ state: 'hidden' })
+      await shoot('fix2-network-recovered')
+      state.host = [firstMap]
+      state.job = { ...state.job, state: 'succeeded', finishedAt: new Date().toISOString() }
+      await page.clock.fastForward(30_100)
+      await button(/^加入並下載/).click()
+      await text('可以離線使用了').waitFor()
+      assert.equal(await page.locator('.prepare-steps .danger-text').count(), 0)
+      assert.equal(await warning.count(), 0)
+      assert.equal(calls.post.length, 1)
+      assert.deepEqual(calls.downloads, [[firstMap.file, date]])
+    })
+
+  for (const acceptOnAbortOffset of [-60_000, 60_000]) {
+    await scenario(`clock-${acceptOnAbortOffset}`, { abortSubmit: true, acceptOnAbortOffset },
+      async ({ calls, button, text, open }) => {
+        await open()
+        await button('打包缺少的地圖（1 張）').click()
+        await text('打包中').waitFor()
+        assert.equal(await text('暫時連不上打包服務，請稍後重試', false).count(), 0)
+        assert.equal(calls.post.length, 1)
+        assert.equal(calls.status, 3)
+      })
+  }
+
+  for (const guest of [false, true]) {
+    await scenario(`removed-${guest ? 'companion' : 'owner'}`, {
+      guest, host: [secondMap], regions: twoMaps.regions, archive: [cloudRegion(secondMap)], points: guest ? places : [],
+    }, async ({ calls, text, open }) => {
+      await open()
+      await text('已從主機刪除').waitFor()
+      await text('可以離線使用了').waitFor()
+      assert.deepEqual(calls.downloads, [])
+    })
+  }
+
+  await scenario('removed-during-download', twoMaps, async ({ state, calls, button, text, open, shoot }) => {
+    await open()
+    const download = button(/^下載地圖（約 3\.4 MB/)
+    await download.waitFor()
+    const before = calls.manifest
+    state.host = [secondMap]
+    state.transfer[firstMap.file] = 404
+    await download.click()
+    await text('已從主機刪除').waitFor()
+    await text('可以離線使用了').waitFor()
+    assert.equal(calls.manifest, before + 1)
+    assert.deepEqual(calls.downloads, [[firstMap.file, date], [secondMap.file, date]])
+    await shoot('fix2-download-removed')
+  })
+
+  await scenario('404-listed', { ...twoMaps, transfer: { [firstMap.file]: 404 } }, async ({
+    state, calls, button, text, open,
+  }) => {
+    await open()
+    await button(/^下載地圖/).click()
+    await text('這張地圖已從主機刪除', false).waitFor()
+    await button(/^繼續下載（剩 2 張/).waitFor()
+    assert.deepEqual(calls.downloads, [[firstMap.file, date]])
+    delete state.transfer[firstMap.file]
+    await button(/^繼續下載/).click()
+    await text('可以離線使用了').waitFor()
+    assert.deepEqual(calls.downloads, [[firstMap.file, date], [firstMap.file, date], [secondMap.file, date]])
+  })
+
+  await scenario('offline-names', { points: [places[0]] }, async ({ page, context, calls, text, open, back, shoot }) => {
+    await open()
+    await text('星灣附近 · 1 個地點').waitFor()
+    await back()
+    await context.setOffline(true)
+    const before = [calls.manifest, calls.status, calls.searches]
+    await open()
+    await text('星灣附近 · 1 個地點').waitFor()
+    await text('打包成「星灣」').waitFor()
+    assert.deepEqual([calls.manifest, calls.status, calls.searches], before)
+    await shoot('fix2-offline-cached-name')
+    await back()
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('travel-map/map-titles/')) localStorage.removeItem(key)
+    })
+    await open()
+    await text('1 個地點').waitFor()
+    assert.equal(await text('地圖附近', false).count(), 0)
+    assert.equal(await text('打包成「地圖」').count(), 0)
+    assert.deepEqual([calls.manifest, calls.status, calls.searches], before)
+  })
+
+  const acrossBay = manifestRegion('moon-harbor', '月港', { bbox: [0.6, 0.6, 0.7, 0.7] })
+  const jobMap = ({ name, label, bbox }) => ({ name, label, bbox })
+  const repackFailed = mapJob([jobMap(firstMap)], 'failed', { code: 'failed' })
+  const rebuildMessage = '重新打包失敗，舊地圖仍可使用'
+  await scenario('build-failed-download', {
+    host: [acrossBay], regions: [cloudRegion(acrossBay)],
+    job: mapJob([jobMap(firstMap)], 'failed', { code: 'minutes_exhausted', resetsAt: '2027-01-01T08:00:00Z' }),
+  }, async ({ page, calls, button, text, open, shoot }) => {
+    await open()
+    const warning = text(/本月打包時間已用完/)
+    await warning.waitFor()
+    assert.ok((await button('重試打包').getAttribute('class')).includes('ui-primary'))
+    assert.ok((await button(/^下載地圖/).getAttribute('class')).includes('ui-secondary'))
+    await shoot('fix2-build-failed-download')
+    await button(/^下載地圖/).click()
+    await page.getByRole('listitem').filter({ hasText: '月港' }).getByText(/打包 · 已下載/).waitFor()
+    await warning.waitFor()
+    assert.deepEqual(calls.downloads, [[acrossBay.file, date]])
+  })
+
+  await scenario('rebuild-failed-download', { ...twoMaps, archive: [cloudRegion(firstMap)], job: repackFailed },
+    async ({ page, calls, button, text, entry, open, shoot }) => {
+      await entry.getByText('1 張地圖未下載').waitFor()
+      assert.equal(await entry.getByText('打包失敗').count(), 0)
+      await open()
+      const row = page.getByRole('listitem').filter({ has: page.getByText('星灣', { exact: true }) })
+      await row.getByRole('alert').filter({ hasText: rebuildMessage }).waitFor()
+      assert.equal(await button('重試打包').count(), 0)
+      assert.ok((await button(/^下載地圖/).getAttribute('class')).includes('ui-primary'))
+      await page.waitForFunction(() => document.querySelector('.prepare-steps progress')?.value === 1)
+      await shoot('fix2-rebuild-failed-download')
+      await button(/^下載地圖/).click()
+      await text('可以離線使用了').waitFor()
+      assert.equal(await page.locator('.prepare-steps .danger-text').count(), 0)
+      assert.deepEqual(calls.downloads, [[secondMap.file, date]])
+    })
+
+  await scenario('rebuild-failed-build', {
+    host: [acrossBay], regions: [cloudRegion(acrossBay)], archive: [cloudRegion(acrossBay)],
+    reverseEnglish: 'Silver Dune',
+    job: mapJob([jobMap(acrossBay)], 'failed', { code: 'failed' }),
+  }, async ({ calls, button, text, open }) => {
+    await open()
+    const warning = text(rebuildMessage, false)
+    await warning.waitFor()
+    assert.equal(await button('重試打包').count(), 0)
+    await button('打包缺少的地圖（1 張）').click()
+    await text('打包中').waitFor()
+    await warning.waitFor({ state: 'hidden' })
+    assert.deepEqual(calls.post, [{ kind: 'build', maps: [{ ...jobMap(firstMap), name: 'silver-dune' }] }])
+  })
+
+  await scenario('rebuild-too-large', {
+    host: [firstMap], regions: [cloudRegion(firstMap)], archive: [cloudRegion(firstMap)],
+    job: mapJob([jobMap(firstMap)], 'failed', { code: 'too_large', name: firstMap.name, sizeBytes: 100_000_001 }),
+  }, async ({ entry, text, button, open }) => {
+    await open()
+    await text('新版地圖太大，無法取代；舊地圖仍可使用', false).waitFor()
+    await text('可以離線使用了').waitFor()
+    assert.equal(await button('重試打包').count(), 0)
+    await button('完成').click()
+    await entry.waitFor()
+    assert.equal(await entry.getByText('打包失敗').count(), 0)
+  })
+
+  await scenario('other-rebuild-failed', { host: [firstMap], job: repackFailed }, async ({ page, calls, button, text, open }) => {
+    const checked = page.waitForResponse(response => new URL(response.url()).pathname === '/maps/job' && calls.status >= 2)
+    await open()
+    await checked
+    await button(/^加入並下載/).waitFor()
+    assert.equal(await text(/打包失敗/).count(), 0)
+    await button(/^加入並下載/).click()
+    await text('可以離線使用了').waitFor()
+    assert.equal(await page.locator('.prepare-offline > [role="alert"]').count(), 0)
+    assert.deepEqual(calls.post, [])
+    assert.deepEqual(calls.downloads, [[firstMap.file, date]])
+  })
+
+  const oldMaps = twoMaps.host.map(region => ({ ...region, builtAt: oldDate }))
+  await scenario('batch-rebuild-submit-failed', {
+    host: oldMaps, regions: oldMaps.map(cloudRegion), archive: oldMaps.map(cloudRegion),
+    postError: { status: 400, json: { error: 'invalid_request' } },
+  }, async ({ page, state, calls, button, text, open }) => {
+    await open()
+    await button('重新打包舊地圖（2 張）').click()
+    await page.waitForFunction(warning => [...document.querySelectorAll('.map-files [role="alert"]')]
+      .filter(line => line.textContent.includes(warning)).length === 2, rebuildMessage)
+    await text('可以離線使用了').waitFor()
+    assert.equal(await button('重試打包').count(), 0)
+    assert.deepEqual(calls.post, [{ kind: 'build', maps: oldMaps.map(jobMap) }])
+    delete state.postError
+    await button('重新打包舊地圖（2 張）').click()
+    await text('打包中').waitFor()
+    assert.equal(await text(rebuildMessage, false).count(), 0)
+  })
   console.table(reports)
 } finally {
   await browser.close()

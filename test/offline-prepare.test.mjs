@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildProgress, isSubmittedJob, prepareAction, settingsReminder, tripMapRows } from '../src/offline/prepare-state.ts'
+import { buildProgress, failedTripBuild, isSubmittedJob, prepareAction, prepareSecondaryAction, settingsReminder,
+  tripMapRows } from '../src/offline/prepare-state.ts'
 import { clearPreparations, readPreparation, removePreparation, retainPreparations, savePreparation } from '../src/offline/preparation-record.ts'
 import { mapFile } from '../src/offline/regions.ts'
 
@@ -31,6 +32,14 @@ test('settings prioritizes the trip job, missing maps, downloads and updates', (
   assert.equal(settingsReminder(facts), undefined)
 })
 
+test('after a failed build the second action follows join, resume, download and update order', () => {
+  const order = ['join', 'retryDownload', 'download', 'update']
+  for (let flags = 0; flags < 16; flags++) {
+    const facts = Object.fromEntries(order.map((action, index) => [action, Number(!!(flags & (1 << index)))]))
+    assert.equal(prepareSecondaryAction(facts), order.find(action => facts[action]))
+  }
+})
+
 const bbox = [0, 0, 0.2, 0.2]
 const region = { file: mapFile('star-bay'), name: 'star-bay', label: '星灣', sizeBytes: 100, bbox, builtAt: '2024-12-05T00:00:00Z' }
 
@@ -43,19 +52,41 @@ test('the current manifest decides versions and only a fresh manifest can mark a
   assert.equal(tripMapRows([region], { fresh: true, regions: [] }, [region])[0].removed, true)
 })
 
-test('uncertain results must match the same request and start time, and progress never recedes within a job', () => {
+test('uncertain results match the request and a new job ID, with a two minute fallback for unknown status', () => {
   const map = { name: region.name, label: region.label, bbox }
   const job = { id: 'fixture', kind: 'build', maps: [map], state: 'running', step: { key: 'build' },
     requestedAt: '2026-12-23T12:00:00.000Z' }
   const result = { job, state: 'running' }
   const request = { kind: 'build', maps: [map] }
-  const sent = Date.parse(job.requestedAt)
-  assert.ok(isSubmittedJob(result, request, sent))
-  assert.ok(!isSubmittedJob(result, request, sent + 1))
-  assert.ok(!isSubmittedJob(result, { ...request, maps: [{ ...map, bbox: [0, 0, 0.3, 0.3] }] }, sent))
-  assert.ok(!isSubmittedJob(result, { ...request, maps: [{ ...map, name: 'other' }] }, sent))
+  const sentAt = Date.parse(job.requestedAt)
+  for (const skew of [-60_000, 60_000]) {
+    assert.ok(isSubmittedJob(result, request, { sentAt: sentAt + skew, previousId: 'previous' }))
+    assert.ok(isSubmittedJob(result, request, { sentAt: sentAt + skew }))
+  }
+  assert.ok(isSubmittedJob(result, request, { sentAt: sentAt + 180_000, previousId: null }))
+  assert.ok(!isSubmittedJob(result, request, { sentAt, previousId: job.id }))
+  assert.ok(!isSubmittedJob(result, request, { sentAt: sentAt + 120_001 }))
+  assert.ok(!isSubmittedJob(result, request, { sentAt: sentAt - 120_001 }))
+  assert.ok(!isSubmittedJob(result, { ...request, maps: [{ ...map, bbox: [0, 0, 0.3, 0.3] }] }, { sentAt }))
+  assert.ok(!isSubmittedJob(result, { ...request, maps: [{ ...map, name: 'other' }] }, { sentAt }))
   assert.ok(isSubmittedJob({ job: { ...job, kind: 'delete', maps: [{ name: map.name }] } },
-    { kind: 'delete', names: [map.name] }, sent))
+    { kind: 'delete', names: [map.name] }, { sentAt }))
+})
+
+test('failed rebuilds are excluded even if the map covers places missing from this trip', () => {
+  const map = { name: region.name, label: region.label, bbox }
+  const job = { id: 'fixture', kind: 'build', maps: [map], state: 'failed' }
+  const result = { job, state: 'failed' }
+  const host = { regions: [region], fresh: true, fetchedAt: 1 }
+  const missing = [{ id: 'fictional-place', lat: 0.1, lng: 0.1 }]
+  assert.equal(failedTripBuild(result, [region], host, missing), undefined)
+  assert.equal(failedTripBuild(result, [], host, missing), undefined)
+  assert.deepEqual(failedTripBuild(result, [], { ...host, regions: [] }, missing), job)
+  assert.equal(failedTripBuild(result, [], { ...host, regions: [], fetchedAt: null }, missing), undefined)
+})
+
+test('packaging progress never recedes within a job', () => {
+  const job = { id: 'fixture', state: 'running', step: { key: 'build' } }
   const previous = buildProgress(job)
   assert.deepEqual(buildProgress({ ...job, step: { key: 'download' } }, previous), previous)
   assert.equal(buildProgress({ ...job, id: 'second', step: { key: 'download' } }, previous).value, 0.1)

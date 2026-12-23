@@ -7,7 +7,7 @@ import { useFormDismiss } from '../ui/form-dismiss'
 import { formatMB } from './catalog'
 import { mapLimitMessage } from './edit-regions'
 import { coversPlace, type MapGroup } from './map-plan'
-import { mapBytes, mapMonth, prepareAction } from './prepare-state'
+import { mapBytes, mapMonth, prepareAction, prepareSecondaryAction } from './prepare-state'
 import { regionLabel, regionLimit, validMapLabel } from './regions'
 import { usePrepareMaps } from './use-prepare-maps'
 import { usePreparePhotos } from './use-prepare-photos'
@@ -62,14 +62,16 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
   const available = maps.available.map(item => item.region)
   const canAdd = maps.editable && maps.host.fetchedAt !== null && !maps.checkingHost
   const done = !!maps.regions && !!maps.installed && !maps.storageError && !maps.checkingHost && !maps.checkingJob &&
-    photos.complete && downloaded === maps.rows.length && !maps.updates.length && !maps.building && !maps.operation &&
+    photos.complete && maps.rows.every(row => row.saved || !archived && row.removed) &&
+    !maps.updates.length && !maps.building && !maps.operation &&
     (!maps.editable || !!maps.plan && !maps.groups.length && !available.length)
+  const downloads = { retryDownload: maps.unfinished.length, download: maps.newDownloads.length, update: maps.updates.length }
   const action = prepareAction({
     retryBuild: maps.authorized && maps.retryBuild, build: maps.authorized ? maps.groups.length : 0,
     join: maps.editable && (!maps.groups.length || maps.authorized) ? available.length : 0, building: maps.building,
-    retryDownload: maps.unfinished.length, download: maps.newDownloads.length,
-    update: maps.updates.length, ready: done,
+    ...downloads, ready: done,
   })
+  const secondary = action === 'retryBuild' ? prepareSecondaryAction({ join: available.length, ...downloads }) : undefined
   const buildBlock = maps.buildDisabled || (!canAdd ? '處理中' : undefined)
   const joinLimit = maps.rows.filter(row => !row.removed && maps.host.regions.some(region => region.file === row.region.file)).length
     + available.length > regionLimit
@@ -90,12 +92,19 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
     return photos.planning.places?.find(place => place.id === id)?.name
   }
 
+  function downloadButton(action: 'retryDownload' | 'download' | 'update', variant: 'primary' | 'secondary') {
+    const list = action === 'retryDownload' ? maps.unfinished : action === 'download' ? maps.newDownloads : maps.updates
+    const text = action === 'retryDownload' ? `繼續下載（剩 ${list.length} 張，${approximate(list)}）`
+      : `${action === 'update' ? '更新地圖' : '下載地圖'}（${approximate(list)}）`
+    return <><ActionButton variant={variant} disabled={locked || !online} onClick={() => maps.download(list)}>{text}</ActionButton>
+      {needsNetwork && <FinePrint>{needsNetwork}</FinePrint>}<DownloadHint regions={list} /></>
+  }
+
   function primary() {
     const retry = action === 'retryBuild'
     if (retry || action === 'build') {
-      const block = retry && maps.rebuildFiles.length ? buildBlock : maps.groupBuildDisabled || buildBlock
-      return <><ActionButton variant="primary" disabled={locked || !!block}
-        onClick={() => maps.build(retry ? maps.rebuildFiles : [])}>
+      const block = maps.groupBuildDisabled || buildBlock
+      return <><ActionButton variant="primary" disabled={locked || !!block} onClick={() => maps.build()}>
         {retry ? '重試打包' : `打包缺少的地圖（${maps.groups.length} 張）`}
       </ActionButton>{block && <FinePrint>{block}</FinePrint>}</>
     }
@@ -105,11 +114,7 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
       </ActionButton>{joinBlock && <FinePrint>{joinBlock}</FinePrint>}<DownloadHint regions={available} /></>
     }
     if (action === 'retryDownload' || action === 'download' || action === 'update') {
-      const list = action === 'retryDownload' ? maps.unfinished : action === 'download' ? maps.newDownloads : maps.updates
-      const text = action === 'retryDownload' ? `繼續下載（剩 ${list.length} 張，${approximate(list)}）`
-        : `${action === 'update' ? '更新地圖' : '下載地圖'}（${approximate(list)}）`
-      return <><ActionButton variant="primary" disabled={locked || !online} onClick={() => maps.download(list)}>{text}</ActionButton>
-        {needsNetwork && <FinePrint>{needsNetwork}</FinePrint>}<DownloadHint regions={list} /></>
+      return downloadButton(action, 'primary')
     }
     if (action === 'done' && !archived) return <ActionButton variant="primary" onClick={close}>完成</ActionButton>
   }
@@ -151,9 +156,9 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
           const title = maps.named[index]
           const building = buildJob?.maps.some(item => item.bbox && group.places.some(place => coversPlace(item.bbox!, place)))
           return <li key={group.bbox.join(',')}>
-            <strong>{title.named || !online ? `${title.city}附近` : '查詢城市中'} · {group.places.length} 個地點</strong>
-            {building ? buildStatus : <div className="prepare-map-edit">
-              <small>{title.named || !online ? `打包成「${title.label}」` : '正在查詢地圖名稱'}</small>
+            <strong>{title.named ? `${title.city}附近 · ` : online ? '查詢城市中 · ' : ''}{group.places.length} 個地點</strong>
+            {building ? buildStatus : (title.named || online) && <div className="prepare-map-edit">
+              <small>{title.named ? `打包成「${title.label}」` : '正在查詢地圖名稱'}</small>
               <ActionButton variant="icon" aria-label="修改地圖名稱" disabled={locked || !online || !!buildJob || !title.named}
                 onClick={() => setEditing({ group, label: title.label })}><Icon name="pencil" /></ActionButton>
             </div>}
@@ -170,6 +175,7 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
       {maps.rows.length ? <ul className="map-files plain-list">{maps.rows.map(({ region, label, saved, update, removed }) => {
         const old = maps.old.some(item => item.file === region.file)
         const failed = maps.downloadFailure?.file === region.file && maps.downloadFailure
+        const rebuildWarning = maps.rebuildWarnings.get(region.file)
         const current = maps.downloadProgress?.region.file === region.file ? maps.downloadProgress : undefined
         const rebuilding = buildJob?.maps.some(map => map.name === region.name)
         return <li key={region.file}>
@@ -189,6 +195,7 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
           {rebuilding && buildStatus}
           {current && <progress aria-label={`${label}下載進度`} max={current.region.sizeBytes} value={current.received} />}
           {failed && <WarningLine>{failed.message}</WarningLine>}
+          {rebuildWarning && <WarningLine>{rebuildWarning}</WarningLine>}
         </li>
       })}</ul> : <p className="ui-fine-print">行程尚未加入地圖。</p>}
     </GroupCard>
@@ -202,11 +209,12 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
     <div className="prepare-actions">
       {maps.waiting && <WarningLine>還在等伺服器回應，請確認網路連線。網路恢復後會自動完成。</WarningLine>}
       {primary()}
-      {action === 'retryBuild' && available.length > 0 && <div className="prepare-secondary">
+      {secondary === 'join' && <div className="prepare-secondary">
         <ActionButton disabled={locked || !!joinBlock} onClick={() => maps.join(true)}>
           先加入並下載現成地圖（{available.length} 張）
         </ActionButton>{joinBlock && <FinePrint>{joinBlock}</FinePrint>}<DownloadHint regions={available} />
       </div>}
+      {secondary && secondary !== 'join' && <div className="prepare-secondary">{downloadButton(secondary, 'secondary')}</div>}
     </div>
     <FinePrint>剩餘空間 {maps.space === undefined ? '無法估計' : formatMB(maps.space)}<br />
       今日已下載 {formatMB(maps.used)}（本機估計，太平洋時間午夜換日）<br />

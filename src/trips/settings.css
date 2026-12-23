@@ -197,9 +197,11 @@
 .prepare-actions .ui-fine-print, .prepare-secondary .ui-fine-print { margin-block: 0; }
 .prepare-actions:empty { display: none; }
 .prepare-actions button, .prepare-secondary button { white-space: normal; }
-.prepare-settings-row { gap: .5rem; }
-.prepare-settings-row > span:first-child { flex: 1; }
-.prepare-settings-row small { font-size: var(--text-small); text-align: end; }
+.settings-sheet .ui-group > div > .prepare-settings-row {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center; gap: .5rem; min-height: 44px;
+}
+.prepare-settings-row small { font-size: var(--text-small); text-align: end; overflow-wrap: anywhere; }
 .settings-sheet .prepare-settings-row small.danger-text { color: var(--danger); }
 .prepare-chevron { color: var(--muted); }
 [data-standalone] body:has(.settings-sheet)::before {

@@ -76,6 +76,9 @@ test('naming uses the nearest rounded point, queries sequentially, retries busy 
   assert.ok(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).every(key => key.startsWith('travel-map/map-titles/')))
 
   const newGroup = { bbox, places: [{ id: 'd', lat: 0.066, lng: 0.067 }] }
+  assert.deepEqual(await resolveMapTitles([group, newGroup], signal, { ...options, online: false,
+    request: async () => assert.fail('An offline naming lookup must only read the cache'),
+  }), [results[0][0], undefined])
   let tries = 0
   const [fallback] = await resolveMapTitles([newGroup], signal, { ...options, request: async () => {
     tries++
@@ -214,6 +217,7 @@ test('job failure text follows specific service errors and uses the device date 
   assert.equal(mapJobMessage({ code: 'too_large' }), '地圖太大，重試會分成兩張')
   assert.equal(mapJobMessage({ code: 'too_large' }, undefined, true), '新版地圖太大，無法取代；舊地圖仍可使用')
   assert.equal(mapJobMessage({ code: 'name_conflict' }), '打包失敗，請稍後重試')
+  assert.equal(mapJobMessage({ code: 'name_conflict' }, undefined, true), '重新打包失敗，舊地圖仍可使用')
 })
 
 test('token connectivity failures do not call the worker or check for a submitted job', async () => {

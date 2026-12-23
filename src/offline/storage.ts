@@ -1,5 +1,5 @@
 import type { Region } from '../model/index.ts'
-import { downloadDay, requireFreshManifest } from './catalog.ts'
+import { deletedFromHost, downloadDay, loadManifest, type Manifest } from './catalog.ts'
 import { archiveMigration, type StoredRegion } from './archive-migration.ts'
 import { downloadFailure, downloadFailureMessage, type DownloadFailure } from './download-status.ts'
 import { mapsFileUrl } from './maps-site.ts'
@@ -337,7 +337,7 @@ export type DownloadProgress = {
 }
 
 export async function downloadMaps(regions: readonly Region[], signal: AbortSignal,
-  progress: (value: DownloadProgress) => void, companion = false) {
+  progress: (value: DownloadProgress) => void, companion = false, onManifest?: (value: Manifest) => void) {
   const requested = new Map<string, Region>()
   for (const input of regions) {
     const region = normalizeRegions([input])?.[0]
@@ -366,28 +366,48 @@ export async function downloadMaps(regions: readonly Region[], signal: AbortSign
       })
       let totalBytes = pending.reduce((total, region) => total + region.sizeBytes, 0)
       let doneBytes = 0
-      for (let completed = 0; completed < pending.length; completed++) {
-        let region = pending[completed]
-        const report = (received: number) => progress({ completed, total: pending.length, region, received,
+      let total = pending.length
+      let completed = 0
+      async function refreshCatalog() {
+        const manifest = await loadManifest(signal)
+        if (manifest.fresh) onManifest?.(manifest)
+        return manifest
+      }
+      const interrupted = () => new DownloadError(downloadFailure({ online: navigator.onLine, mismatch: true }), companion)
+      for (const next of pending) {
+        let region = next
+        const report = (received: number) => progress({ completed, total, region, received,
           totalReceived: doneBytes + received, totalBytes })
         report(0)
-        try { await receiveMap(region, method, signal, report, companion) }
-        catch (error) {
-          if (!(error instanceof SizeMismatch)) throw error
-          const interrupted = () => new DownloadError(downloadFailure({ online: navigator.onLine, mismatch: true }), companion)
-          const host = await requireFreshManifest(signal).catch(() => { throw interrupted() })
-          const latest = host.find(item => item.file === region.file)
-          if (!latest) throw new DownloadError(downloadFailure({ online: navigator.onLine, status: 404 }), companion)
-          totalBytes += latest.sizeBytes - region.sizeBytes
-          region = latest
-          report(0)
-          await receiveMap(region, method, signal, report, companion).catch(error => {
-            if (error instanceof SizeMismatch) throw interrupted()
-            throw error
+        let removed = false
+        try {
+          await receiveMap(region, method, signal, report, companion).catch(async error => {
+            if (!(error instanceof SizeMismatch)) throw error
+            const catalog = await refreshCatalog()
+            if (!catalog.fresh) throw interrupted()
+            const latest = catalog.regions.find(item => item.file === region.file)
+            if (!latest) { removed = true; return }
+            totalBytes += latest.sizeBytes - region.sizeBytes
+            region = latest
+            report(0)
+            await receiveMap(region, method, signal, report, companion).catch(reason => {
+              if (reason instanceof SizeMismatch) throw interrupted()
+              throw reason
+            })
           })
+        } catch (error) {
+          if (!(error instanceof DownloadError) || error.reason.kind !== 'removed') throw error
+          if (!deletedFromHost(region, await refreshCatalog())) throw error
+          removed = true
+        }
+        if (removed) {
+          totalBytes -= region.sizeBytes
+          total--
+          continue
         }
         doneBytes += region.sizeBytes
-        progress({ completed: completed + 1, total: pending.length, region, received: region.sizeBytes,
+        completed++
+        progress({ completed, total, region, received: region.sizeBytes,
           totalReceived: doneBytes, totalBytes })
       }
     })

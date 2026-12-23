@@ -7,7 +7,7 @@ import { mapActions } from './map-actions'
 import { activeMapJob, failedMapBounds, jobForTrip, type JobStatus } from './map-jobs'
 import { planOfflineMaps } from './map-plan'
 import { cachedPlanning, type PlanningData } from './prepare-data'
-import { settingsReminder, tripMapRows } from './prepare-state'
+import { failedTripBuild, settingsReminder, tripMapRows } from './prepare-state'
 import { readPreparation } from './preparation-record'
 import { normalizeRegions } from './regions'
 import { installedRegions } from './storage'
@@ -22,7 +22,7 @@ export function PrepareOfflineEntry({ trip, user, open }: { trip: TripEntry; use
     const controller = new AbortController()
     const { signal } = controller
     const online = navigator.onLine
-    const client = online && owned ? mapActions(user) : undefined
+    const client = online && canPlan ? mapActions(user) : undefined
     setCheck(undefined)
     void Promise.all([
       loadManifest(signal),
@@ -33,7 +33,7 @@ export function PrepareOfflineEntry({ trip, user, open }: { trip: TripEntry; use
       if (!signal.aborted) setCheck({ host, installed, planning, job, online })
     }).catch(() => {})
     return () => controller.abort()
-  }, [trip.id, user, owned, canPlan])
+  }, [trip.id, user, canPlan])
 
   const current = normalizeRegions(trip.offlineRegions)
   let reminder
@@ -46,7 +46,8 @@ export function PrepareOfflineEntry({ trip, user, open }: { trip: TripEntry; use
     const missing = plan && (online || planning?.places.length) ? plan.groups.length + plan.selected.length : savedMissing
     const rows = installed ? tripMapRows(current, host, installed) : []
     reminder = settingsReminder({
-      failed: match && job.state === 'failed', building: match && activeMapJob(job.state), missing,
+      failed: !!job && !!failedTripBuild(job, current, host, plan?.groups.flatMap(group => group.places) ?? []),
+      building: match && activeMapJob(job.state), missing,
       download: rows.filter(row => !row.saved && !row.removed).length, update: rows.filter(row => row.update).length,
     })
   }
