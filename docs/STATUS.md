@@ -651,6 +651,8 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 8b 階段 B0（2026-12-23，Codex）**：工作查詢統一回傳工作與狀態，包含手動工作排隊、執行及結束。保留最近的 App 工作結果，App 工作執行中或剛結束時不另查清單。Worker 與 App 狀態相關模擬測試 31/31 通過。
+
 - **PR 8b 階段 A 修正 1（2026-12-23，Codex）**：修正手機地圖換鍵失敗時仍可讀圖並可刪除新舊紀錄、空間不足的差額、手機寫入失敗與主機連線失敗的訊息，以及換發登入憑證斷線時的提示。正式建置、App 195/195、Worker 41/41 和模擬瀏覽器儲存測試通過。
 
 - **PR 8a 階段 C 完成（2026-12-23，Codex）**：已合併私人 repo PR #1，校驗兩張既有地圖的原檔後搬入私人 Release 與 `state` 初始清單，首次 `publish` 成功。超限及名稱衝突均回預期代碼，網站、清單、附件未變動。跨境測試打包、比對後已清理，網站與附件恢復為兩張原地圖；海邊比對在縮放 12–14 級的道路、建築、水域與名稱均未檢出差異。各次執行的時間與連結記在本機私人工作目錄的階段 C 明細。Cloudflare 盤點 4 個 Worker 後僅部署 `travel-map-shortlink`，新版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`。正式短網址與地點搜尋均為 HTTP 200，未登入的 `/maps/job` 為 HTTP 401。App 首頁、`/tiles/` 三檔 SHA-256 均與開始時相同。已啟動本機驗收頁並確認 HTTP 200，等擁有者設定 Worker secret 後交 Claude 驗收。公開 PR #14 仍開啟，App 網站與 Rules 均未部署。[本機驗收頁](http://localhost:5173/dev/maps.html) · [公開 PR #14](https://github.com/Teimmersche-code/travel-map/pull/14)

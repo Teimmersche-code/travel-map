@@ -142,7 +142,7 @@ test('after an uncertain submit the client checks status once and keeps names an
     request: async (url, init) => {
       methods.push([new URL(url).pathname, init.method])
       if (init.method === 'POST') throw new DOMException('mock timeout', 'TimeoutError')
-      return Response.json(failed)
+      return Response.json({ job: failed, state: failed.state })
     },
   })
   assert.deepEqual(await client.submit(() => request), { outcome: 'uncertain', state: 'failed', job: failed })
@@ -177,6 +177,32 @@ test('job status polls only while active and in front, and checks immediately on
   await Promise.resolve()
   assert.deepEqual(observed, ['running', 'running', 'succeeded'])
   stop()
+})
+
+test('an external workflow blocks packaging until polling reports it has ended', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const visibility = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  const replies = [{ job: null, state: 'queued' }, { job: null, state: 'running' }, { job: null, state: null }]
+  const observed = []
+  let deliver
+  const client = mapJobClient(async () => 'mock-token', { request: async (url, init) => {
+    assert.equal(new URL(url).pathname, '/maps/job')
+    assert.equal(init.method, 'GET')
+    return Response.json(replies.shift())
+  } })
+  const stop = watchMapJob(client.status, status => {
+    assert.ok(!(status instanceof Error))
+    observed.push(jobForTrip(status, [], []))
+    deliver()
+  }, { visibility })
+  t.after(stop)
+  await new Promise(resolve => { deliver = resolve })
+  for (let check = 0; check < 2; check++) {
+    await new Promise(resolve => { deliver = resolve; t.mock.timers.tick(30_000) })
+  }
+  t.mock.timers.tick(30_000)
+  assert.deepEqual(observed, ['processing', 'processing', 'none'])
+  assert.equal(replies.length, 0)
 })
 
 test('job failure text follows specific service errors and uses the device date for quota resets', () => {

@@ -155,7 +155,13 @@ export class MapsCoordinator {
     return this.serialize(async () => {
       if (!this.github) return unavailable('not_configured')
       const record = await this.load()
-      return result(200, await this.status(record))
+      const wasActive = isActive(record.latest?.job)
+      const job = await this.status(record)
+      if (!wasActive) {
+        const other = await this.github.activeRun()
+        if (other) return result(200, { job: null, state: runState(other) })
+      }
+      return result(200, { job, state: job?.state ?? null })
     })
   }
 

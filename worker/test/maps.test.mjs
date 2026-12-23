@@ -205,7 +205,7 @@ test('unavailable Firebase signing keys return 503 on both routes without callin
   fake.keyResponse = null
   const recovered = await fake.recent()
   assert.equal(recovered.status, 200)
-  assert.equal(recovered.body, null)
+  assert.deepEqual(recovered.body, { job: null, state: null })
 })
 
 test('only the two maps routes allow their authenticated methods and preflights', async () => {
@@ -246,7 +246,7 @@ test('only the two maps routes allow their authenticated methods and preflights'
 
 test('concurrent starts dispatch once, report progress, cache completion, and allow the next job', async () => {
   const fake = fixture()
-  assert.equal((await fake.recent()).body, null)
+  assert.deepEqual((await fake.recent()).body, { job: null, state: null })
   const [first, second] = await Promise.all([fake.start(), fake.start()])
   const start = first.status === 202 ? first : second
   const rejected = first.status === 409 ? first : second
@@ -257,23 +257,25 @@ test('concurrent starts dispatch once, report progress, cache completion, and al
   assert.equal(fake.dispatches().length, 1)
 
   const run = fake.runs[0]
+  const listCalls = () => fake.githubCalls().filter(call => call.url.pathname.endsWith('/workflows/maps.yml/runs')).length
+  const listsBeforeUpdate = listCalls()
   run.status = 'in_progress'
   run.jobs = [{ id: 901, steps: [prepareDone, { name: 'Download map data', status: 'in_progress' }] }]
   const update = await fake.recent()
   assert.equal(update.body.state, 'running')
-  assert.deepEqual(update.body.step, { key: 'download', index: 2, count: 5 })
-  assert.deepEqual((await fake.start()).body, { error: 'busy', job: update.body, state: 'running' })
+  assert.deepEqual(update.body.job.step, { key: 'download', index: 2, count: 5 })
+  assert.deepEqual((await fake.start()).body, { error: 'busy', job: update.body.job, state: 'running' })
   run.status = 'completed'
   run.conclusion = 'success'
   run.updated_at = doneAt
   const finished = await fake.recent()
   assert.equal(finished.body.state, 'succeeded')
-  assert.equal(finished.body.finishedAt, '2026-12-23T12:00:00.000Z')
-  assert.deepEqual(finished.body.maps, [map])
-  const calls = fake.githubCalls().length
+  assert.equal(finished.body.job.finishedAt, '2026-12-23T12:00:00.000Z')
+  assert.deepEqual(finished.body.job.maps, [map])
+  assert.equal(listCalls(), listsBeforeUpdate)
   fake.restart()
   assert.deepEqual((await fake.recent()).body, finished.body)
-  assert.equal(fake.githubCalls().length, calls)
+  assert.equal(listCalls(), listsBeforeUpdate + 1)
 
   const next = await fake.start(deletion)
   assert.equal(next.status, 202)
@@ -288,7 +290,7 @@ test('jobs persisted before bbox was added are returned as stored', async () => 
   delete saved.latest.job.maps[0].bbox
   fake.data.set('maps-job', saved)
   fake.restart()
-  assert.deepEqual((await fake.recent()).body.maps, [{ name: map.name, label: map.label }])
+  assert.deepEqual((await fake.recent()).body.job.maps, [{ name: map.name, label: map.label }])
 })
 
 test('manual queued and running workflows block dispatch without replacing the last Worker job', async () => {
@@ -303,8 +305,16 @@ test('manual queued and running workflows block dispatch without replacing the l
     const rejected = await fake.start()
     assert.equal(rejected.status, 409)
     assert.deepEqual(rejected.body, { error: 'busy', job: null, state })
-    assert.deepEqual((await fake.recent()).body, previous)
+    assert.deepEqual((await fake.recent()).body, { job: null, state })
   }
+  manual.status = 'completed'
+  assert.deepEqual((await fake.recent()).body, previous)
+  const saved = structuredClone(fake.data.get('maps-job'))
+  fake.preflight = () => new Response(secret, { status: 503 })
+  const unavailable = await fake.recent()
+  assert.equal(unavailable.status, 503)
+  assert.deepEqual(unavailable.body, { error: 'github_unavailable' })
+  assert.deepEqual(fake.data.get('maps-job'), saved)
   assert.equal(fake.dispatches().length, 1)
 })
 
@@ -346,7 +356,7 @@ test('a missing ambiguous dispatch fails at two minutes and permits a fresh UUID
   fake.advance(1)
   const failed = await fake.recent()
   assert.equal(failed.body.state, 'failed')
-  assert.deepEqual(failed.body.error, { code: 'failed' })
+  assert.deepEqual(failed.body.job.error, { code: 'failed' })
   assert.equal(fake.dispatches().length, 1)
   fake.dispatch = null
   const next = await fake.start()
@@ -385,21 +395,21 @@ for (const missing of ['run', 'jobs']) {
     assert.deepEqual((await fake.recent()).body, previous)
     const busy = await fake.start()
     assert.equal(busy.status, 409)
-    assert.deepEqual(busy.body, { error: 'busy', job: previous, state: 'running' })
+    assert.deepEqual(busy.body, { error: 'busy', job: previous.job, state: 'running' })
     assert.ok(fake.githubCalls().slice(calls).every(call => !call.url.pathname.endsWith('/workflows/maps.yml/runs')))
     assert.equal(fake.dispatches().length, 1)
 
     fake.advance(1)
     const failed = await fake.recent()
     assert.equal(failed.status, 200)
-    assert.deepEqual(failed.body, {
-      ...previous, state: 'failed', finishedAt: '2026-12-23T12:02:00.000Z', error: { code: 'failed' },
-    })
+    assert.deepEqual(failed.body, { state: 'failed', job: {
+      ...previous.job, state: 'failed', finishedAt: '2026-12-23T12:02:00.000Z', error: { code: 'failed' },
+    } })
     assert.ok(fake.githubCalls().slice(calls).some(call => call.url.pathname.endsWith('/workflows/maps.yml/runs')))
     const callsAfterFailure = fake.githubCalls().length
     fake.restart()
     assert.deepEqual((await fake.recent()).body, failed.body)
-    assert.equal(fake.githubCalls().length, callsAfterFailure)
+    assert.equal(fake.githubCalls().length, callsAfterFailure + 1)
     assert.equal((await fake.start()).status, 202)
     assert.equal(fake.dispatches().length, 2)
   })
@@ -450,7 +460,7 @@ test('missing secret and GitHub permission, outage and rate-limit errors do not 
   const failure = await missingDispatch.start()
   assert.equal(failure.status, 503)
   assert.deepEqual(failure.body, { error: 'token_invalid' })
-  assert.equal((await missingDispatch.recent()).body, null)
+  assert.deepEqual((await missingDispatch.recent()).body, { job: null, state: null })
 })
 
 test('job failure results are cached and redirected log downloads have no authorization header', async () => {
@@ -470,14 +480,14 @@ test('job failure results are cached and redirected log downloads have no author
     const failed = await fake.recent()
     assert.equal(failed.status, 200)
     assert.equal(failed.body.state, 'failed')
-    assert.deepEqual(failed.body.error, error)
+    assert.deepEqual(failed.body.job.error, error)
     const redirect = fake.calls.find(call => call.url.hostname === 'logs.example')
     assert.ok(redirect)
     assert.equal(redirect.redirect, 'manual')
     assert.equal(redirect.headers.has('Authorization'), false)
     const calls = fake.calls.length
     assert.deepEqual((await fake.recent()).body, failed.body)
-    assert.equal(fake.calls.length, calls)
+    assert.equal(fake.calls.length, calls + 1)
   }
 })
 
@@ -492,10 +502,10 @@ test('a missing job log ends the job and permits a new job', async () => {
   const failed = await fake.recent()
   assert.equal(failed.status, 200)
   assert.equal(failed.body.state, 'failed')
-  assert.deepEqual(failed.body.error, { code: 'failed' })
+  assert.deepEqual(failed.body.job.error, { code: 'failed' })
   const calls = fake.githubCalls().length
   assert.deepEqual((await fake.recent()).body, failed.body)
-  assert.equal(fake.githubCalls().length, calls)
+  assert.equal(fake.githubCalls().length, calls + 1)
   assert.equal((await fake.start()).status, 202)
 })
 
@@ -524,7 +534,7 @@ test('failure before any step ran yields the quota estimate and stores the upstr
   })
   const response = await fake.recent()
   assert.equal(response.status, 200)
-  assert.deepEqual(response.body.error, { code: 'minutes_exhausted', resetsAt: '2027-01-01T00:00:00.000Z' })
+  assert.deepEqual(response.body.job.error, { code: 'minutes_exhausted', resetsAt: '2027-01-01T00:00:00.000Z' })
   assert.equal(fake.data.get('maps-job').quotaEvidence.run.conclusion, 'failure')
   assert.equal(fake.calls.some(call => call.url.pathname.endsWith('/logs')), false)
   assert.equal(Object.hasOwn(response.body, 'quotaEvidence'), false)

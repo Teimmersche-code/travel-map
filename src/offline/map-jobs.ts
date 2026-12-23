@@ -137,7 +137,10 @@ export function mapJobClient(getToken: Token, {
 
   async function status(signal?: AbortSignal) {
     const result = await send(undefined, signal)
-    if (result.status === 200) return observed(result.body)
+    if (result.status === 200) {
+      const { job, state } = result.body as JobStatus
+      return { ...observed(job), state }
+    }
     throw failure(result.status, result.body)
   }
 
