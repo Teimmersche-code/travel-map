@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23）；**階段 A、B 完成並審查**：私人 repo 通過，公開 repo Worker 3 項 🔧 已修正並複查通過（`a95a086`）；**階段 C 完成並經 Claude 核對通過**（Codex `3cd6f4e`，Worker 版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`）；下一步擁有者兩項設定 → Claude 驗收 8 項。
+**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23）；**階段 A、B 完成並審查**：私人 repo 通過，公開 repo Worker 3 項 🔧 已修正並複查通過（`a95a086`）；**階段 C 完成並經 Claude 核對通過**（Codex `3cd6f4e`，Worker 版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`）；**驗收 8 項全部通過**（2026-12-23，Claude）；下一步擁有者同意後合併 PR #14，並設定地圖網站版本保留數。
 
 （以下為 PR 7a、7b 過程紀錄）
 **PR 7a（多行程與資料管理）完成**：PR #12（`pr7a-trips` → `main`）2026-12-05 擁有者驗收全部通過（電腦 6 步、iPhone 5 步，含修正 1 決策 BG、修正 2 清除快取提示），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `f00ba3f529c3e33e`（`25b7080`），Firestore Rules 為 PR 7a 版本；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**PR 7b（版面整理）設計稿與 SPEC v5.3 完成**（2026-12-05）：設計稿 `docs/design.md`（各畫面以它為準）、SPEC v5.3（決策 BH 版面設計定案、BI 行程國家欄位、BJ 重新定位不再查地址）；**PR 7b 任務檔 `docs/tasks/pr7b.md` 完成**（2026-12-05），交 Codex 實作；**階段 A、B 檢查點審查通過**（2026-12-06，`df576f3`），Codex 完成階段 C–G 並開 PR #13；**Claude 程式與截圖審查完成**（2026-12-06，`a5b9f44`）；**修正 1 確認通過、已部署**（2026-12-06，`e8d3d5a`，Hosting `8fb0336e452f8501`、Rules 規則集 `70a2464e-1647-4268-b0b2-1c120f86e0ae`）；**擁有者驗收進行中**（2026-12-06）：iPhone 7 步完成，電腦 9 步待擁有者回到電腦；擁有者先在 iPhone 自由試用回報問題，Claude 分類後與電腦驗收結果一起整理成修正 2 與設計調整（見「PR 7b 驗收進度」）。**修正 2 已部署、iPhone 續測通過**（12/08，Hosting `a0edc9acc6827f1f`，新增 🔧 8 併入修正 3）；下一步 🎨／📐 逐項討論（12/10 天數列一組定案，SPEC v5.9 決策 BP、BQ；12/10 🎨 20、21、📐 9 定案，SPEC v6.0；12/11 📐 10 定案，SPEC v6.1 決策 BU；12/11 🎨 19 寫入、📐 11＋📐 1 定案，SPEC v6.2 決策 BV、BW；12/12 📐 2 定案，SPEC v6.3 決策 BX；12/12 📐 3 定案，SPEC v6.4 決策 BY；12/13 📐 4-1～4-5 全部定案；12/13 📐 4 以假想行程完整順過、補充 4-6 定案；12/13 📐 4 寫入 SPEC v6.5 決策 BZ 與 design §2.1、§2.11、§2.13–§2.15；📐 4 實作由 PR 7b 之後的「離線地圖 PR」與自動打包一起做，修正 3 不含；12/14 📐 5 定案〔試行〕寫入 SPEC v6.6 決策 CA 與 design §2.0，**🎨／📐 討論全部完成**；12/14 **修正 3 任務檔 `docs/tasks/pr7b-fix3.md` 完成**（🔧 8–32，分 A–D 四階段、每段停下審查），交 Codex 階段 A；12/15 四階段審查與交付確認全部通過〔`644488e`〕；**12/15 已部署**：Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`、Rules 規則集 `2ecc2926-9481-4c87-80dd-72d3afc92fde`、Hosting `aabb8f246052373b`，離線地圖兩檔與 manifest 未變；下一步擁有者 iPhone 續測）。PR 6 已於 2026-12-05 合併（PR #11）。
@@ -18,7 +18,21 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 8a 擁有者兩項設定 → Claude 驗收 8 項**。
+**合併 PR #14（待擁有者同意，由 Claude 合併）；之後擁有者把地圖網站 `travel-map-ba5ce-tiles` 的版本保留數設為 3，再開新對話寫 PR 8b 任務檔**。
+
+**PR 8a 驗收 8 項全部通過**（2026-12-23 18:37–18:55，Claude；擁有者設定 `GITHUB_MAPS_TOKEN` 並在測試頁登入 Google，其餘由 Claude 以內建瀏覽器操作）：
+1. ✅ 一次打包盧森堡（5.3 MB）、安道爾（1.1 MB）：2 分 59 秒，網站共 4 張，既有兩張 SHA-256 不變（完整下載計算）。
+2. ✅ 執行中再送打包 → 409 `busy`，附進行中的工作狀態；GitHub 只有一個執行。
+3. ✅ 重新打包盧森堡（3 分 37 秒）→ 只有它的 `builtAt` 改變，舊附件已清除。
+4. ✅ 刪除安道爾（44 秒）、盧森堡（53 秒）→ 回到原本兩張。
+5. ✅ 匿名 → 403、登出 → 401，查詢與送出都擋下，GitHub 沒有新的執行。
+6. ✅ 網站清單、`state`、Release `maps` 附件一致，兩張測試地圖都回 404；`deleted` 為 `border-test`、`andorra-la-vella`、`luxembourg`（規格要求保留）。
+7. ✅ 地圖網站 `manifest.json`、App 首頁、`/tiles/` 三個檔與驗收前基準的 SHA-256 完全相同；正式站「測試行程」實際下載貝希特斯加登成功。
+8. ✅ 公開 repo Actions 執行數 0；PR 內沒有鑰匙或個人 email；地名只有任務檔指定的測試地名與 `main` 已有的測試地名。
+- 加測（任務檔外）：以盧森堡名稱送安道爾的範圍 → 工作狀態 `failed`、`name_conflict`，網站與清單不變；確認正式 Worker 能讀取真實 GitHub 失敗紀錄。
+- 重跑 App 174/174、Worker 40/40 通過（程式自 `a95a086` 後未變）。5 個工作合計約 9 分鐘。
+
+（以下為驗收前的紀錄）**PR 8a 擁有者兩項設定 → Claude 驗收 8 項**。
 - **擁有者（Claude 逐步帶，一次一步）**：① 產生 GitHub 鑰匙並存入 Cloudflare Worker secret `GITHUB_MAPS_TOKEN`（步驟見 `docs/offline-maps-ops.md`）；② Firebase 主控台把地圖網站 `travel-map-ba5ce-tiles` 的版本保留數設為 3。
 - **Claude**：① 完成後即可用測試頁 `http://localhost:5173/dev/maps.html`（擁有者電腦的 Claude 內建瀏覽器，Codex 已啟動 `npm run dev`）驗收任務檔「驗收」8 項；Google 登入由擁有者按，重新整理頁面要重新登入。全部通過後合併 PR #14，開始 8b。
 
