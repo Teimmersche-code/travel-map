@@ -31,7 +31,7 @@
 .login-page > h1 { margin: .5rem 0; font-size: calc(var(--text-title) * 1.7); }
 .settings-sheet .account-actions { margin: .45rem 0; }
 .account-actions .ui-warning { margin: 0; text-align: start; }
-.sheet .account-popup { color: var(--muted); font-size: var(--text-small); text-decoration: underline; }
+.sheet .account-popup { column-gap: 0; color: var(--muted); font-size: var(--text-small); text-decoration: underline; }
 .invite-paste-row > input:first-child:not(:last-child) { flex: 1; min-width: 0; width: auto; }
 .invite-paste-row .ui-button { margin-block: .25rem; flex: none; }
 .account-popup span { white-space: nowrap; }

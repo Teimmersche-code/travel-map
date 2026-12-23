@@ -16,6 +16,7 @@ const workerOrigin = 'https://travel-map-shortlink.viatharos.workers.dev'
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
 const [ownerId] = JSON.parse((await readFile('firestore.rules', 'utf8')).match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)[1])
 const only = process.argv.find(value => value.startsWith('--only='))?.slice(7).split(',')
+const capture = !process.argv.includes('--no-screenshots')
 const stamp = Timestamp.now()
 const places = [{ id: 'a', lat: 0.06, lng: 0.06 }, { id: 'b', lat: 0.06, lng: 0.14 }]
 const [group] = planMapGroups(places)
@@ -59,7 +60,7 @@ const browser = await chromium.launch({
   ...(process.env.TRAVEL_MAP_TEST_BROWSER ? { executablePath: process.env.TRAVEL_MAP_TEST_BROWSER } : { channel: 'msedge' }),
   args: ['--enable-unsafe-swiftshader'],
 })
-await mkdir(output, { recursive: true })
+if (capture) await mkdir(output, { recursive: true })
 
 async function seed(id, { regions = [], points = places, archived = false, photoFixture = false, startDate = null, emptyDay = false } = {}) {
   await env.withSecurityRulesDisabled(async context => {
@@ -132,7 +133,7 @@ async function screenshot(page, name, extra = false) {
     const fullHeight = await page.locator('.settings-sheet').evaluate(sheet => sheet.scrollHeight)
     if (fullHeight > height) await page.setViewportSize({ width, height: fullHeight })
     await page.locator('.settings-sheet').evaluate(sheet => { sheet.scrollTop = 0 })
-    await page.screenshot({ path: output + `${name}-${width}.png`, fullPage: true, animations: 'disabled' })
+    if (capture) await page.screenshot({ path: output + `${name}-${width}.png`, fullPage: true, animations: 'disabled' })
   }
   await page.setViewportSize({ width: 390, height: 844 })
 }
@@ -450,7 +451,7 @@ try {
       const card = page.locator(`a[href="/trips/${id}"]`)
       await card.getByText(ready ? '地圖有新版本' : '還沒準備離線', { exact: true }).waitFor()
       await page.evaluate(() => document.fonts.ready)
-      await card.screenshot({ path: output + `c2-${name}-390.png`, animations: 'disabled' })
+      if (capture) await card.screenshot({ path: output + `c2-${name}-390.png`, animations: 'disabled' })
       assert.equal(calls.manifest, 1)
       assert.equal(calls.status, 0)
       assert.deepEqual(calls.downloads, [])
@@ -479,7 +480,7 @@ try {
       return pin && map && Math.abs(pin.top + pin.height / 2 - map.top - 64) <= 2
     })
     await page.evaluate(() => document.fonts.ready)
-    await page.screenshot({ path: output + 'c3-ipad-search-1194.png', animations: 'disabled' })
+    if (capture) await page.screenshot({ path: output + 'c3-ipad-search-1194.png', animations: 'disabled' })
   })
 
   await scenario('empty-day-delete', { workspace: true, emptyDay: true }, async ({ page, button }) => {
@@ -497,7 +498,7 @@ try {
     assert.equal(await dialog.locator('p').count(), 0)
     assert.deepEqual(await dialog.getByRole('button').allTextContents(), ['刪除', '取消'])
     await page.evaluate(() => document.fonts.ready)
-    await page.screenshot({ path: output + 'c3-empty-day-delete-390.png', animations: 'disabled' })
+    if (capture) await page.screenshot({ path: output + 'c3-empty-day-delete-390.png', animations: 'disabled' })
     await remove.click()
     await dialog.waitFor({ state: 'hidden' })
     await overview.getByText('空白的一天', { exact: true }).waitFor({ state: 'hidden' })
