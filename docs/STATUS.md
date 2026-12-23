@@ -1066,6 +1066,16 @@ const firebaseConfig = {
   - 驗證通過 `npm run build`、App 174／174、Worker 21／21、Rules Emulator 41／41，以及 `scripts/pr7b-fix2-checks.mjs` 的 320、375、390 px 回歸檢查。Rules、Worker、資料欄位和套件維持原版。
   - 實機待驗收：iPhone 的箭頭對齊、可點範圍及確認窗格留白，iPad 主畫面 App 的既有成員邀請流程，以及橫放時實際狀態列、iOS 頂端淡化範圍、控制項觸控與清單捲動。 [PR #13 擁有者驗收](https://github.com/Teimmersche-code/travel-map/pull/13)
 
+- 2026-12-23 09:24:34（臺北時間）經擁有者核准，從 `pr7b-layout` 的 `69e4c3f5d3aebd4391a6e8d42c3cac2a1afe2f80` 發布 PR 7b 修正 5。`firebase use` 與 `firebase projects:list` 都核對為 `travel-map-ba5ce`，`npm run build` 通過。以 `firebase deploy --only hosting --project travel-map-ba5ce --non-interactive` 發布，`firebase hosting:channel:list` 讀回正式頻道由 `763855f83505a787` 更新至 `c2a8d4b9028fc349`。Rules 與 Worker 維持原發布版本。 [正式站](https://travel-map-ba5ce.web.app/) · [PR #13 擁有者驗收](https://github.com/Teimmersche-code/travel-map/pull/13)
+  - 正式站 `/`、`/assets/index-BrEH1GX4.js`、`/sw.js` 皆回 HTTP 200，長度與 SHA-256 逐檔比對本機建置一致。
+    - 首頁 `/` 共 954 bytes，SHA-256 為 `dc4a3df7ad7758d1df34f5f1c8333374aec110e24d91ff6f186580847b3eff9f`。
+    - 入口 JavaScript 共 1,092,998 bytes，SHA-256 為 `44b04314a1bba97b008f970af18f039e533ed06d0e35bb77162e67dab20b3939`。
+    - Service Worker 共 4,372 bytes，SHA-256 為 `27bc9704b302b49080f60559aeb942fc9e5d05b7fc3d8bdb8ff0e60a96bd7ffb`。
+  - 發布沿用部署前從正式站下載的 `/tiles/` 三個原檔。部署前後完整下載皆回 HTTP 200，長度與 SHA-256 逐檔一致。
+    - `salzburg.pmtiles` 共 10,086,006 bytes，SHA-256 為 `1d51bafd1b21f59ee1e6af3565b5c4aad234cde93d9d0322f753049523785a9f`。
+    - `berchtesgaden.pmtiles` 共 4,641,048 bytes，SHA-256 為 `19feb6a5a1db712f210a3a0b38788172beb8c65f91624255e9b887171a281aa3`。
+    - `manifest.json` 共 452 bytes，SHA-256 為 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
