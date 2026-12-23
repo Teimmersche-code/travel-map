@@ -59,7 +59,7 @@ const browser = await chromium.launch(process.env.TRAVEL_MAP_TEST_BROWSER
   ? { executablePath: process.env.TRAVEL_MAP_TEST_BROWSER } : { channel: 'msedge' })
 await mkdir(output, { recursive: true })
 
-async function seed(id, { regions = [], points = places, archived = false, photoFixture = false } = {}) {
+async function seed(id, { regions = [], points = places, archived = false, photoFixture = false, startDate = null } = {}) {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore()
     const batch = writeBatch(db)
@@ -68,7 +68,7 @@ async function seed(id, { regions = [], points = places, archived = false, photo
       memberNames: { [ownerId]: '虛構擁有者', [companion.localId]: '虛構旅伴' },
       memberAuth: { [ownerId]: 'google', [companion.localId]: 'code' },
       memberLastSeen: { [ownerId]: stamp, [companion.localId]: stamp },
-      timezone: 'Etc/UTC', startDate: null, endDate: null, countries: [], lastJoinCode: null,
+      timezone: 'Etc/UTC', startDate, endDate: null, countries: [], lastJoinCode: null,
       status: archived ? 'archived' : 'active', archivedAt: archived ? stamp : null, photosPurged: false,
       offlineRegions: regions, createdAt: stamp, updatedAt: stamp,
     })
@@ -244,7 +244,7 @@ async function scenario(name, fixtures, verify) {
   const identity = state.guest ? companion : owner
   try {
     await page.goto(origin + '/pr8b-fixture')
-    await page.evaluate(async ({ apiKey, identity, providerId, archives }) => {
+    await page.evaluate(async ({ apiKey, identity, providerId, archives, list, id }) => {
       async function seedStore(name, stores, write) {
         const db = await new Promise((resolve, reject) => {
           const open = indexedDB.open(name, 1)
@@ -278,8 +278,14 @@ async function scenario(name, fixtures, verify) {
           tx.objectStore('blobs').put(new Blob([new Uint8Array(region.sizeBytes)]), key)
         }
       })
-    }, { apiKey, identity, providerId, archives: state.archive })
-    if (state.clock) await page.clock.install()
+      if (list?.preparation) {
+        localStorage.setItem(`travel-map/prepared/${identity.localId}/${id}`, JSON.stringify(list.preparation))
+      }
+      if (list?.cachedHost) {
+        localStorage.setItem('travel-map/maps-manifest', JSON.stringify({ fetchedAt: Date.now(), regions: list.cachedHost }))
+      }
+    }, { apiKey, identity, providerId, archives: state.archive, list: state.list, id })
+    if (state.clock) await page.clock.install({ time: state.clock === true ? undefined : state.clock })
     const entry = page.getByRole('button', { name: /^準備離線/ })
     const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
     const text = (value, exact = typeof value === 'string') => page.getByText(value, { exact })
@@ -290,11 +296,13 @@ async function scenario(name, fixtures, verify) {
     const back = () => button('關閉準備離線').click()
     const fastClick = locator => locator.evaluate(element => { element.click(); element.click() })
     const shoot = (image, extra) => screenshot(page, image, extra)
-    if (state.account) {
+    if (state.account || state.list) {
       await page.goto(origin)
       await page.locator(`a[href="/trips/${id}"]`).waitFor({ state: 'attached' })
-      await page.getByRole('link', { name: '帳號設定' }).click()
-      await button('離線地圖').waitFor()
+      if (state.account) {
+        await page.getByRole('link', { name: '帳號設定' }).click()
+        await button('離線地圖').waitFor()
+      }
     } else {
       await page.goto(`${origin}/trips/${id}/settings`)
       await entry.waitFor()
@@ -396,6 +404,29 @@ try {
     assert.deepEqual(calls.post, [])
     assert.equal(calls.status, 0)
   })
+
+  const newerOrchard = { ...orchard, builtAt: '2026-12-20T00:00:00Z' }
+  for (const ready of [false, true]) {
+    const name = ready ? 'list-update' : 'list-unprepared'
+    await scenario(name, {
+      clock: new Date(2026, 11, 24, 12),
+      startDate: '2027-01-28',
+      host: [newerOrchard],
+      status: ready ? 503 : 200,
+      regions: [cloudRegion(orchard)],
+      archive: [cloudRegion(orchard)],
+      list: ready ? { preparation: { completedAt: 1, missingMaps: 0 }, cachedHost: [cloudRegion(newerOrchard)] } : {},
+    }, async ({ page, calls, id }) => {
+      const card = page.locator(`a[href="/trips/${id}"]`)
+      await card.getByText(ready ? '地圖有新版本' : '還沒準備離線', { exact: true }).waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      await card.screenshot({ path: output + `c2-${name}-390.png`, animations: 'disabled' })
+      assert.equal(calls.manifest, 1)
+      assert.equal(calls.status, 0)
+      assert.deepEqual(calls.downloads, [])
+      assert.equal(await page.getByText('無法讀取伺服器地圖清單。').count(), 0)
+    })
+  }
 
   await scenario('flow', { clock: true }, async ({ page, state, calls, button, text, entry, open, back, fastClick, shoot, id }) => {
     await open()

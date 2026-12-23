@@ -16,7 +16,7 @@ import { TripImport } from './TripImport'
 import { countryName } from './countries'
 import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { leavePage } from '../navigation'
-import { formatDate } from '../ui/date-label'
+import { dateInputValue, formatDate } from '../ui/date-label'
 
 function CountriesLine({ names, count }: { names: string[]; count: number }) {
   return <>{names.slice(0, count).map((name, index) => <span key={name}>
@@ -110,7 +110,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
     }).catch(() => {})
     return () => controller.abort()
   }, [])
-  const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
+  const today = dateInputValue(new Date())
   const sorted = rows && sortMemberTrips(rows, today)
   const profile = myProfile(user, rows)
   const active = sorted?.filter(trip => trip.status === 'active') ?? []

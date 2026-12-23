@@ -180,6 +180,7 @@
   .ticket-details :is(dt, dd) { white-space: normal; }
 }
 .ticket-list .ticket-status { color: var(--ink); font-size: var(--text-small); font-weight: 700; }
+.ticket-offline-reminder { color: var(--muted); font-size: var(--text-small); }
 .archived-trips { margin-top: .3rem; }
 .empty-trip-list > p { margin-block: .25rem .65rem; }
 .offline-maps .page-topbar { margin-bottom: .45rem; }
