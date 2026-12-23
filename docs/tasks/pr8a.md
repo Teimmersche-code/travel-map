@@ -151,11 +151,16 @@ Planetiler 的 1.4 GB 固定資料（海岸線、自然地理）**存在 Release
 
 ### B4. 同一時間只進行一個工作
 - 新增一個 Durable Object 類別（新的 migration tag，用 `new_sqlite_classes`，免費方案才可用；不動 `NominatimCoordinator`），全域一個實例，依序處理開始請求，存最近一個工作。
-- 開始前先存「準備觸發」，再向 GitHub 確認 `maps.yml` 沒有未完成的執行（含不是由 Worker 觸發的）。有 → **409** `busy`，附目前工作狀態。
+- 開始前先存「準備觸發」，再向 GitHub 確認 `maps.yml` 沒有未完成的執行（含不是由 Worker 觸發的）。有 → **409**，兩種情況格式相同：`{ "error": "busy", "job": <B1 工作狀態> 或 null, "state": "queued" 或 "running" }`。
+  - Worker 觸發的工作：`job` 為完整工作狀態，`state` 與 `job.state` 相同。
+  - 不是由 Worker 觸發的（手動執行）：GitHub 不提供觸發時的輸入，無法得知內容，`job` 為 `null`；`state` 依該執行的狀態，`in_progress` 為 `running`，其他未完成狀態（`queued`、`pending`、`waiting`、`requested` 等）為 `queued`。
+- `GET /maps/job` 只回最近一個由 Worker 觸發的工作，不受手動執行影響。該工作已結束時直接回存好的結果，不呼叫 GitHub。
 - 無法向 GitHub 確認時回 503，不觸發。
 - 觸發請求逾時、不確定是否成功時，不重送：以 `id` 尋找執行；2 分鐘內視為 `queued` 並擋住新工作，之後仍找不到才算失敗。
 
 ### B5. 錯誤代碼
+
+路由本身的錯誤（4xx、5xx）沿用現有 Worker 格式 `{ "error": "<代碼>" }`，只有 409 另附 `job`、`state`（B4）。`minutes_exhausted` 與打包失敗是工作的結果，放在工作狀態的 `error` 物件（B1），HTTP 仍為 200。
 
 | 情況 | 回應或 `error.code` |
 |---|---|
@@ -183,7 +188,7 @@ Planetiler 的 1.4 GB 固定資料（海岸線、自然地理）**存在 Release
 ### 階段 B 測試（`npm run test:worker`，GitHub 與 Google 金鑰用模擬回應，測試時產生 RSA 金鑰）
 - 驗證：沒有 token、簽章錯、過期、錯的 `aud`／`iss`、`alg: none`、未知 `kid`、不在名單、匿名 → 正確代碼，且 GitHub 呼叫次數為 0。
 - 路由：只開放兩條；`publish`、多餘欄位、超過 10 張、過大範圍、過大內容被拒；既有路由的測試全部照舊通過。
-- 單一工作：兩個同時的開始請求只觸發一次；手動執行中也擋；觸發逾時不重送；完成後可再開始。
+- 單一工作：兩個同時的開始請求只觸發一次；手動執行中也擋（`job` 為 `null`，`queued`、`running` 各一例，且 `GET /maps/job` 仍回 Worker 上一個工作）；觸發逾時不重送；完成後可再開始。
 - 每個錯誤代碼各一例；log 轉址不帶 `Authorization`；**所有回應內容與標頭都不含鑰匙**。
 
 ### 階段 A、B 完成後停下
