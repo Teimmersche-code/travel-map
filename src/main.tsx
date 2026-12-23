@@ -1,7 +1,8 @@
 import { isAppleMobile, isStandalone } from './trips/invite'
 import { terminate } from 'firebase/firestore'
 import { WriteNotices } from './firebase/WriteNotices'
-import { lazy, Suspense, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import type { User } from 'firebase/auth'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Account'
 import { databaseStartup, db } from './firebase/client'
@@ -19,6 +20,20 @@ import './trips/workspace.css'
 import './trips/settings.css'
 
 const AccountStorage = lazy(() => import('./AccountStorage'))
+const AccountMaps = lazy(() => import('./offline/AccountMaps'))
+
+function AccountSettings({ user, restoreError }: { user: User; restoreError?: string }) {
+  const [maps, setMaps] = useState(false)
+  if (maps) return <Suspense fallback={<p role="status">正在讀取離線地圖…</p>}>
+    <AccountMaps user={user} close={() => setMaps(false)} />
+  </Suspense>
+  return <>
+    <AccountProfile user={user} restoreError={restoreError} />
+    <Suspense fallback={null}><AccountStorage user={user} openMaps={() => setMaps(true)} /></Suspense>
+    <GroupCard><AccountActions user={user} part="sign-out" /></GroupCard>
+    <AccountFooter showDiagnosticSwitch />
+  </>
+}
 
 function App() {
   const account = useAccount()
@@ -42,11 +57,8 @@ function Content({ account }: { account: ReturnType<typeof useAccount> }) {
   if (trip && account.ready) return <TripScreen user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
   return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
-      : path === '/settings' ? <>{user ? <AccountProfile user={user} restoreError={account.error} /> :
-        <><h1>帳號設定</h1><AccountActions user={null} restoreError={account.error} /></>}
-        {user && <Suspense fallback={null}><AccountStorage key={user.uid} user={user} /></Suspense>}
-        {user && <GroupCard><AccountActions user={user} part="sign-out" /></GroupCard>}
-        <AccountFooter showDiagnosticSwitch={!!user} /></>
+      : path === '/settings' ? user ? <AccountSettings key={user.uid} user={user} restoreError={account.error} /> :
+        <><h1>帳號設定</h1><AccountActions user={null} restoreError={account.error} /><AccountFooter /></>
       : incoming ? <Join invitation={incoming} user={user} restoreError={account.error} />
       : path === '/' ? <TripList user={user} restoreError={account.error} />
       : <><h1>無法開啟連結</h1>{account.error && <WarningLine>{account.error}</WarningLine>}

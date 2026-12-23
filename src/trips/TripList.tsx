@@ -2,7 +2,11 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import type { User } from 'firebase/auth'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
-import { listStored, watchArchives, type StoredRegion } from '../offline/storage'
+import { loadManifest, savedManifest } from '../offline/catalog'
+import { readPreparation } from '../offline/preparation-record'
+import { listStored, watchArchives } from '../offline/storage'
+import { offlineTripReminder } from '../offline/trip-reminder'
+import type { Region } from '../model'
 import { canCreate, createTrip, type TripEntry } from './data'
 import { Avatar } from './ProfileEditor'
 import { myProfile, sortMemberTrips, useMemberTrips } from './member-profile'
@@ -46,18 +50,21 @@ function TicketCountries({ codes }: { codes: string[] }) {
     </span>
   </span>
 }
-function offlineMapStatus(trip: TripEntry, installed: Map<string, StoredRegion> | undefined) {
+function offlineMapStatus(trip: TripEntry, installed: Map<string, Region> | undefined) {
   if (!trip.offlineRegions.length) return '未設定'
   if (!installed) return '無法讀取'
   const downloaded = trip.offlineRegions.filter(region => installed.has(region.file)).length
   return `${downloaded}/${trip.offlineRegions.length}`
 }
-function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: Map<string, StoredRegion> | undefined; today: string }) {
+function TripCards({ rows, installed, today, uid, host }: {
+  rows: TripEntry[]; installed: Map<string, Region> | undefined; today: string; uid: string; host: Region[];
+}) {
   return <ul className="trip-list ticket-list">{rows.map(trip => {
     const inProgress = trip.status === 'active' && trip.startDate && trip.startDate <= today && today <= (trip.endDate ?? trip.startDate)
     const day = inProgress && Math.round((Date.parse(today) - Date.parse(trip.startDate!)) / 86400000) + 1
     const startYear = trip.startDate?.slice(0, 4)
     const endYear = trip.endDate?.slice(0, 4)
+    const reminder = offlineTripReminder(trip, today, trip.ownerUid === uid, readPreparation(uid, trip.id), installed, host)
     return <li key={trip.id}><a className={inProgress ? 'in-progress' : trip.status === 'archived' ? 'is-archived' : undefined} href={'/trips/' + trip.id}>
       <div className="ticket-top">
         <div className="ticket-meta">
@@ -66,6 +73,7 @@ function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: M
         </div>
         <strong>{trip.name}</strong>
         {(day || trip.status === 'archived') && <span className="ticket-status">{day ? `進行中 · 第 ${day} 天` : '已封存'}</span>}
+        {reminder && <span className="ticket-offline-reminder">{reminder}</span>}
       </div>
       <dl className="ticket-details">
         {startYear || endYear ? <>
@@ -80,18 +88,27 @@ function TripCards({ rows, installed, today }: { rows: TripEntry[]; installed: M
 }
 function MembersTrips({ user, restoreError }: { user: User; restoreError?: string }) {
   const { rows, error } = useMemberTrips(user.uid)
-  const [installed, setInstalled] = useState<Map<string, StoredRegion>>()
+  const [installed, setInstalled] = useState<Map<string, Region>>()
+  const [host, setHost] = useState(() => savedManifest()?.regions ?? [])
   const online = useOnline()
   const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
   useEffect(() => {
     let current = true
     const refresh = () => { void listStored().then(items => {
-      if (current) setInstalled(new Map(items.map(item => [item.region.file, item])))
+      if (current) setInstalled(new Map(items.map(({ region }) => [region.file, region])))
     }, () => { if (current) setInstalled(undefined) }) }
     refresh()
     const stop = watchArchives(refresh)
     return () => { current = false; stop() }
+  }, [])
+  useEffect(() => {
+    if (!navigator.onLine) return
+    const controller = new AbortController()
+    void loadManifest(controller.signal).then(manifest => {
+      if (!controller.signal.aborted) setHost(manifest.regions)
+    }).catch(() => {})
+    return () => controller.abort()
   }, [])
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
   const sorted = rows && sortMemberTrips(rows, today)
@@ -117,7 +134,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
     {notice && <p role="status">{notice}</p>}
     {error && <p role="status">正在重新連線…</p>}
     {!sorted ? <p role="status">正在讀取行程…</p>
-      : active.length ? <TripCards rows={active} installed={installed} today={today} />
+      : active.length ? <TripCards rows={active} installed={installed} today={today} uid={user.uid} host={host} />
       : archived.length ? <p>目前沒有未封存的行程。</p>
       : canAdd ? <p>建立行程後，就能安排每天要去的地點與路線。</p>
       : <div className="empty-trip-list">
@@ -127,7 +144,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
         </ActionButton>
       </div>}
     {archived.length > 0 && <details className="archived-trips"><summary>已封存（{archived.length}）</summary>
-      <TripCards rows={archived} installed={installed} today={today} />
+      <TripCards rows={archived} installed={installed} today={today} uid={user.uid} host={host} />
     </details>}
     </div>
     {feedback}

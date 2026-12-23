@@ -2,7 +2,7 @@ const prefix = 'travel-map/prepared/'
 const accountKey = (uid: string) => prefix + encodeURIComponent(uid) + '/'
 const keyFor = (uid: string, id: string) => accountKey(uid) + encodeURIComponent(id)
 
-type PreparationRecord = {
+export type PreparationRecord = {
   completedAt?: number
   missingMaps?: number
   photos?: { data: boolean; ready: number; total: number; failedIds: string[] }

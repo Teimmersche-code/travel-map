@@ -18,7 +18,7 @@ const manifestKey = 'travel-map/maps-manifest'
 type SavedManifest = { regions: Region[]; fetchedAt: number }
 export type Manifest = { regions: Region[]; fetchedAt: number | null; fresh: boolean }
 
-function savedManifest(): SavedManifest | undefined {
+export function savedManifest(): SavedManifest | undefined {
   try {
     const record = JSON.parse(localStorage.getItem(manifestKey) ?? 'null')
     if (Number.isFinite(record?.fetchedAt) && Array.isArray(record.regions) && record.regions.every(isRegion)) return record
@@ -57,6 +57,5 @@ export function hasUpdate(remote: Region, local: Region) {
 }
 const pacific = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' })
 export const downloadDay = (time = Date.now()) => pacific.format(time)
-export const exceedsDailyBudget = (used: number, next: number) => used + next > 250_000_000
 export const formatMB = (bytes: number) => (bytes / 1_000_000).toLocaleString('zh-TW', { maximumFractionDigits: 1 }) + ' MB'
 

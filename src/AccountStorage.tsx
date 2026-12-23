@@ -12,7 +12,7 @@ import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
 import { isDatabaseClosingError } from './navigation'
-import { CardAction, FinePrint, GroupCard, WarningLine } from './ui/controls'
+import { ActionButton, CardAction, FinePrint, GroupCard, Icon, WarningLine } from './ui/controls'
 
 async function appCacheBytes() {
   let bytes = 0
@@ -29,7 +29,7 @@ async function appCacheBytes() {
 
 const approximate = (bytes?: number) => bytes === undefined ? '無法估計' : '約 ' + formatMB(bytes)
 
-export default function AccountStorage({ user }: { user: User }) {
+export default function AccountStorage({ user, openMaps }: { user: User; openMaps: () => void }) {
   const online = useOnline()
   const action = useAction()
   const [used, setUsed] = useState<number>()
@@ -113,13 +113,15 @@ export default function AccountStorage({ user }: { user: User }) {
   const percent = usage && usage.bytes * 100 / firestoreStorageLimit
   return <>
     <GroupCard title={<span className="storage-pair">手機上的資料<span>{used === undefined ? '無法估計' : '共' + approximate(used)}</span></span>}>
-      <dl className="storage-breakdown">{([
-        ['行程副本', tripBytes, '打開過的行程與照片，含已封存'],
-        ['離線地圖', maps, '在行程設定的離線地圖刪除'],
-        ['App 本體', app, '程式與字型，無法在此清除'],
-      ] as const).map(([label, bytes, description]) => <div key={label} className="storage-usage-row">
-        <dt>{label}<small>{description}</small></dt><dd>{approximate(bytes)}</dd>
-      </div>)}</dl>
+      <dl className="storage-breakdown"><div className="storage-usage-row">
+        <dt>行程副本<small>打開過的行程與照片，含已封存</small></dt><dd>{approximate(tripBytes)}</dd>
+      </div></dl>
+      <ActionButton className="storage-maps-row" onClick={openMaps} aria-label="離線地圖">
+        <span>離線地圖</span><span>{approximate(maps)} <Icon name="chevron" /></span>
+      </ActionButton>
+      <dl className="storage-breakdown"><div className="storage-usage-row">
+        <dt>App 本體<small>程式與字型，無法在此清除</small></dt><dd>{approximate(app)}</dd>
+      </div></dl>
       <CardAction {...networkProps} destructive aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
         清除行程副本{tripBytes !== undefined && `（${approximate(tripBytes)}）`}{!online && <small>需要網路</small>}
       </CardAction>
