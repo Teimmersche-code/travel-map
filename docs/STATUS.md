@@ -599,6 +599,9 @@ const firebaseConfig = {
 - 2026-11-24：分工為 Claude 規劃與驗收、Codex 實作；ChatGPT 端只使用 Codex。
 
 ## 實作紀錄
+
+- **PR 8a 階段 A、B 完成（2026-12-23，Codex）**：私人 repo 階段 A（`2550bab`）完成打包、刪除、發布與海邊比對 workflow，包含已刪除名單及部署失敗後的復原；公開 repo 階段 B（`917d916`）完成既有 Worker 的身分驗證與工作轉接、本機驗收頁及操作手冊。Geofabrik 九組指定範圍的選區驗證通過，核對現行索引後沿用任務檔的跨區組合排除清單。私人 repo 單元測試 18/18、App 174/174、Worker 34/34、Rules Emulator 41/41、正式建置與驗收頁排除檢查均通過；本機 Chrome 以模擬回應驗證驗收頁。兩個 PR 已互附連結，等 Claude 審查。尚未合併、部署 Worker 或執行 `maps.yml`。[私人 repo 階段 A PR](https://github.com/Teimmersche-code/travel-map-tiles/pull/1) · [公開 repo 階段 B PR](https://github.com/Teimmersche-code/travel-map/pull/14)
+
 - 2026-11-24：已從最新的 `origin/main` 建立 `pr0-spike` 分支，完整任務與執行順序已存於 `docs/tasks/pr0.md`。11 項驗證皆尚未執行。
 - 2026-11-24：第 4 項已備妥 Planetiler 與樣式資產腳本、同步視角比對頁及操作手冊。TypeScript 與 PWA 本體建置通過，本體預快取清單未含圖磚。首次打包估計下載約 2.42 GB（含字型與圖示）。等待擁有者核准下載、執行 Windows 打包及實際比圖，第 4 項仍為未測。
 
