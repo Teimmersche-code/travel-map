@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { placeGroups, reorderGroup } from '../src/places/itinerary.ts'
+import { mapFrame, placeGroups, reorderGroup } from '../src/places/itinerary.ts'
 
 const day = (id, date) => ({ id, date, title: id, color: '#336699', order: 0 })
 const place = (id, dayId, order) => ({ id, dayId, order, name: id, category: 'sight' })
 const stay = (id, checkInDate, checkOutDate) => ({ id, name: id, category: 'lodging', checkInDate, checkOutDate })
+
+test('empty days and candidates frame the trip without showing other days’ markers', () => {
+  const days = [day('one', '2027-04-01'), day('two', '2027-04-02'), day('empty', null)]
+  const places = [place('a', 'one', 0), place('b', 'two', 0), stay('inn', '2027-04-01', '2027-04-01')]
+  for (const filter of [{ kind: 'day', id: 'empty' }, { kind: 'candidates' }]) {
+    const [{ rows }] = placeGroups(places, days, filter)
+    assert.deepEqual(mapFrame(rows, places), { scope: 'trip', points: places })
+    assert.deepEqual(rows, [])
+  }
+  const [{ rows }] = placeGroups(places, days, { kind: 'day', id: 'one' })
+  assert.deepEqual(mapFrame(rows, places), { scope: 'selection', points: [places[2], places[0]] })
+  assert.deepEqual(mapFrame([], []), { scope: 'world', points: [] })
+})
 
 test('changes of accommodation show departure first and arrival after the regular places', () => {
   const days = [day('dated-a', '2027-04-01'), day('dated-b', '2027-04-02'), day('undated', null)]

@@ -3,7 +3,8 @@ import { FirebaseError } from 'firebase/app'
 import type { TripEntry } from '../trips/data'
 import { saveBackup } from '../trips/download'
 import { offlineHint } from '../trips/online'
-import type { useAction } from '../trips/ui'
+import { ServerWait, type useAction } from '../trips/ui'
+import { CardAction } from '../ui/controls'
 import { readPhotoArchives } from './archive'
 import { createPhotoBackup, finishPhotoRestore, photoArchiveCount, purgePhotos, restorePhotoBackup } from './archive-data'
 
@@ -32,12 +33,12 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
     }
   }, [trip.photosPurged])
 
-  function run(operation: () => Promise<void>, failure = '') {
+  function run(operation: () => Promise<void>, failure = '', target?: string) {
     if (!online || !navigator.onLine) { action.setError(offlineHint); return }
     void action.run(async () => {
       setNotice('')
       try { await operation() } finally { setProgress(undefined) }
-    }, error => failure + detail(error))
+    }, error => failure + detail(error), target)
   }
   const report = (label: string) => (value: number, total: number) => setProgress({ label, value, total })
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
@@ -59,67 +60,64 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
       report('正在檢查照片與 Firestore 空間')(0, 0)
       setRestoreResult(await restorePhotoBackup(trip.id, uid, archives, report('還原照片')))
       setRestoreFiles(undefined)
-    }, '還原未完成。')
+    }, '還原未完成。', 'restore-photos')
   }
   return <>
-    {canPurge && <section><h2>照片空間</h2>
-      {count === undefined ? <button {...networkProps} disabled={action.busy}
-        onClick={() => run(async () => setCount(await photoArchiveCount(trip.id)))}>釋放照片空間</button>
+    {canPurge && <>
+      {count === undefined ? <CardAction {...networkProps} disabled={action.busy}
+        onClick={() => run(async () => setCount(await photoArchiveCount(trip.id)))}>釋放照片空間{!online && <small>需要網路</small>}</CardAction>
         : <>
           <p>會先把這個行程的所有照片打包成 zip 存到手機，確認存好後再從雲端刪除。之後可用這個 zip 還原。</p>
           <p>照片 {count} 張</p>
           <p>重新產生的 zip 只包含雲端剩下的照片。請保留所有 zip，還原時全部選取即可。</p>
-          <div className="buttons">
-            <button {...networkProps} disabled={action.busy} onClick={() => run(async () => {
+            <CardAction {...networkProps} disabled={action.busy} onClick={() => run(async () => {
               const result = await createPhotoBackup(trip, report('照片'))
               setBackup(result); setCount(result.versions.size); setSaved(false); setConfirmed(false)
-            }, '無法產生 zip。')}>產生 zip</button>
-            {backup && <button {...networkProps} disabled={action.busy}
+            }, '無法產生 zip。')}>產生 zip{!online && <small>需要網路</small>}</CardAction>
+            {backup && <CardAction {...networkProps} disabled={action.busy}
               onClick={() => run(async () => {
                 try { await saveBackup(backup.file); setSaved(true) }
                 catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) throw error }
-              }, '無法儲存 zip。')}>儲存 zip</button>}
-          </div>
+              }, '無法儲存 zip。')}>儲存 zip{!online && <small>需要網路</small>}</CardAction>}
           {saved && <label><span><input type="checkbox" checked={confirmed} disabled={action.busy}
             onChange={event => setConfirmed(event.target.checked)} /> 我已確認 zip 已存好</span></label>}
-          {saved && backup && <><button className={online ? 'danger' : 'needs-network'} aria-describedby="photo-purge-hint"
+          {saved && backup && <><CardAction destructive className={networkProps.className} aria-describedby="photo-purge-hint"
             aria-disabled={!online || !confirmed} disabled={action.busy || (online && !confirmed)} onClick={() => run(async () => {
               await purgePhotos(trip.id, backup, report('刪除照片'))
               setBackup(undefined); setCount(undefined); setSaved(false); setConfirmed(false)
               setNotice('已釋放照片空間。')
-            }, '刪除照片未完成。保留已存好的 zip，連網後可繼續。')}>刪除照片</button>
+            }, '刪除照片未完成。保留已存好的 zip，連網後可繼續。', 'purge-photos')}>刪除照片{!online && <small>需要網路</small>}</CardAction>
+            <ServerWait action={action} target="purge-photos" />
             <p id="photo-purge-hint">請在網路穩定時進行，刪除完成前不要離開 App。</p></>}
         </>}
-    </section>}
+    </>}
     {trip.status === 'archived' && trip.photosPurged && <p>還原照片前需先取消封存</p>}
-    {canRestore && <section><h2>照片空間</h2>
+    {canRestore && <>
       <input hidden ref={input} type="file" multiple accept=".zip,application/zip" onChange={event => {
         const files = Array.from(event.currentTarget.files ?? [])
         event.currentTarget.value = ''
         if (files.length) restore(files)
       }} />
-      <div className="buttons">
-        <button {...networkProps} disabled={action.busy} onClick={chooseArchives}>從 zip 還原照片</button>
-        {restoreFiles && <button {...networkProps} disabled={action.busy} onClick={() => restore(restoreFiles, true)}>繼續還原</button>}
-      </div>
+      <CardAction {...networkProps} disabled={action.busy} onClick={chooseArchives}>從 zip 還原照片{!online && <small>需要網路</small>}</CardAction>
+      {restoreFiles && <CardAction {...networkProps} disabled={action.busy} onClick={() => restore(restoreFiles, true)}>繼續還原{!online && <small>需要網路</small>}</CardAction>}
+      <ServerWait action={action} target="restore-photos" />
       {restoreResult && <>
         <p role="status">已還原 {restoreResult.restored} 張照片</p>
         <p>還有其他照片 zip 要還原嗎？</p>
-        <div className="buttons">
-          <button {...networkProps} disabled={action.busy} onClick={chooseArchives}>再選 zip</button>
-          <button {...networkProps} disabled={action.busy} onClick={() => run(async () => {
+          <CardAction {...networkProps} disabled={action.busy} onClick={chooseArchives}>再選 zip{!online && <small>需要網路</small>}</CardAction>
+          <CardAction {...networkProps} disabled={action.busy} onClick={() => run(async () => {
             await finishPhotoRestore(trip.id, uid)
             setNotice('照片還原完成。')
-          }, '無法完成還原。')}>完成還原</button>
-        </div>
+          }, '無法完成還原。', 'finish-restore')}>完成還原{!online && <small>需要網路</small>}</CardAction>
+          <ServerWait action={action} target="finish-restore" />
       </>}
-    </section>}
+    </>}
     {progress && <p role="status">{progress.label}{progress.total > 0 && ` ${progress.value}/${progress.total}`}
       {' '}<progress max={progress.total || undefined} value={progress.total ? progress.value : undefined} /></p>}
     {notice && <p role="status">{notice}</p>}
-    {!!restoreResult?.skipped.length && <section><h2>略過 {restoreResult.skipped.length} 張照片</h2>
+    {!!restoreResult?.skipped.length && <div><p>略過 {restoreResult.skipped.length} 張照片</p>
       <ul>{restoreResult.skipped.map(({ entry, reason }, index) =>
         <li key={entry.file + '/' + index}>{entry.placeName} · {entry.file} · {reason}</li>)}</ul>
-    </section>}
+    </div>}
   </>
 }

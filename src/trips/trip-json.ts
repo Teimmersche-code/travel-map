@@ -3,9 +3,10 @@ import { estimateDeletionBytes } from '../firebase/delete-size.ts'
 import { isValidSegments } from '../legs/segments.ts'
 import type { Day, Leg, LegOption, Place, Trip } from '../model/index.ts'
 import { isRegionList } from '../offline/regions.ts'
+import { isCountryList } from './countries.ts'
 
 type WithId<T> = T & { id: string }
-type TripDetails = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone' | 'offlineRegions'>
+type TripDetails = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone' | 'offlineRegions' | 'countries'>
 type PlaceFields = Omit<Place, 'updatedAt' | 'updatedBy'>
 type LegFields = Omit<Leg, 'updatedAt' | 'updatedBy' | 'draftFetchedAt'> & { draftFetchedAt: string | null }
 type OptionFields = Omit<LegOption, 'updatedAt' | 'updatedBy' | 'fetchedAt' | 'createdAt'> & { fetchedAt: string | null; createdAt: string }
@@ -54,7 +55,7 @@ const iso = ({ seconds, nanoseconds }: Timestamp) => new Date(seconds * 1000).to
 
 const tripFields = {
   name: text(100, 1), startDate: nullable(matches(dateShape)), endDate: nullable(matches(dateShape)),
-  timezone: text(100, 1), offlineRegions: isRegionList,
+  timezone: text(100, 1), offlineRegions: isRegionList, countries: isCountryList,
 } satisfies Fields<TripDetails>
 const dayFields = {
   date: nullable(calendar), title: text(100), color: matches(/^#[0-9a-fA-F]{6}$/), order: number,
@@ -114,7 +115,8 @@ const backupFields: Fields<TripBackup> = {
 
 export function validateTripBackup(input: unknown) {
   const data = validateFields(input, backupFields, '匯入檔')
-  const trip = validateFields<TripDetails>(data.trip, tripFields, 'trip')
+  const rawTrip = Object.hasOwn(data.trip, 'countries') ? data.trip : { ...data.trip, countries: [] }
+  const trip = validateFields<TripDetails>(rawTrip, tripFields, 'trip')
   if (trip.startDate && trip.endDate && trip.startDate > trip.endDate) invalid('trip.endDate', '結束日期早於出發日期')
   const days = validateRows<Day>(data.days, dayFields, 'days')
   const dayIds = new Set(days.map(day => day.id))
@@ -183,7 +185,8 @@ function optionOrder(a: WithId<OptionFields>, b: WithId<OptionFields>) {
 
 export function makeTripBackup(rows: TripRows, exportedAt = new Date()): TripBackup {
   return {
-    format: 'travel-map-trip', version: 1, exportedAt: exportedAt.toISOString(), trip: pick(rows.trip, tripFields),
+    format: 'travel-map-trip', version: 1, exportedAt: exportedAt.toISOString(),
+    trip: pick({ ...rows.trip, countries: rows.trip.countries ?? [] }, tripFields),
     days: rows.days.map(({ id, ...fields }) => ({ id, ...pick(fields, dayFields) })),
     places: rows.places.map(place => ({ id: place.id, ...pick<PlaceFields>(place, placeFields) })),
     legs: rows.legs.map(leg => ({ id: leg.id, ...pick<LegFields>({

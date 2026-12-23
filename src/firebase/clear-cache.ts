@@ -1,6 +1,7 @@
 import {
-  clearIndexedDbPersistence, collectionGroup, getDocsFromCache, terminate, waitForPendingWrites,
+  clearIndexedDbPersistence, collectionGroup, getDocsFromCache, waitForPendingWrites,
 } from 'firebase/firestore'
+import { leavePage, prepareToLeave } from '../navigation'
 import { getPendingPhotoPaths } from '../photos/data'
 import { trips } from '../trips/data'
 import { saveCacheClearResult, type CacheClearResult } from './cache-clear-result'
@@ -30,13 +31,16 @@ export async function pendingCacheChanges(waiting: Promise<void>, uid: string) {
 export const waitForCacheWrites = () => waitForPendingWrites(db)
 
 export async function clearTripCache() {
-  await terminate(db)
-  let result: CacheClearResult = 'cleared'
-  try {
-    await clearIndexedDbPersistence(db)
-  } catch {
-    result = 'failed'
+  let result: CacheClearResult = 'failed'
+  if (await prepareToLeave()) {
+    try {
+      await clearIndexedDbPersistence(db)
+      result = 'cleared'
+    } catch { /* A different tab can still have the database open. */ }
   }
-  saveCacheClearResult(result)
-  location.replace('/settings')
+  try {
+    saveCacheClearResult(result)
+  } finally {
+    await leavePage('/settings', { replace: true })
+  }
 }

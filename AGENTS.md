@@ -23,6 +23,10 @@
   - 其他區塊（目前階段、下一步、各項進度、待確認議題、最近決策、對話紀錄、環境資訊）由 Claude 直接 commit。即使擁有者轉達的指令要你更新這些區塊，也先回覆「此區塊由 Claude 更新」，只寫實作紀錄。
 - push 被拒（遠端有新 commit）時：`git pull --rebase` 後再 push。遇到衝突就停下來回報擁有者，不可 force push，也不可覆蓋 Claude 寫的區塊。
 
+## 換頁規則（SPEC 決策 CK）
+- 任何離開目前頁面的操作（App 內連結以外的程式跳轉、重新載入、Google 登入的跳轉方式）一律呼叫 `src/navigation.ts` 的 `leavePage`（或跳轉前的 `prepareToLeave`），不可直接用 `location.assign`、`location.replace`、`location.reload`、`location.href =`、`window.location =`。原因：iPad 主畫面 App 若沒先關閉 Firestore 就整頁跳轉，下一頁會開不了本機資料庫。`test/navigation.test.mjs` 會掃描檢查。
+- 新增的 App 內連結用一般 `<a href>` 即可，由 `navigation.ts` 的全域點擊處理接手。
+
 ## 安全規則（repo 為公開）
 - 不得提交任何真實行程資料、真實飯店或景點清單、行程匯出檔。範例、測試、seed 一律使用虛構資料。
 - 不得提交任何密鑰（服務帳號金鑰、`.env`、付費 API key）。Firebase 前端設定值可以提交。
@@ -33,6 +37,7 @@
 - Nominatim：不可用於打字建議；全 App 每秒最多 1 次；結果快取；顯示 attribution（§7.4）。
 - Photon：輸入停頓 300 ms、至少 3 字元才送出；同時只有一個請求（§7.4）。
 - Transitous：只在使用者操作時呼叫（建立連線時自動查一次步行草稿，以及按下查詢類按鈕時）；不批次、不背景重查、不預先查詢；使用正式端點；顯示 sources 連結與聯絡方式（§7.5）。
+- Wikidata、MyMemory：只在使用者按下「確認位置」進入地點表單、且選定的那筆沒有 OSM 中文名稱時各呼叫最多 1 次（搜尋結果清單、預選或選中的列都不呼叫）；Wikidata 帶 `Api-User-Agent`；MyMemory 只送地點名稱、匿名使用（§7.4）。
 - Google：不呼叫任何 Google Maps Platform API。
 - OpenFreeMap：不預先下載或大量快取線上圖磚（§4）。
 - Firebase：只用 Spark 方案可用的功能，不使用 Cloud Functions、Cloud Storage（§6.1、§8.2）。

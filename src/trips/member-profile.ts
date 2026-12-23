@@ -1,0 +1,39 @@
+import type { User } from 'firebase/auth'
+import { useEffect, useState } from 'react'
+import { watchQuery } from '../firebase/subscriptions'
+import { memberTrips, readTrip, trips, type TripEntry } from './data'
+import { dateInputValue } from '../ui/date-label'
+
+import { chosenPortrait, defaultAvatar, tripAvatars } from './portraits'
+
+export function sortMemberTrips(rows: readonly TripEntry[], today = dateInputValue(new Date())) {
+  function group(trip: TripEntry) {
+    const end = trip.endDate ?? trip.startDate
+    return !end ? 2 : end < today ? 1 : 0
+  }
+  return [...rows].sort((a, b) => group(a) - group(b)
+    || (a.startDate ?? a.endDate ?? '').localeCompare(b.startDate ?? b.endDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
+}
+
+export function myProfile(user: User, rows: readonly TripEntry[] = []) {
+  const sorted = sortMemberTrips(rows)
+  const trip = sorted.find(item => item.status === 'active') ?? sorted[0]
+  const name = trip?.memberNames[user.uid] ?? (user.isAnonymous ? '訪客' : user.displayName?.trim() || '擁有者')
+  const chosen = chosenPortrait(trip?.memberAvatars?.[user.uid])
+  const avatar = trip ? tripAvatars(trip).get(user.uid) ?? defaultAvatar(user.uid) : defaultAvatar(user.uid)
+  return { name, avatar, chosen: chosen?.code }
+}
+
+export function useMemberTrips(uid?: string) {
+  const [snapshot, setSnapshot] = useState<{ uid: string; rows: TripEntry[]; fromCache: boolean }>()
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    setSnapshot(undefined)
+    if (!uid) return
+    return watchQuery(memberTrips(uid), trips.path, snapshot => {
+      setSnapshot({ uid, rows: snapshot.docs.map(doc => readTrip(doc.id, doc.data())), fromCache: snapshot.metadata.fromCache })
+    }, setError)
+  }, [uid])
+  const current = snapshot?.uid === uid ? snapshot : undefined
+  return { rows: current?.rows, error, fromServer: current?.fromCache === false }
+}

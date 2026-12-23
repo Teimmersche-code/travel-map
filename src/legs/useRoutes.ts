@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
 import type { LegOption, Segment } from '../model'
+import { isDatabaseClosingError } from '../navigation'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import {
   addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails, updateOptionRoute,
   watchLegs, watchOptions, type LegEntry, type OptionDetails, type OptionEntry, type Options,
 } from './data'
 import {
-  DEFAULT_VISIBLE_TRANSIT_OPTIONS, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow,
+  DEFAULT_VISIBLE_TRANSIT_OPTIONS, markVariantSaved, queryWindow, rankTransitOptions, type QueryBasis, type QueryWindow,
   type TransitOption, type TransitVariant,
 } from './journeys'
 import { primaryOption } from './route-view'
@@ -18,7 +19,7 @@ import { emptyDraft, routeQueryBusy, runRouteQuery, subscribeRouteQuery } from '
 
 type Results = {
   legId: string; window: QueryWindow; options: TransitOption[]; fetchedAt: Timestamp; replaceId?: string;
-  showOther?: boolean; expandedVariants?: ReadonlySet<string>;
+  saved?: ReadonlySet<TransitVariant>; showOther?: boolean; expandedVariants?: ReadonlySet<string>;
 }
 const emptyOptions: Options = { valid: [], invalid: [] }
 
@@ -51,7 +52,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     const visibleOptions = (results.showOther ? ranked : ranked.slice(0, DEFAULT_VISIBLE_TRANSIT_OPTIONS))
       .map(row => ({ ...row, showVariants: results.expandedVariants?.has(row.option.key) ?? false }))
     currentResults = {
-      window: results.window, legId: results.legId, fetchedAt: results.fetchedAt, replaceId: results.replaceId,
+      saved: results.saved, window: results.window, legId: results.legId, fetchedAt: results.fetchedAt, replaceId: results.replaceId,
       showOther: results.showOther ?? false, expandedVariants: results.expandedVariants, visibleOptions,
       visiblePreviews: visibleOptions.flatMap(({ option, showVariants }) =>
         showVariants ? [option.representative, ...option.variants] : [option.representative]),
@@ -77,8 +78,12 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
 
   function write(action: () => Promise<void>, failure = '無法儲存路線，請確認行程權限後重試。') {
     setMessage('')
-    try { void action().catch(() => setMessage(failure)) }
-    catch (error) { setMessage(error instanceof Error ? error.message : failure) }
+    try { void action().catch(error => showFailure(error, failure)) }
+    catch (error) { showFailure(error, error instanceof Error ? error.message : failure) }
+  }
+
+  function showFailure(error: unknown, message: string) {
+    if (!isDatabaseClosingError(error)) setMessage(message)
   }
 
   function writeDeletion(count: number, action: () => Promise<void>, failure: string) {
@@ -98,23 +103,23 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     open(id)
     creating.current.add(id)
     const save = saveLeg(tripId, uid, from.id, to.id, emptyDraft('pending'))
-    void save.catch(() => {
-      if (openRef.current === id) setMessage('無法建立連線，請確認行程權限後重試。')
+    void save.catch(error => {
+      if (openRef.current === id) showFailure(error, '無法建立連線，請確認行程權限後重試。')
     }).finally(() => creating.current.delete(id))
     if (!navigator.onLine) return
     void runRouteQuery(async ({ walking, transit }) => {
       const draft = await walking(from, to)
       const update = updateDraft(tripId, uid, id, draft)
-      void update.catch(() => {
-        if (openRef.current === id) setMessage('無法儲存步行草稿，請稍後重試。')
+      void update.catch(error => {
+        if (openRef.current === id) showFailure(error, '無法儲存步行草稿，請稍後重試。')
       })
       if (!returnBasis || !navigator.onLine) return
       const now = new Date()
       const window = queryWindow(returnBasis, await placeTimezone(from, timezone), now)
       const options = await transit(from, to, window)
       if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.fromDate(now) })
-    }).catch(() => {
-      if (openRef.current === id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    }).catch(error => {
+      if (openRef.current === id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
 
@@ -134,8 +139,8 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
       const window = queryWindow(basis, await placeTimezone(from, timezone), now)
       const options = await transit(from, to, window)
       if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.fromDate(now), replaceId })
-    }).catch(() => {
-      if (openRef.current === leg.id) setMessage('無法查詢大眾運輸，請稍後重試。')
+    }).catch(error => {
+      if (openRef.current === leg.id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
 
@@ -146,27 +151,35 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     setMessage('')
     void runRouteQuery(({ walking }) => walking(from, to)).then(draft => {
       if (draft.draftKind === 'pending' && openRef.current === leg.id) setMessage('無法查詢步行路線，請稍後重試。')
-      void updateDraft(tripId, uid, leg.id, draft).catch(() => setMessage('無法儲存步行草稿，請稍後重試。'))
+      void updateDraft(tripId, uid, leg.id, draft).catch(error => showFailure(error, '無法儲存步行草稿，請稍後重試。'))
     })
   }
 
   function optionsFor(id: string) { return validOptions.filter(option => option.legId === id) }
 
   function saveResult(leg: LegEntry, option: TransitOption, variant: TransitVariant, choice: ReplacementChoice = 'query') {
-    if (results?.legId !== leg.id) return
+    if (results?.legId !== leg.id || results.saved?.has(variant)) return
     const { segments, durationMin, distanceM } = variant
     const fields = { segments, departuresInWindow: option.departuresInWindow,
       fetchedAt: results.fetchedAt, queryDate: results.window.date, queryBasis: results.window.basis }
     const replaceId = results.replaceId
     if (replaceId && !optionsFor(leg.id).some(item => item.id === replaceId)) return
-    write(() => replaceId ? replaceOption(tripId, uid, replaceId, { ...fields, ...replacementMetrics(variant, choice) }) :
-      addOption(tripId, uid, leg.id, { ...fields, durationMin, distanceM, kind: 'transit' }, !optionsFor(leg.id).length))
-    const remaining = results.options.flatMap(group => {
-      if (group !== option) return [group]
-      const [representative, ...variants] = [group.representative, ...group.variants].filter(item => item !== variant)
-      return representative ? [{ ...group, representative, variants }] : []
+    if (replaceId) {
+      write(() => replaceOption(tripId, uid, replaceId, { ...fields, ...replacementMetrics(variant, choice) }))
+      setResults(undefined)
+      return
+    }
+    const markSaved = (saved: boolean) => setResults(current => current?.options === results.options
+      ? { ...current, saved: markVariantSaved(current.saved, variant, saved) } : current)
+    markSaved(true)
+    write(async () => {
+      try {
+        await addOption(tripId, uid, leg.id, { ...fields, durationMin, distanceM, kind: 'transit' }, !optionsFor(leg.id).length)
+      } catch (error) {
+        markSaved(false)
+        throw error
+      }
     })
-    setResults(replaceId || !remaining.length ? undefined : { ...results, options: remaining })
   }
 
   function toggleVariants(key: string) {

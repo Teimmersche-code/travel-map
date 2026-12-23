@@ -22,12 +22,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: {
         id: '/',
-        name: '旅遊地圖',
-        short_name: '旅遊地圖',
+        name: 'GuideMap',
+        short_name: 'GuideMap',
         lang: 'zh-Hant',
         start_url: '/',
         display: 'standalone',
-        theme_color: '#25473f',
+        theme_color: '#f4f3ef',
         background_color: '#f4f3ef',
         icons: appIcons,
       },
@@ -36,6 +36,7 @@ export default defineConfig({
         globPatterns: [
           'index.html',
           'assets/*.{js,css}',
+          'avatars/*.webp',
           'registerSW.js',
           // VitePWA adds the generated manifest and its icons.
           ...precacheGlyphs,

@@ -13,9 +13,11 @@ export interface Trip {
   startDate: string | null
   endDate: string | null
   timezone: string
+  countries: string[]
   ownerUid: string
   memberUids: string[]
   memberNames: Record<string, string>
+  memberAvatars?: Record<string, string>
   memberAuth: Record<string, MemberAuth>
   memberLastSeen: Record<string, Timestamp>
   lastJoinCode: string | null

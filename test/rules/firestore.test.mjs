@@ -103,6 +103,33 @@ test('a successful join consumes the invitation', async () => {
   assert.equal((await getDoc(invite(db))).exists(), false, 'a used invite must be absent')
 })
 
+const tenCountries = ['AT', 'DE', 'CZ', 'SK', 'HU', 'SI', 'FR', 'IT', 'GB', 'US']
+const invalidCountries = [['at'], ['AUT'], [4], [...tenCountries, 'JP'], 'AT', [...tenCountries.slice(0, 9), 4]]
+
+test('trip creation accepts omitted, empty and valid country lists and rejects invalid lists', async () => {
+  const db = login(owner)
+  await assertSucceeds(setDoc(trip(db, 'no-countries'), makeTrip()))
+  await assertSucceeds(setDoc(trip(db, 'empty-countries'), { ...makeTrip(), countries: [] }))
+  await assertSucceeds(setDoc(trip(db, 'ten-countries'), { ...makeTrip(), countries: tenCountries }))
+  for (const [index, countries] of invalidCountries.entries()) {
+    await assertFails(setDoc(trip(db, `invalid-country-${index}`), { ...makeTrip(), countries }))
+  }
+})
+
+test('active members can change countries with other metadata and archived members cannot', async () => {
+  await assertSucceeds(join())
+  const ownerTrip = trip(login(owner))
+  const guestTrip = trip(login(guest, 'anonymous'))
+  const updateCountries = (ref, countries) => updateDoc(ref, { countries, updatedAt: serverTimestamp() })
+  await assertSucceeds(updateCountries(ownerTrip, []))
+  await assertSucceeds(updateDoc(guestTrip, { name: '月港散步', countries: tenCountries, updatedAt: serverTimestamp() }))
+  for (const countries of invalidCountries) await assertFails(updateCountries(guestTrip, countries))
+  await assertFails(updateCountries(guestTrip, deleteField()))
+  await assertSucceeds(updateDoc(ownerTrip, { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+  await assertFails(updateCountries(ownerTrip, []))
+  await assertFails(updateCountries(guestTrip, []))
+})
+
 test('only an allowlisted Google identity can create a trip with itself as sole owner', async () => {
   for (const [uid, provider] of [[outsider, 'google.com'], [guest, 'anonymous'], [owner, 'anonymous']]) {
     await assertFails(setDoc(trip(login(uid, provider), 'new'), makeTrip(uid)))
@@ -455,7 +482,7 @@ test('joining changes only the caller’s matching membership, name and server t
     { memberUids: [owner, guest, guest] }, { ['memberNames.' + guest]: '' }, { ['memberAuth.' + guest]: 'google' },
   ]) await assertFails(commitJoin(trip(login(guest, 'anonymous')), { ...valid, ...change }, code))
   await join()
-  await assertFails(updateDoc(trip(login(guest)), new FieldPath('memberNames', guest), '改名', 'lastJoinCode', code))
+  await assertFails(updateDoc(trip(login(guest)), new FieldPath('memberNames', guest), '改名', 'lastJoinCode', otherCode))
 })
 test('only Google-authenticated members can upgrade their own code entry alone', async () => {
   await join()
@@ -474,6 +501,45 @@ test('last seen writes require own server timestamp and no other changes', async
   for (const offset of [-60000, 60000]) await assertFails(updateDoc(ref, new FieldPath('memberLastSeen', guest), Timestamp.fromMillis(Date.now() + offset)))
   await assertFails(updateDoc(ref, new FieldPath('memberLastSeen', guest), serverTimestamp(), 'updatedAt', serverTimestamp()))
 })
+test('members can update only their own valid profile on active trips, including legacy trips without avatars', async () => {
+  await join()
+  const ref = trip(login(guest, 'anonymous'))
+  const name = 'memberNames.' + guest
+  const avatar = 'memberAvatars.' + guest
+  assert.equal((await getDoc(ref)).data().memberAvatars, undefined)
+  await assertSucceeds(updateDoc(ref, { [name]: '新名字' }))
+  await seed(db => updateDoc(trip(db), { [avatar]: 'p03-c2' }))
+  await assertSucceeds(updateDoc(ref, { [name]: '舊代號旅人' }))
+  assert.equal((await getDoc(ref)).get(avatar), 'p03-c2')
+  await assertSucceeds(updateDoc(ref, { [avatar]: 'p13' }))
+  await assertSucceeds(updateDoc(ref, { [avatar]: 'p02' }))
+  await assertSucceeds(updateDoc(ref, { [name]: '星旅人', [avatar]: 'p07' }))
+  for (const fields of [
+    { ['memberNames.' + owner]: '其他' }, { ['memberAvatars.' + owner]: 'p04' },
+    { [name]: '' }, { [name]: '旅'.repeat(61) }, { [avatar]: 'p03-c2' }, { [avatar]: 'p100' }, { [avatar]: 'p1' },
+    { [avatar]: deleteField() }, { memberAvatars: ['p01'] }, { [name]: '同行', name: '別的行程' },
+  ]) await assertFails(updateDoc(ref, fields))
+  await seed(db => updateDoc(trip(db), { status: 'archived', archivedAt: serverTimestamp() }))
+  await assertFails(updateDoc(ref, { [avatar]: 'p03' }))
+})
+
+test('trip creation and invitation join carry only the caller’s avatar, and removal must clear it', async () => {
+  const ownerDb = login(owner)
+  await assertSucceeds(setDoc(trip(ownerDb, 'other'), { ...makeTrip(), memberAvatars: { [owner]: 'p01' } }))
+  await assertFails(setDoc(trip(ownerDb, 'legacy-avatar'), { ...makeTrip(), memberAvatars: { [owner]: 'p01-c2' } }))
+  await assertFails(setDoc(trip(ownerDb, 'foreign-avatar'), { ...makeTrip(), memberAvatars: { [guest]: 'p01' } }))
+  const guestRef = trip(login(guest, 'anonymous'))
+  const own = 'memberAvatars.' + guest
+  await assertFails(commitJoin(guestRef, { ...joining(guest), ['memberAvatars.' + owner]: 'p02' }, code))
+  await assertFails(commitJoin(guestRef, { ...joining(guest), [own]: 'invalid' }, code))
+  await assertSucceeds(commitJoin(guestRef, { ...joining(guest), [own]: 'p09' }, code))
+  assert.equal((await getDoc(guestRef)).data().memberAvatars[guest], 'p09')
+  const ref = trip(ownerDb)
+  await assertFails(updateDoc(ref, remove(guest)))
+  await assertSucceeds(updateDoc(ref, { ...remove(guest), [own]: deleteField() }))
+  assert.deepEqual((await getDoc(ref)).data().memberAvatars, {})
+})
+
 test('owner removes all and only the departing membership fields and can delete the trip', async () => {
   await join()
   await issue(otherCode)

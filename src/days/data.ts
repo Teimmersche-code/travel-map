@@ -6,7 +6,7 @@ import {
 import { db } from '../firebase/client'
 import type { Day, Place } from '../model'
 import { markTripChildCreated, tripRef } from '../trips/data'
-import type { DayEntry } from './schedule'
+import type { DayEntry, DisplacedDay } from './schedule'
 
 const daysRef = (tripId: string) => collection(tripRef(tripId), 'days')
 const dayRef = (tripId: string, id: string) => doc(daysRef(tripId), id)
@@ -17,23 +17,26 @@ export function watchDays(tripId: string, receive: (days: DayEntry[], pending: n
   })), snapshot.docs.filter(item => item.metadata.hasPendingWrites).length), status)
 }
 
-export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced?: DayEntry) {
+export function saveDay(tripId: string, day: Day, existing?: DayEntry, displaced?: DisplacedDay) {
+  const ref = existing ? dayRef(tripId, existing.id) : doc(daysRef(tripId))
+  const fields = {
+    ...(day.title !== existing?.title && { title: day.title }),
+    ...(day.color !== existing?.color && { color: day.color }),
+    ...(day.date !== existing?.date && { date: day.date }),
+  }
   if (existing && !displaced) {
-    const fields = {
-      ...(day.title !== existing.title && { title: day.title }),
-      ...(day.color !== existing.color && { color: day.color }),
-      ...(day.date !== existing.date && { date: day.date }),
-    }
-    return Object.keys(fields).length ? observeResult('寫入', dayRef(tripId, existing.id).path, updateDoc(dayRef(tripId, existing.id), fields)) : Promise.resolve()
+    const saved = Object.keys(fields).length ? observeResult('寫入', ref.path, updateDoc(ref, fields)) : Promise.resolve()
+    return { id: ref.id, saved }
   }
   const batch = writeBatch(db)
-  if (existing) batch.update(dayRef(tripId, existing.id), { date: day.date })
+  if (existing) batch.update(ref, fields)
   else {
-    batch.set(doc(daysRef(tripId)), day)
+    batch.set(ref, day)
     markTripChildCreated(batch, tripId)
   }
-  if (displaced) batch.update(dayRef(tripId, displaced.id), { date: existing?.date ?? null })
-  return observeResult('寫入', daysRef(tripId).path, batch.commit(), '天數 ' + day.title + (displaced ? '、' + displaced.title : ''))
+  if (displaced) batch.update(dayRef(tripId, displaced.day.id), { date: displaced.date })
+  const saved = observeResult('寫入', daysRef(tripId).path, batch.commit(), '天 ' + day.title + (displaced ? '、' + displaced.day.title : ''))
+  return { id: ref.id, saved }
 }
 
 export function dayPlaces(tripId: string, id: string) {

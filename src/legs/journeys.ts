@@ -1,6 +1,8 @@
 import type { Leg, LegOption, Segment } from '../model/index.ts'
 import { decodePolyline, routeDistance, storePolyline } from './polyline.ts'
 import { isValidSegments } from './segments.ts'
+import { formatDate } from '../ui/date-label.ts'
+import { timezoneName } from '../ui/timezone.ts'
 
 export type QueryBasis = NonNullable<LegOption['queryBasis']>
 export const SEARCH_WINDOW_SECONDS = 7200
@@ -132,26 +134,25 @@ export function formatWeekdayHeadway(count: number) {
 
 function queryClockText(date: Date, timezone: string) {
   const parts = Object.fromEntries(calendarClock(timezone).formatToParts(date).map(({ type, value }) => [type, value]))
-  return `${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`
+  return `${formatDate(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`
 }
 
 export function formatNowQuery(date: Date, timezone: string) {
-  return `依 ${queryClockText(date, timezone)}（${timezone}）查詢`
+  return `依 ${queryClockText(date, timezone)}（${timezoneName(timezone)}）查詢`
 }
 
 export function formatWeekdayQuery(date: string, timezone: string) {
-  const weekday = new Intl.DateTimeFormat('zh-TW', { timeZone: 'UTC', weekday: 'narrow' }).format(new Date(date + 'T00:00:00Z'))
-  return `依 ${date.slice(5).replace('-', '/')}（${weekday}）平日 10:00–12:00 · ${timezone}`
+  return `依 ${formatDate(date)}平日 10:00–12:00 · ${timezoneName(timezone)}`
 }
 
-export function formatNowDepartures(window: QueryWindow, departures: readonly number[]) {
+export function formatNowDepartures(window: QueryWindow, departures: readonly number[], includeQuery = true) {
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: window.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-  return `${formatNowQuery(window.start, window.timezone)} · 接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
+  return `${includeQuery ? formatNowQuery(window.start, window.timezone) + ' · ' : ''}接下來 ${departures.map(value => time.format(value)).join('、')} 出發`
 }
 
 export function noTransitResults(window: QueryWindow) {
   if (window.basis === 'now') return [
-    `現在起 2 小時內查無班次（依 ${queryClockText(window.start, window.timezone)} 當地時間）。可改按「查詢大眾運輸」看平日白天班次。`,
+    `現在起 2 小時內查無班次（${formatNowQuery(window.start, window.timezone)}）。可改按「查詢大眾運輸」看平日白天班次。`,
   ]
   return [
     '查無大眾運輸路線',
@@ -248,4 +249,12 @@ export function rankTransitOptions(options: readonly TransitOption[], draft: Pic
     slowerThanWalkMinutes: walkMinutes !== null && Math.round(option.representative.durationMin) >= walkMinutes ? walkMinutes : null,
   })).sort((a, b) => Number(a.slowerThanWalkMinutes !== null) - Number(b.slowerThanWalkMinutes !== null) ||
     a.option.representative.durationMin - b.option.representative.durationMin)
+}
+
+// Variants keep their identity for the lifetime of one query, even when groups are re-ranked.
+export function markVariantSaved(saved: ReadonlySet<TransitVariant> | undefined, variant: TransitVariant, value = true) {
+  const next = new Set(saved)
+  if (value) next.add(variant)
+  else next.delete(variant)
+  return next
 }

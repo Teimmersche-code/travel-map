@@ -2,61 +2,105 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
-import { inviteText, isStandalone, parseInvitation, type Invitation } from './invite'
-import { useAction } from './ui'
+import { inviteText, isAppleMobile, isStandalone, parseInvitation, type Invitation } from './invite'
+import { ServerWait, useAction } from './ui'
+import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
+import { isDatabaseClosingError, leavePage } from '../navigation'
+import { useFormDismiss } from '../ui/form-dismiss'
+import { myProfile, useMemberTrips } from './member-profile'
+import { inviteMembership } from './invite-membership'
 
-export function InviteEntry() {
+export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
   const online = useOnline()
   const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
+  const [prefill, setPrefill] = useState('')
+  const [edited, setEdited] = useState<string>()
   const [message, setMessage] = useNetworkMessage()
+  const generation = useRef(0)
+  const value = edited ?? prefill
+  const dismiss = useFormDismiss(value, prefill)
   const invite = parseInvitation(value)
   async function paste() {
-    setOpen(true)
+    const requestId = ++generation.current
+    setMessage('')
     try {
       const text = await navigator.clipboard.readText()
-      if (!parseInvitation(text)) { setMessage('剪貼簿裡沒有有效的邀請，請在下方手動貼上。'); return }
-      setValue(text)
+      if (requestId !== generation.current) return
+      if (!parseInvitation(text)) { setMessage('剪貼簿裡不是邀請連結，請重新複製'); return }
+      setPrefill(text)
+      setEdited(undefined)
       setMessage('')
-    } catch { setMessage('無法讀取剪貼簿，請在下方手動貼上邀請連結或邀請碼。') }
+    } catch { if (requestId === generation.current) setMessage('無法讀取剪貼簿，請長按輸入框貼上') }
   }
-  return <section className="invite-entry">
-    <button className={online ? undefined : 'needs-network'} onClick={() => online ? void paste() : setMessage(offlineHint)}>我有邀請碼</button>
-    {message && <p role="alert">{message}</p>}
-    {open && <form onSubmit={event => {
+  const close = () => { generation.current++; setOpen(false); setMessage('') }
+  const request = () => {
+    if (!online) { setMessage(offlineHint); return }
+    setPrefill('')
+    setEdited(undefined)
+    setMessage('')
+    setOpen(true)
+  }
+  return <>
+    {trigger ? trigger(request) : <ActionButton className={online ? undefined : 'needs-network'} aria-disabled={!online} onClick={request}>
+      我有邀請碼{!online && <small>需要網路</small>}</ActionButton>}
+    {!open && message && <WarningLine>{message}</WarningLine>}
+    {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
-      if (invite) location.assign('/join/' + inviteText(invite))
+      generation.current++
+      if (invite) void leavePage('/join/' + inviteText(invite))
       else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
-      <label>邀請連結或邀請碼<input value={value} autoCapitalize="none" spellCheck={false}
-        onChange={event => { setValue(event.target.value); setMessage('') }} /></label>
-      <button type="submit">確認邀請</button>
-    </form>}
-  </section>
+      <GroupCard rows><div className="ui-field-row invite-paste-row">
+        <input aria-label="邀請連結或邀請碼" placeholder="邀請連結或邀請碼"
+          value={value} autoCapitalize="none" spellCheck={false}
+          onChange={event => { generation.current++; setEdited(event.target.value); setMessage('') }} />
+        <ActionButton variant="small" onClick={() => void paste()}>貼上</ActionButton>
+      </div>{message && <WarningLine>{message}</WarningLine>}</GroupCard>
+      <ActionButton type="submit" variant="primary">確認邀請</ActionButton>
+    </form></BottomSheet>}
+    {dismiss.confirmation}
+  </>
 }
 
-const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟旅遊地圖。'
-export function Join({ invitation, user }: { invitation: Invitation, user: User | null }) {
+const install = '在 iPhone 的 Safari 點「分享」，選「加入主畫面」，再從主畫面開啟 GuideMap。'
+export function Join({ invitation, user, restoreError }: { invitation: Invitation, user: User | null, restoreError?: string }) {
   const online = useOnline()
-  const standalone = isStandalone()
-  const [name, setName] = useState(user?.displayName?.slice(0, 60) ?? '')
+  const apple = isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)
+  const standalone = apple && isStandalone()
+  const uid = user?.uid
+  const { rows, fromServer } = useMemberTrips(uid)
+  const [timedOutUid, setTimedOutUid] = useState<string>()
+  useEffect(() => {
+    setTimedOutUid(undefined)
+    if (!uid) return
+    const timer = setTimeout(() => setTimedOutUid(uid), 10_000)
+    return () => clearTimeout(timer)
+  }, [uid])
+  const profile = user && myProfile(user, rows)
+  const [editedName, setName] = useState<string>()
+  const name = editedName ?? profile?.name.slice(0, 60) ?? ''
   const [confirmed, setConfirmed] = useState(false)
   const [copied, setCopied] = useState('')
   const [joined, setJoined] = useState(false)
   const action = useAction()
+  const membership = inviteMembership({
+    signedIn: !!uid, fromServer, listed: rows?.some(row => row.id === invitation.tripId) ?? false,
+    offline: !online, timedOut: !!uid && timedOutUid === uid, submitting: action.busy,
+  })
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
     if (!navigator.onLine) { action.setError(offlineHint); return }
-    if (!confirmed || !name.trim() || (!google && !isStandalone())) return
+    if (!confirmed || !name.trim() || (!google && !standalone)) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
     try {
-      await joinTrip(invitation.tripId, invitation.code, current, name.trim())
+      await joinTrip(invitation.tripId, invitation.code, current, name.trim(), profile?.chosen)
     } catch (reason) {
+      if (isDatabaseClosingError(reason)) return
       // A retried submission may already have reached Firestore.
       const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)
       if (!existing?.data()?.memberUids.includes(current.uid)) {
@@ -70,12 +114,18 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
     setJoined(true)
   }
   if (joined) return <><h1>已加入行程</h1>
-    {!standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
-    <a className="action" href={'/trips/' + invitation.tripId}>開啟行程</a></>
+    {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
+    <a className={apple ? 'action' : 'ui-button ui-primary'} href={'/trips/' + invitation.tripId}>開啟行程</a>
+    {!apple && <p className="ui-fine-print">之後要在 iPhone 使用：用 Safari 開啟 <a href="https://travel-map-ba5ce.web.app">https://travel-map-ba5ce.web.app</a>，點「分享」選「加入主畫面」，從主畫面開啟 GuideMap 後登入同一個 Google 帳號。</p>}</>
+  if (membership === 'checking') return <p role="status">正在確認行程資料…</p>
+  if (membership === 'member') return <><h1>你已經是這個行程的成員</h1>
+    <a className="ui-button ui-primary" href={'/trips/' + invitation.tripId}>開啟行程</a></>
   return <>
     <h1>加入行程</h1>
-    {!user && <AccountActions user={null} />}
-    {!google && <section><h2>只用邀請碼加入</h2>
+    {google || (apple && user) ? restoreError && <WarningLine>{restoreError}</WarningLine>
+      : <AccountActions user={user} part="sign-in" restoreError={restoreError} signInNote={!apple &&
+        <p className="ui-fine-print">在電腦上請用 Google 帳號加入。只用邀請碼加入需在 iPhone 或 iPad 的主畫面 App 進行。</p>} />}
+    {apple && !google && <section><h2>只用邀請碼加入</h2>
       <p>不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。</p>
       {!standalone && <><p>{install}在首頁點「我有邀請碼」。</p>
         <label>邀請碼<input readOnly value={value} onFocus={e => e.target.select()} /></label>
@@ -87,12 +137,13 @@ export function Join({ invitation, user }: { invitation: Invitation, user: User 
     </section>}
     {(google || standalone) && <form onSubmit={event => {
       event.preventDefault()
-      void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。')
+      void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。', 'submit')
     }}>
       {google && <p>將以 {user.displayName ?? 'Google 帳號'} 加入。</p>}
       <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
       <button className={online ? "primary" : "needs-network"} disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
+      <ServerWait action={action} />
       {action.error && <p role="alert">{action.error}</p>}
     </form>}
   </>

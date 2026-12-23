@@ -2,11 +2,11 @@ import type { DayEntry } from '../days/schedule'
 import type { PlaceEntry } from '../places/data'
 import { candidate } from '../places/itinerary'
 import type { LegEntry } from './data'
-import { draftLabel, modeIcons, optionMetrics, optionMode, primaryOption, relocationHint, routeNeedsRefresh } from './route-view'
+import { draftLabel, modeIcons, optionMetrics, optionMode, primaryOption, relocationHint, routeNeedsRefresh, transportTime } from './route-view'
 import type { Routes } from './useRoutes'
 
-export function PlaceTransport({ place, days, routes, editable, open }: {
-  place: PlaceEntry; days: DayEntry[]; routes: Routes; editable: boolean; open: (leg: LegEntry) => void;
+export function PlaceTransport({ place, days, routes, open }: {
+  place: PlaceEntry; days: DayEntry[]; routes: Routes; open: (leg: LegEntry) => void;
 }) {
   const rows = routes.connections.flatMap(leg => {
     const outgoing = leg.fromPlaceId === place.id
@@ -16,17 +16,15 @@ export function PlaceTransport({ place, days, routes, editable, open }: {
     const other = outgoing ? to : from
     const options = routes.optionsFor(leg.id)
     const primary = primaryOption(leg, options)
-    const time = primary ? primary.durationMin : leg.draftDurationMin
+    const time = transportTime(leg, primary)
     return [{ leg, from, to, other, outgoing, options, primary, time }]
-  }).sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || a.other.name.localeCompare(b.other.name, 'zh-TW'))
+  }).sort((a, b) => a.time - b.time || a.other.name.localeCompare(b.other.name, 'zh-TW'))
 
+  if (!rows.length) return null
   return <section className="place-transport" aria-label="交通">
-    <header><h3>交通</h3>
-      {editable && <button disabled={!routes.ready || routes.busy} onClick={() => routes.begin(place)}>
-        {routes.busy ? '查詢中' : '從這裡出發 →'}</button>}
-    </header>
-    {!!rows.length && <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
-      const color = other.category === 'lodging' ? '#414c4a' : days.find(day => other.dayId === day.id)?.color
+    <h3>交通</h3>
+    <ul>{rows.map(({ leg, from, to, other, outgoing, options, primary }) => {
+      const color = other.category === 'lodging' ? 'var(--ink)' : days.find(day => other.dayId === day.id)?.color
       const hollow = other.category !== 'lodging' && candidate(other, days)
       const summary = primary ? `${modeIcons[optionMode(primary)]} ${optionMetrics(primary)} · ${options.length} 個方案`
         : (leg.draftKind === 'walk' ? '🚶 ' : '') + draftLabel(leg, from, to)
@@ -39,6 +37,6 @@ export function PlaceTransport({ place, days, routes, editable, open }: {
           {routeNeedsRefresh(leg, options, from, to) && <span className="route-warning">{relocationHint}</span>}
         </button>
       </li>
-    })}</ul>}
+    })}</ul>
   </section>
 }

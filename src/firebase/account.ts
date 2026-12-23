@@ -6,8 +6,10 @@ import {
 } from 'firebase/auth'
 import { collection, FieldPath, getDocsFromServer, query, updateDoc, where } from 'firebase/firestore'
 import { auth, db } from './client'
+import { isDatabaseClosingError, leavePage, prepareToLeave } from '../navigation'
 
 const redirectKey = 'travel-map:google-redirect'
+const redirectErrorKey = 'travel-map:google-redirect-error'
 const pendingMembership = (uid: string) => 'travel-map:upgrade:' + uid
 
 export function authError(error: unknown) {
@@ -38,7 +40,8 @@ export async function finishMembershipUpgrade(user: User) {
     await Promise.all(remaining.filter(trip => trip.get('status') === 'active')
       .map(trip => observeResult('寫入', trip.ref.path, updateDoc(trip.ref, new FieldPath('memberAuth', user.uid), 'google'))))
     if (remaining.every(trip => trip.get('status') === 'active')) localStorage.removeItem(key)
-  } catch {
+  } catch (error) {
+    if (isDatabaseClosingError(error)) throw error
     throw new Error('Google 身分已保存，行程名單尚未同步。請連網後重新開啟 App。')
   }
 }
@@ -49,12 +52,17 @@ export async function googleAccount(method: 'redirect' | 'popup') {
   if (user?.isAnonymous) localStorage.setItem(pendingMembership(user.uid), '1')
   if (method === 'redirect') {
     sessionStorage.setItem(redirectKey, user?.uid ?? 'sign-in')
+    await prepareToLeave()
     try {
       if (user?.isAnonymous) await linkWithRedirect(user, provider)
       else await signInWithRedirect(auth, provider)
     } catch (error) {
-      sessionStorage.removeItem(redirectKey)
-      throw error
+      try {
+        sessionStorage.removeItem(redirectKey)
+        sessionStorage.setItem(redirectErrorKey, authError(error))
+      } finally {
+        await leavePage(location.href, { replace: true })
+      }
     }
   } else if (user?.isAnonymous) {
     const result = await linkWithPopup(user, provider)
@@ -64,11 +72,21 @@ export async function googleAccount(method: 'redirect' | 'popup') {
   }
 }
 
+export function takeRedirectError() {
+  try {
+    const message = sessionStorage.getItem(redirectErrorKey)
+    if (message !== null) sessionStorage.removeItem(redirectErrorKey)
+    return message
+  } catch {
+    return null
+  }
+}
+
 export async function restoreAccount() {
   const pending = sessionStorage.getItem(redirectKey)
   try {
     const result = await getRedirectResult(auth)
-    if (pending && !result) throw new Error('未收到 Google 登入結果，請重試或改用彈出視窗。')
+    if (pending && !result) throw new Error('未收到 Google 登入結果，請重試，或點下方「換一種方式登入」。')
     if (pending && pending !== 'sign-in' && result?.user.uid !== pending) {
       throw new Error('傳回的帳號與原本身分不同，請重新確認登入帳號。')
     }

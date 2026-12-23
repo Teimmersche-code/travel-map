@@ -2,29 +2,39 @@ import { observeResult } from '../firebase/operations'
 import type { User } from 'firebase/auth'
 import {
   arrayRemove, arrayUnion, collection, deleteField, doc, FieldPath, getDocsFromServer,
-  runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type WriteBatch,
+  query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type WriteBatch,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase/client'
 import { deleteTripCascade } from '../firebase/cascade'
 import type { Trip } from '../model'
 import { newCode } from './invite'
 import { offlineHint } from './online'
+import { isCountryList } from './countries'
+import { serverDocuments } from './server-data'
 
 export const trips = collection(db, 'trips')
+export const memberTrips = (uid: string) => query(trips, where('memberUids', 'array-contains', uid))
 export const tripRef = (id: string) => doc(trips, id)
 // A deletion transaction retries if a child is added after it reads the trip.
 export function markTripChildCreated(batch: WriteBatch, id: string) {
   batch.update(tripRef(id), { updatedAt: serverTimestamp() })
 }
-export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone'>
+export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone' | 'countries'>
 export type TripEntry = Trip & { id: string }
+export function readTrip(id: string, data: unknown): TripEntry {
+  const trip = data as Trip
+  return { ...trip, id, countries: trip.countries ?? [] }
+}
 declare const __TRIP_CREATORS__: string[]
 export const canCreate = (user: User) => !user.isAnonymous && __TRIP_CREATORS__.includes(user.uid)
 
-export async function createTrip(user: User, details: Details, ref = doc(trips)) {
+export async function createTrip(user: User, details: Details, profile: { name: string; chosen?: string }, ref = doc(trips)) {
   const { uid } = user
+  const countries = details.countries ?? []
+  if (!isCountryList(countries)) throw new Error('國家清單格式或數量不符。')
   await observeResult('寫入', ref.path, setDoc(ref, {
-    ...details, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: (user.displayName?.trim() || '擁有者').slice(0, 60) },
+    ...details, countries, ownerUid: uid, memberUids: [uid], memberNames: { [uid]: profile.name.slice(0, 60) },
+    ...(profile.chosen && { memberAvatars: { [uid]: profile.chosen } }),
     memberAuth: { [uid]: 'google' }, memberLastSeen: { [uid]: serverTimestamp() },
     lastJoinCode: null, status: 'active', archivedAt: null, photosPurged: false,
     offlineRegions: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -32,8 +42,13 @@ export async function createTrip(user: User, details: Details, ref = doc(trips))
   return ref
 }
 
-export function editTrip(id: string, original: Details, details: Details) {
-  const fields = Object.fromEntries(Object.entries(details).filter(([key, value]) => original[key as keyof Details] !== value))
+export async function editTrip(id: string, original: Details, details: Details) {
+  const { countries, ...metadata } = details
+  const prior = original.countries ?? []
+  if (!isCountryList(countries)) throw new Error('國家清單格式或數量不符。')
+  const fields: Partial<Details> = Object.fromEntries(Object.entries(metadata)
+    .filter(([key, value]) => original[key as keyof typeof metadata] !== value))
+  if (countries.length !== prior.length || countries.some((code, i) => code !== prior[i])) fields.countries = countries
   if (!Object.keys(fields).length) return Promise.resolve()
   return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), { ...fields, updatedAt: serverTimestamp() }), '行程 ' + details.name)
 }
@@ -49,21 +64,42 @@ export async function setTripArchived(trip: TripEntry, archived: boolean) {
   }), '行程 ' + trip.name)
 }
 
-export function joinTrip(id: string, code: string, user: User, name: string) {
+export function joinTrip(id: string, code: string, user: User, name: string, avatar?: string) {
   const ref = tripRef(id)
   const batch = writeBatch(db)
   batch.update(ref,
     'memberUids', arrayUnion(user.uid), 'lastJoinCode', code,
     new FieldPath('memberNames', user.uid), name,
     new FieldPath('memberAuth', user.uid), user.isAnonymous ? 'code' : 'google',
-    new FieldPath('memberLastSeen', user.uid), serverTimestamp())
+    new FieldPath('memberLastSeen', user.uid), serverTimestamp(),
+    ...(avatar ? [new FieldPath('memberAvatars', user.uid), avatar] : []))
   batch.delete(doc(ref, 'invites', code))
   return observeResult('寫入', ref.path, batch.commit())
 }
-export function removeMember(id: string, uid: string) {
-  return observeResult('寫入', tripRef(id).path, updateDoc(tripRef(id), 'memberUids', arrayRemove(uid),
-    new FieldPath('memberNames', uid), deleteField(), new FieldPath('memberAuth', uid), deleteField(),
-    new FieldPath('memberLastSeen', uid), deleteField()))
+export function removeMember(trip: TripEntry, uid: string) {
+  const ref = tripRef(trip.id)
+  return observeResult('寫入', ref.path, runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(ref)
+    if (!snapshot.get('memberUids')?.includes(uid)) return
+    const avatar = snapshot.get(new FieldPath('memberAvatars', uid))
+    transaction.update(ref, 'memberUids', arrayRemove(uid),
+      new FieldPath('memberNames', uid), deleteField(), new FieldPath('memberAuth', uid), deleteField(),
+      new FieldPath('memberLastSeen', uid), deleteField(),
+      ...(avatar !== undefined ? [new FieldPath('memberAvatars', uid), deleteField()] : []))
+  }))
+}
+
+export async function saveMemberProfile(uid: string, name: string, chosen?: string) {
+  const snapshot = await serverDocuments(memberTrips(uid), trips.path)
+  const active = snapshot.docs.filter(row => row.get('status') === 'active')
+  if (!active.length) throw new Error('目前沒有可套用的未封存行程。')
+  if (!navigator.onLine) throw new Error(offlineHint)
+  const batch = writeBatch(db)
+  for (const row of active) {
+    batch.update(row.ref, new FieldPath('memberNames', uid), name,
+      ...(chosen ? [new FieldPath('memberAvatars', uid), chosen] : []))
+  }
+  await observeResult('寫入', trips.path, batch.commit())
 }
 
 const day = 86400000

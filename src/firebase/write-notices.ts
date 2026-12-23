@@ -35,7 +35,7 @@ export function registerWriteNames(find: NonNullable<typeof lookup>) {
   lookup = find
   return () => { if (lookup === find) lookup = undefined }
 }
-const kinds: Record<string, string> = { trips: '行程', days: '天數', places: '地點', legs: '連線', legOptions: '方案', invites: '邀請' }
+const kinds: Record<string, string> = { trips: '行程', days: '天', places: '地點', legs: '連線', legOptions: '方案', invites: '邀請' }
 export function writeTarget(path: string, label?: string) {
   const uid = getAuth().currentUser?.uid
   if (!uid) return
