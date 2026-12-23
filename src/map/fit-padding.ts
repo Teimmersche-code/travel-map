@@ -5,7 +5,7 @@ export function fitTopPadding(base: number, map: Pick<DOMRect, 'top' | 'bottom'>
 
 export function measureSafeAreaBottom(document: Document) {
   const probe = document.createElement('div')
-  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px)'
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--screen-safe-top, env(safe-area-inset-top, 0px))'
   document.body.append(probe)
   try {
     return probe.getBoundingClientRect().bottom

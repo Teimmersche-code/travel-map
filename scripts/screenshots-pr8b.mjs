@@ -55,11 +55,13 @@ const owner = await auth('accounts:signInWithIdp', { requestUri: origin, returnS
 const companion = await auth('accounts:signUp', { returnSecureToken: true })
 assert.equal(owner.localId, ownerId)
 const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } })
-const browser = await chromium.launch(process.env.TRAVEL_MAP_TEST_BROWSER
-  ? { executablePath: process.env.TRAVEL_MAP_TEST_BROWSER } : { channel: 'msedge' })
+const browser = await chromium.launch({
+  ...(process.env.TRAVEL_MAP_TEST_BROWSER ? { executablePath: process.env.TRAVEL_MAP_TEST_BROWSER } : { channel: 'msedge' }),
+  args: ['--enable-unsafe-swiftshader'],
+})
 await mkdir(output, { recursive: true })
 
-async function seed(id, { regions = [], points = places, archived = false, photoFixture = false, startDate = null } = {}) {
+async function seed(id, { regions = [], points = places, archived = false, photoFixture = false, startDate = null, emptyDay = false } = {}) {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore()
     const batch = writeBatch(db)
@@ -71,6 +73,9 @@ async function seed(id, { regions = [], points = places, archived = false, photo
       timezone: 'Etc/UTC', startDate, endDate: null, countries: [], lastJoinCode: null,
       status: archived ? 'archived' : 'active', archivedAt: archived ? stamp : null, photosPurged: false,
       offlineRegions: regions, createdAt: stamp, updatedAt: stamp,
+    })
+    if (emptyDay) batch.set(doc(db, 'trips', id, 'days', 'empty'), {
+      title: '空白的一天', date: null, color: '#416255', order: 0,
     })
     for (const point of points) batch.set(doc(db, 'trips', id, 'places', point.id), {
       lat: point.lat, lng: point.lng, name: point.id === 'a' ? '流光書屋' : '月影花園',
@@ -137,7 +142,12 @@ async function scenario(name, fixtures, verify) {
   const id = `pr8b-${name}`
   const state = { host: [], job: null, status: 200, manual: null, transfer: {}, archive: [], ...fixtures }
   await seed(id, state)
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'zh-TW' })
+  const viewport = state.ipad ? { width: 1194, height: 834 } : { width: 390, height: 844 }
+  const context = await browser.newContext({
+    viewport, serviceWorkers: 'block', locale: 'zh-TW',
+    ...(state.ipad && { hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Safari/604.1' }),
+  })
+  if (state.ipad) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
   const calls = { manifest: 0, status: 0, post: [], downloads: [], searches: 0, photos: [], deniedWrites: 0, unexpected: [] }
   const errors = []
   const cors = { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -180,6 +190,17 @@ async function scenario(name, fixtures, verify) {
       }
     }
     if (url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) return route.continue()
+    if (state.ipad && url.hostname === 'apis.google.com' && url.pathname === '/js/api.js') return route.abort()
+    if (state.workspace && url.hostname === 'tiles.openfreemap.org') {
+      const headers = { 'access-control-allow-origin': '*' }
+      if (url.pathname === '/planet') return route.fulfill({ headers, json: {
+        tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/fixture/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14,
+      } })
+      return route.fulfill({ headers, contentType: 'application/vnd.mapbox-vector-tile', body: Buffer.alloc(0) })
+    }
+    if (state.workspace && url.hostname === 'photon.komoot.io') {
+      return route.fulfill({ headers: cors, json: { features: [] } })
+    }
     if (url.origin === mapOrigin && url.pathname === '/manifest.json') {
       calls.manifest++
       return route.fulfill({ headers: cors, status: state.status, json: state.host })
@@ -233,6 +254,12 @@ async function scenario(name, fixtures, verify) {
         return route.fulfill({ headers: cors, json: {
           name: state.reverseEnglish ?? 'Star Bay', namedetails: { 'name:zh-Hant': '星灣' }, address: { country_code: 'xx' },
         } })
+      }
+      if (state.ipad && url.pathname === '/nominatim/search') {
+        return route.fulfill({ headers: cors, json: [
+          { name: '流光塔', lat: '0.18', lon: '0.08', display_name: '虛構星灣北岸', osm_id: 11, osm_type: 'node' },
+          { name: '月影亭', lat: '-0.02', lon: '0.10', display_name: '虛構星灣南岸', osm_id: 12, osm_type: 'node' },
+        ] })
       }
     }
     calls.unexpected.push(request.url())
@@ -303,6 +330,9 @@ async function scenario(name, fixtures, verify) {
         await page.getByRole('link', { name: '帳號設定' }).click()
         await button('離線地圖').waitFor()
       }
+    } else if (state.workspace) {
+      await page.goto(`${origin}/trips/${id}`)
+      await page.locator('.map[aria-busy=false]').waitFor()
     } else {
       await page.goto(`${origin}/trips/${id}/settings`)
       await entry.waitFor()
@@ -427,6 +457,51 @@ try {
       assert.equal(await page.getByText('無法讀取伺服器地圖清單。').count(), 0)
     })
   }
+
+  await scenario('ipad-search-padding', { workspace: true, ipad: true }, async ({ page, button }) => {
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--screen-safe-top', '24px')
+      document.documentElement.style.setProperty('--safe-bottom', '20px')
+    })
+    await button('編輯行程內容').click()
+    if (await button('知道了').isVisible()) await button('知道了').click()
+    await button('新增地點').click()
+    const search = page.getByRole('searchbox')
+    await search.fill('星灣展望')
+    await search.press('Enter')
+    const all = button('看全部')
+    await all.waitFor()
+    await page.locator('.result-select').first().click()
+    await all.click()
+    await page.waitForFunction(() => {
+      const pin = document.querySelector('.search-pin')?.getBoundingClientRect()
+      const map = document.querySelector('.map')?.getBoundingClientRect()
+      return pin && map && Math.abs(pin.top + pin.height / 2 - map.top - 64) <= 2
+    })
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: output + 'c3-ipad-search-1194.png', animations: 'disabled' })
+  })
+
+  await scenario('empty-day-delete', { workspace: true, emptyDay: true }, async ({ page, button }) => {
+    await button('編輯行程內容').click()
+    if (await button('知道了').isVisible()) await button('知道了').click()
+    const middle = page.locator('.day-middle-label')
+    if (await middle.getAttribute('aria-pressed') === 'false') await middle.click()
+    await middle.click()
+    const overview = page.getByRole('dialog', { name: '每一天' })
+    await overview.locator('summary[aria-label="空白的一天的操作"]').click()
+    await overview.getByRole('button', { name: '刪除', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: '刪除這天？' })
+    const remove = dialog.getByRole('button', { name: '刪除', exact: true })
+    await remove.and(dialog.locator('button:enabled')).waitFor()
+    assert.equal(await dialog.locator('p').count(), 0)
+    assert.deepEqual(await dialog.getByRole('button').allTextContents(), ['刪除', '取消'])
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: output + 'c3-empty-day-delete-390.png', animations: 'disabled' })
+    await remove.click()
+    await dialog.waitFor({ state: 'hidden' })
+    await overview.getByText('空白的一天', { exact: true }).waitFor({ state: 'hidden' })
+  })
 
   await scenario('flow', { clock: true }, async ({ page, state, calls, button, text, entry, open, back, fastClick, shoot, id }) => {
     await open()
