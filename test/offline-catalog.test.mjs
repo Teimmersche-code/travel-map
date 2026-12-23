@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deletedFromHost, downloadDay, exceedsDailyBudget, hasUpdate, loadManifest, parseManifest, requireFreshManifest } from '../src/offline/catalog.ts'
+import { deletedFromHost, downloadDay, hasUpdate, loadManifest, parseManifest, requireFreshManifest } from '../src/offline/catalog.ts'
 import { mapFile } from '../src/offline/regions.ts'
 
 const item = { name: 'star-port', label: '星港', bbox: [0, 0, 1, 1], file: 'star-port.pmtiles', sizeBytes: 10, builtAt: '2026-05-03T12:00:00Z' }
@@ -44,10 +44,8 @@ test('manifest cache preserves the last successful response and cannot imply del
   assert.equal((await loadManifest()).fresh, false)
   assert.equal(globalThis.fetch.mock.callCount(), calls)
 })
-test('download budget changes at Pacific midnight in both winter and summer', () => {
+test('daily download totals change at Pacific midnight in winter and summer', () => {
   for (const midnight of ['2026-01-09T08:00:00Z', '2026-07-09T07:00:00Z']) {
     assert.notEqual(downloadDay(Date.parse(midnight) - 1), downloadDay(Date.parse(midnight)))
   }
-  assert.equal(exceedsDailyBudget(200_000_000, 50_000_000), false)
-  assert.equal(exceedsDailyBudget(200_000_001, 50_000_000), true)
 })

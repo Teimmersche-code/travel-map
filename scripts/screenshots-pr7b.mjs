@@ -21,7 +21,8 @@ import { checkLayout } from './pr7b-fix2-checks.mjs'
 // Run against a freshly built app with the Auth and Firestore Emulators.
 // Optional arguments: local Salzburg basemap, previous build root for the label comparison.
 // Use --only=file.png,other.png to run the checks and capture selected files.
-const origin = 'http://localhost:5173'
+const port = Number(process.env.TRAVEL_MAP_TEST_PORT ?? 5173)
+const origin = `http://localhost:${port}`
 const output = 'docs/screenshots/pr7b/'
 const projectId = 'demo-travel-map'
 const tripId = `pr7b-${randomUUID()}`
@@ -48,8 +49,11 @@ const fix4D = stage === 'fix4-d'
 const fix5 = stage === 'fix5'
 const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B || fix4C || fix4D
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
-const mapFile = '/tiles/pr7b-fixture.pmtiles'
-const region = { name: '星港測試地圖', file: mapFile, sizeBytes: bytes.length, builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
+const mapsOrigin = 'https://travel-map-ba5ce-tiles.web.app'
+const workerOrigin = 'https://travel-map-shortlink.viatharos.workers.dev'
+const region = { name: '星港測試地圖', file: '/tiles/pr7b-fixture.pmtiles', sizeBytes: bytes.length,
+  builtAt: '2026-12-05T00:00:00Z', bbox: [12.75, 47.5, 13.4, 48.1] }
+const manifest = [{ ...region, name: 'pr7b-fixture', label: region.name, file: 'pr7b-fixture.pmtiles' }]
 const basemap = new PMTiles(new FileSource(new File([bytes], 'pr7b-fixture.pmtiles')))
 const maxzoom = (await basemap.getHeader()).maxZoom
 async function authEmulator(path, body, admin = false) {
@@ -393,6 +397,7 @@ async function verifySettings(page, context, screenshot, iphone) {
   await screenshot('country-picker')
   await button('返回行程表單').click()
   await button('取消').click()
+  await button('放棄').click()
   await page.locator('.list-topbar summary').click()
   const backup = { format: 'travel-map-trip', version: 1, exportedAt: '2026-12-06T00:00:00Z',
     trip: { name: '虛構備份', startDate: null, endDate: null, timezone: 'Asia/Taipei', offlineRegions: [], countries: ['AT'] },
@@ -428,33 +433,31 @@ async function verifySettings(page, context, screenshot, iphone) {
   await screenshot('trip-settings-offline')
   await context.setOffline(false)
 
-  await button('準備離線').click()
-  await button('開啟離線地圖').waitFor()
+  const prepare = page.getByRole('button', { name: /^準備離線/ })
+  const download = page.getByRole('button', { name: /^下載地圖/ })
+  await prepare.click()
+  await download.waitFor()
   await screenshot('prepare-maps-needed')
-  await button('開啟離線地圖').click()
-  await button('下載').waitFor()
-  await screenshot('offline-maps')
-  await button('下載').click()
-  await page.locator('.map-file-state').getByText('已下載', { exact: false }).waitFor()
-  await button('關閉離線地圖').click()
-  await button('關閉準備離線').click()
-  await button('準備離線').click()
+  await download.click()
   await page.getByText('可以離線使用了').waitFor()
   await screenshot('prepare-ready')
   await button('完成').click()
+  await page.goto(origin + '/settings')
+  await button('離線地圖').click()
+  await page.locator('summary[aria-label="星港測試地圖手機操作"]').click()
+  await button('刪除').click()
+  const phoneDelete = page.getByRole('dialog', { name: '刪除手機上的地圖？' })
+  await phoneDelete.getByRole('button', { name: '刪除', exact: true }).click()
+  await page.getByText('這支手機還沒有下載地圖。').waitFor()
+  await screenshot('offline-maps')
+  await settings()
   const blocked = route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' },
     json: { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Fixture denial' } } })
   const aggregation = /:runAggregationQuery(?:\?|$)/i
   await context.route(aggregation, blocked, { times: 1 })
-  await button('離線地圖').click()
-  await page.getByLabel('星港測試地圖操作').click()
-  await button('刪除手機上的檔案').click()
-  await button('下載').waitFor()
-  await button('關閉離線地圖').click()
-  await button('準備離線').click()
+  await prepare.click()
   await button('重試').waitFor()
-  assert.ok((await button('重試').getAttribute('class')).includes('ui-primary'))
-  assert.ok((await button('開啟離線地圖').getAttribute('class')).includes('ui-secondary'))
+  assert.ok((await download.getAttribute('class')).includes('ui-primary'))
   await screenshot('prepare-photos-failed')
   await context.unroute(aggregation, blocked)
   await page.goto(`${origin}/trips/${archiveId}/settings`)
@@ -639,6 +642,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   }
   let transitCalls = 0
   try {
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin || url.origin === serverOrigin ||
+          url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) return route.continue()
+      return route.abort()
+    })
     if (iphone || ipad) await context.addInitScript(landscape => {
       Object.defineProperty(navigator, 'standalone', { value: new URL(location.href).searchParams.get('browser') !== '1' })
       document.addEventListener('DOMContentLoaded', () => {
@@ -658,8 +667,11 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
       const tile = await basemap.getZxy(+z, +x, +y)
       await route.fulfill({ headers, contentType: 'application/vnd.mapbox-vector-tile', body: tile ? Buffer.from(tile.data) : Buffer.alloc(0) })
     })
-    await context.route(`${serverOrigin}/tiles/**`, route => new URL(route.request().url()).pathname === mapFile
-      ? route.fulfill({ body: bytes }) : route.fulfill({ json: [{ ...region, file: region.file.split('/').pop() }] }))
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization' }
+    await context.route(mapsOrigin + '/manifest.json', route => route.fulfill({ headers, json: manifest }))
+    await context.route(mapsOrigin + '/pr7b-fixture.pmtiles*', route => route.fulfill({ headers, body: bytes }))
+    await context.route(workerOrigin + '/maps/job', route => route.request().method() === 'OPTIONS'
+      ? route.fulfill({ headers, status: 204 }) : route.fulfill({ headers, json: { job: null, state: null } }))
     await context.route('https://api.transitous.org/**', route => {
       transitCalls++
       const time = Date.parse(new URL(route.request().url()).searchParams.get('time'))
@@ -719,7 +731,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
         await backup.waitFor()
         await page.getByText('小字說明', { exact: true }).waitFor()
         assert.ok(await sameLine())
-        await page.getByText('在行程設定的離線地圖刪除', { exact: true }).waitFor()
+        await page.getByRole('button', { name: '離線地圖', exact: true }).waitFor()
         await checkLayout(page, 'account-large')
         await screenshot('account-large')
         assert.deepEqual(errors, [])
@@ -938,8 +950,8 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
         await context.setOffline(true)
         await link.click()
         await page.getByRole('heading', { name: '行程設定' }).waitFor()
-        await page.getByRole('button', { name: '離線地圖', exact: true }).click()
-        await page.getByRole('heading', { name: '離線地圖' }).waitFor()
+        await page.getByRole('button', { name: /^準備離線/ }).click()
+        await page.getByRole('heading', { name: '準備離線', exact: true }).waitFor()
         assert.equal(await page.evaluate(() => navigator.onLine), false)
         await context.setOffline(false)
       }
@@ -1138,13 +1150,15 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
     await screenshot('offline')
     await context.setOffline(false)
     await page.locator('.trip-status').waitFor({ state: 'detached' })
+    await done.click()
     await page.getByRole('link', { name: /^行程設定 · / }).click()
-    await page.getByRole('button', { name: '離線地圖', exact: true }).click()
-    await page.getByRole('button', { name: '下載', exact: true }).click()
-    await page.locator('.map-file-state').getByText('已下載', { exact: false }).waitFor()
-    await page.getByRole('button', { name: '關閉離線地圖' }).click()
+    await page.getByRole('button', { name: /^準備離線/ }).click()
+    await page.getByRole('button', { name: /^下載地圖/ }).click()
+    await page.getByText(/打包 · 已下載/).waitFor()
+    await page.getByRole('button', { name: '關閉準備離線' }).click()
     await page.getByRole('link', { name: '返回行程地圖' }).click()
     await ready()
+    await edit.click()
     await context.setOffline(true)
     await page.getByText('離線 · 離線地圖 1/1 可用').waitFor()
     await page.waitForTimeout(450)
@@ -1229,7 +1243,7 @@ let server
 let baselineServer
 try {
   await mkdir(output, { recursive: true })
-  server = await preview(baselineRoot && !fix5 ? { root: baselineRoot } : {})
+  server = await preview({ ...(baselineRoot && !fix5 && { root: baselineRoot }), preview: { port } })
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   const devices = fix5 ? ['iphone', 'ipad-landscape', 'desktop'] : fix4B ? ['320', '375', 'ipad', 'desktop', '390']
     : fix3D ? ['320', '390'] : fix3C || fix4A || fix4C || fix4D ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
@@ -1242,8 +1256,8 @@ try {
   for (const device of devices.filter(device => !selectedDevice || device === selectedDevice)) {
     if (fix5 && device === 'desktop') {
       assert.ok(baselineRoot, 'Pass the original build directory for the desktop comparison')
-      const baselineOrigin = 'http://localhost:5174'
-      baselineServer = await preview({ build: { outDir: baselineRoot }, preview: { port: 5174 } })
+      const baselineOrigin = `http://localhost:${port + 1}`
+      baselineServer = await preview({ build: { outDir: baselineRoot }, preview: { port: port + 1 } })
       const before = await verify(browser, baselineOrigin, device)
       const after = await verify(browser, origin, device)
       assert.deepEqual(after, before, '1280px desktop positions changed')

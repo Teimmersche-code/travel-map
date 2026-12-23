@@ -1,5 +1,7 @@
 # 從旅途中補打包離線地圖
 
+> **PR 8b 起改由 App 打包，請勿用此腳本部署 App 網站。** 日常操作請見[離線地圖操作手冊](offline-maps-ops.md)。以下保留舊流程供查閱，若要在本機驗證打包請保留 `-NoDeploy`。
+
 ## 出發前
 
 - 家中 Windows 主機接上電源、關閉自動睡眠。用手機從外網連上 Tailscale，實測 Claude Code Remote Control。
@@ -7,7 +9,7 @@
 - 先用下列範例完成一次打包。快取在 `%LOCALAPPDATA%\travel-map`，包含 Geofabrik PBF、Planetiler 0.10.2 及輔助圖資。多區域另需 `tools\osmosis-0.49.2\bin\osmosis.bat`。PBF 超過七天會重新下載，預留時間、網路與磁碟空間。
 - 在 Firebase Hosting 主控台將版本保留數設為 3。手機下載地圖會占用全專案共用的每日 360 MB 傳輸額度。
 
-## 打包與發布
+## 舊版腳本的本機打包
 
 以 Tailscale 連回家中主機，在專案根目錄的 PowerShell 執行。邊界依序填西、南、東、北，檔名使用小寫地名及連字號。只打包時保留 `-NoDeploy`。
 
@@ -16,7 +18,7 @@
 .\scripts\build-offline.ps1 -Name salzburg -Source austria,bayern -Bounds "12.90,47.70,13.20,47.88" -NoDeploy
 ```
 
-也可給完整來源路徑，例如 `asia/japan`。一次可給 1–4 個不同來源。核對 `dist-tiles/manifest.json` 的地名、大小及範圍。準備發布時，經擁有者核准後移除 `-NoDeploy` 再執行。腳本建置並測試 App，將清單與地圖複製到 `dist/tiles/`，發布到 `travel-map-ba5ce` Hosting。手機連上 Wi-Fi，開啟行程的「離線地圖」，選擇下載或更新，再開飛航模式檢查範圍。
+也可給完整來源路徑，例如 `asia/japan`。一次可給 1–4 個不同來源。核對 `dist-tiles/manifest.json` 的地名、大小及範圍。手機需要新地圖時，回 App 的 **準備離線** 按一般流程打包、下載，再開飛航模式檢查範圍。
 
 ## 故障處理
 

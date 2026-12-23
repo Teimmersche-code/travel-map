@@ -102,9 +102,9 @@ export async function verifyFix3A({ page, context, origin, tripId, screenshot, s
   await screenshot('status-bar')
   await page.locator('.fixture-status-bar').evaluate(element => element.remove())
   await page.getByRole('link', { name: /^行程設定 · / }).click()
-  await button('離線地圖').click()
+  await page.getByRole('button', { name: /^準備離線/ }).click()
   assert.equal(await button('同步診斷').count(), 0)
-  await button('關閉離線地圖').click()
+  await button('關閉準備離線').click()
   await go(`/trips/${tripId}`)
   await page.locator('.map[aria-busy=false]').waitFor()
 
