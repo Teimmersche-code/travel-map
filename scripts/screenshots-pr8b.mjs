@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { Bytes, doc, getDoc, Timestamp, writeBatch } from 'firebase/firestore'
+import { Bytes, doc, getDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { planMapGroups } from '../src/offline/map-plan.ts'
@@ -101,10 +101,10 @@ async function screenshot(page, name, extra = false) {
     await page.evaluate(large => { document.documentElement.dataset.fontSize = large ? 'large' : 'standard' }, width === 320)
     await page.evaluate(() => document.fonts.ready)
     const layout = await page.evaluate(() => {
-      const clipped = [...document.querySelectorAll('html, body, .settings-sheet, .prepare-offline, .ui-group, .prepare-map-row, .prepare-step-label, .prepare-actions button')]
+      const clipped = [...document.querySelectorAll('html, body, .settings-sheet, .prepare-offline, .ui-group, .account-map-row, .prepare-map-row, .prepare-step-label, .prepare-actions button')]
         .filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
         .map(node => [node.className || node.tagName, node.clientWidth, node.scrollWidth])
-      const rows = document.querySelectorAll('.prepare-map-row, .prepare-step-label, .prepare-map-edit')
+      const rows = document.querySelectorAll('.account-map-row, .prepare-map-row, .prepare-step-label, .prepare-map-edit')
       const collisions = [...rows].filter(row => {
         const [left, right] = [...row.children].map(node => node.getBoundingClientRect())
         return right && right.width && left.right > right.left + 1 && left.bottom > right.top && right.bottom > left.top
@@ -221,7 +221,10 @@ async function scenario(name, fixtures, verify) {
           return route.abort('connectionfailed')
         }
         if (state.postError) return route.fulfill({ headers: cors, ...state.postError })
-        state.job = mapJob(requestBody.maps, 'queued')
+        state.job = requestBody.kind === 'delete' ? {
+          ...mapJob(requestBody.names.map(name => ({ name, label: state.host.find(map => map.name === name)?.label ?? name })), 'queued'),
+          kind: 'delete',
+        } : mapJob(requestBody.maps, 'queued')
         return route.fulfill({ status: 202, headers: cors, json: state.job })
       }
       if (url.pathname === '/nominatim/reverse') {
@@ -287,9 +290,16 @@ async function scenario(name, fixtures, verify) {
     const back = () => button('關閉準備離線').click()
     const fastClick = locator => locator.evaluate(element => { element.click(); element.click() })
     const shoot = (image, extra) => screenshot(page, image, extra)
-    await page.goto(`${origin}/trips/${id}/settings`)
-    await entry.waitFor()
-    assert.equal(await button('離線地圖').count(), 0)
+    if (state.account) {
+      await page.goto(origin)
+      await page.locator(`a[href="/trips/${id}"]`).waitFor({ state: 'attached' })
+      await page.getByRole('link', { name: '帳號設定' }).click()
+      await button('離線地圖').waitFor()
+    } else {
+      await page.goto(`${origin}/trips/${id}/settings`)
+      await entry.waitFor()
+      assert.equal(await button('離線地圖').count(), 0)
+    }
     await verify({ page, context, state, calls, button, text, entry, open, back, fastClick, shoot, id })
     assert.deepEqual(calls.unexpected, [])
     assert.deepEqual(errors, [])
@@ -300,6 +310,93 @@ async function scenario(name, fixtures, verify) {
 }
 
 try {
+  const orchard = manifestRegion('moon-orchard', '月影果園', { sizeBytes: 1_000_000 })
+  const dunes = manifestRegion('white-dunes', '白沙丘')
+  const pond = manifestRegion('silver-pond', '銀月池')
+  const accountFixtures = {
+    account: true, space: 1_000_000_000, host: [orchard, dunes, pond], regions: [cloudRegion(orchard)],
+    archive: [cloudRegion(orchard), cloudRegion(pond)],
+  }
+  await scenario('account-owner', { ...accountFixtures, clock: true }, async ({
+    button, calls, page, shoot, state, text, id,
+  }) => {
+    await button('離線地圖').click()
+    const menu = name => page.locator(`summary[aria-label="${name}"]`)
+    await text('主機上的地圖').waitFor()
+    await menu('白沙丘主機操作').waitFor()
+    await text('約 1 MB · 1 個行程使用').waitFor()
+    assert.equal(await menu('月影果園主機操作').count(), 0)
+    assert.equal(await page.locator('.account-profile, .profile-line').count(), 0)
+    await shoot('c1-account-owner', [390, 320])
+    await menu('月影果園手機操作').click()
+    await button('刪除').click()
+    const phoneDialog = page.getByRole('dialog', { name: '刪除手機上的地圖？' })
+    await phoneDialog.getByText(/可以在「準備離線」重新下載/).waitFor()
+    await shoot('c1-phone-confirm')
+    await phoneDialog.getByRole('button', { name: '取消' }).click()
+
+    await menu('白沙丘主機操作').click()
+    await button('從主機刪除').click()
+    const hostDialog = page.getByRole('dialog', { name: '從主機刪除地圖？' })
+    await hostDialog.getByText(/仍可離線使用/).waitFor()
+    await shoot('c1-host-confirm')
+    await env.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'trips', id), { offlineRegions: [cloudRegion(orchard), cloudRegion(dunes)] })
+    })
+    await hostDialog.getByRole('button', { name: '從主機刪除' }).click()
+    await text(/仍有未封存的行程使用/).waitFor()
+    assert.deepEqual(calls.post, [], 'Re-check server usage after confirmation')
+    assert.equal(await menu('白沙丘主機操作').count(), 0)
+
+    await menu('銀月池主機操作').click()
+    await button('從主機刪除').click()
+    const queued = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
+    await hostDialog.getByRole('button', { name: '從主機刪除' }).click()
+    await (await queued).finished()
+    await text('刪除中').waitFor()
+    assert.deepEqual(calls.post, [{ kind: 'delete', names: ['silver-pond'] }])
+    await menu('銀月池主機操作').click()
+    assert.equal(await button(/從主機刪除.*處理中/).isDisabled(), true)
+    await page.keyboard.press('Escape')
+    await shoot('c1-host-deleting')
+
+    state.job = { ...state.job, state: 'failed', error: { code: 'token_invalid' }, finishedAt: new Date().toISOString() }
+    await page.clock.fastForward(30_100)
+    await text(/打包服務的鑰匙失效/).waitFor()
+    await menu('銀月池主機操作').click()
+    await button('從主機刪除').click()
+    const retried = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
+    await hostDialog.getByRole('button', { name: '從主機刪除' }).click()
+    await (await retried).finished()
+    await text('刪除中').waitFor()
+    state.host = [orchard, dunes]
+    state.job = { ...state.job, state: 'succeeded', finishedAt: new Date().toISOString() }
+    await page.clock.fastForward(30_100)
+    await menu('銀月池主機操作').waitFor({ state: 'detached' })
+    await menu('銀月池手機操作').waitFor()
+    assert.deepEqual(calls.downloads, [])
+  })
+
+  const companionOrchard = cloudRegion({ ...orchard, name: 'quiet-orchard', file: 'quiet-orchard.pmtiles' })
+  await scenario('account-companion', {
+    account: true, guest: true, space: 1_000_000_000, regions: [companionOrchard], archive: [companionOrchard, cloudRegion(pond)],
+  }, async ({
+    button, calls, context, page, shoot, text,
+  }) => {
+    await context.setOffline(true)
+    await button('離線地圖').click()
+    await text('這支手機上的地圖').waitFor()
+    await text('約 1 MB · 1 個行程使用').waitFor()
+    assert.equal(await text('主機上的地圖').count(), 0)
+    await shoot('c1-account-companion')
+    await page.locator('summary[aria-label="月影果園手機操作"]').click()
+    await button('刪除').click()
+    await page.getByRole('dialog').getByRole('button', { name: '刪除', exact: true }).click()
+    await text('月影果園').waitFor({ state: 'hidden' })
+    assert.deepEqual(calls.post, [])
+    assert.equal(calls.status, 0)
+  })
+
   await scenario('flow', { clock: true }, async ({ page, state, calls, button, text, entry, open, back, fastClick, shoot, id }) => {
     await open()
     const build = button('打包缺少的地圖（1 張）')

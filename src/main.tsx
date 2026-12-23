@@ -8,6 +8,7 @@ import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Acc
 import { databaseStartup, db } from './firebase/client'
 import { recordEvent } from './firebase/diagnostics'
 import { initNavigation, leavePage } from './navigation'
+import AccountMaps from './offline/AccountMaps'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
 import { TripList } from './trips/TripList'
@@ -20,13 +21,9 @@ import './trips/workspace.css'
 import './trips/settings.css'
 
 const AccountStorage = lazy(() => import('./AccountStorage'))
-const AccountMaps = lazy(() => import('./offline/AccountMaps'))
-
 function AccountSettings({ user, restoreError }: { user: User; restoreError?: string }) {
   const [maps, setMaps] = useState(false)
-  if (maps) return <Suspense fallback={<p role="status">正在讀取離線地圖…</p>}>
-    <AccountMaps user={user} close={() => setMaps(false)} />
-  </Suspense>
+  if (maps) return <AccountMaps user={user} close={() => setMaps(false)} />
   return <>
     <AccountProfile user={user} restoreError={restoreError} />
     <Suspense fallback={null}><AccountStorage user={user} openMaps={() => setMaps(true)} /></Suspense>

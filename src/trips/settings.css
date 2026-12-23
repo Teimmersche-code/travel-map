@@ -43,6 +43,15 @@
 .storage-usage-row dd { margin: 0; text-align: end; white-space: nowrap; }
 .storage-usage-row small, .cloud-usage small { display: block; color: var(--muted); font-size: var(--text-small); }
 .storage-usage-row small { white-space: nowrap; }
+.settings-sheet .storage-maps-row {
+  width: 100%; min-height: 44px; padding-inline: 0; justify-content: space-between; border: 0;
+}
+.storage-maps-row > span:last-child { color: var(--muted); }
+.account-maps { display: grid; gap: .8rem; }
+.account-map-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.account-map-row > div { min-width: 0; }
+.account-map-row .ui-more { flex-shrink: 0; }
+.account-map-row small { display: block; color: var(--muted); }
 .settings-sheet .cloud-usage summary {
   display: block; box-sizing: border-box; width: 100%; min-width: 0; position: relative;
   padding-inline-end: 1.25rem; list-style: none;

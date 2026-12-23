@@ -7,7 +7,7 @@ import { memberTrips, trips } from '../trips/data'
 import { useOnline } from '../trips/online'
 import { serverDocuments } from '../trips/server-data'
 import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
-import { formatDate } from '../ui/date-label'
+import { dateInputValue } from '../ui/date-label'
 import { formatMB, loadManifest, savedManifest } from './catalog'
 import { mapActions } from './map-actions'
 import { activeMapJob, mapJobMessage, watchMapJob, type JobStatus, type MapRequest } from './map-jobs'
@@ -107,7 +107,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
   useEffect(() => {
     if (!online) {
       seen.current = undefined
-      setMonitor({})
+      if (monitor.initial) setMonitor({})
       return
     }
     stopWatch.current = watchMapJob(client.status, receive, monitor)
@@ -177,7 +177,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
         const label = regionLabel(region)
         return <li key={region.file}>
           <div className="account-map-row">
-            <div><strong>{label}</strong><small>約 {formatMB(region.sizeBytes)} · {formatDate(new Date(region.builtAt), true)}打包
+            <div><strong>{label}</strong><small>約 {formatMB(region.sizeBytes)} · {dateInputValue(new Date(region.builtAt)).replaceAll('-', '/')} 打包
               {count && ` · ${count.active + count.archived} 個行程使用`}</small></div>
             {count && !count.active && <MoreMenu label={`${label}主機操作`} inline>
               <button className="danger" disabled={busy} onClick={() => setConfirmation(region)}>
@@ -190,7 +190,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
         </li>
       })}</ul> : <FinePrint>{regions ? '主機上沒有地圖。' : '正在讀取主機上的地圖…'}</FinePrint>}
     </>}
-    {confirmation && <DeleteMapSheet host label={regionLabel(confirmation)} close={() => setConfirmation(undefined)}
+    {online && !busy && confirmation && <DeleteMapSheet host label={regionLabel(confirmation)} close={() => setConfirmation(undefined)}
       remove={() => remove(confirmation)} />}
   </GroupCard>
 }

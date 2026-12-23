@@ -57,5 +57,6 @@ export function hasUpdate(remote: Region, local: Region) {
 }
 const pacific = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' })
 export const downloadDay = (time = Date.now()) => pacific.format(time)
+export const exceedsDailyBudget = (used: number, next: number) => used + next > 250_000_000
 export const formatMB = (bytes: number) => (bytes / 1_000_000).toLocaleString('zh-TW', { maximumFractionDigits: 1 }) + ' MB'
 

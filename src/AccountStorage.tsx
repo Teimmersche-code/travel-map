@@ -12,7 +12,7 @@ import { offlineHint, useOnline } from './trips/online'
 import { serverDocuments } from './trips/server-data'
 import { useAction } from './trips/ui'
 import { isDatabaseClosingError } from './navigation'
-import { ActionButton, CardAction, FinePrint, GroupCard, Icon, WarningLine } from './ui/controls'
+import { ActionButton, CardAction, FinePrint, GroupCard, WarningLine } from './ui/controls'
 
 async function appCacheBytes() {
   let bytes = 0
@@ -117,7 +117,7 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
         <dt>行程副本<small>打開過的行程與照片，含已封存</small></dt><dd>{approximate(tripBytes)}</dd>
       </div></dl>
       <ActionButton className="storage-maps-row" onClick={openMaps} aria-label="離線地圖">
-        <span>離線地圖</span><span>{approximate(maps)} <Icon name="chevron" /></span>
+        <span>離線地圖</span><span>{approximate(maps)} <span aria-hidden="true">›</span></span>
       </ActionButton>
       <dl className="storage-breakdown"><div className="storage-usage-row">
         <dt>App 本體<small>程式與字型，無法在此清除</small></dt><dd>{approximate(app)}</dd>
