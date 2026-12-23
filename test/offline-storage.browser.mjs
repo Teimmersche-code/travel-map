@@ -24,7 +24,7 @@ test('browser archives migrate in place and stream, retry, and resume with only 
   await page.goto(origin + '/archive-test')
 
   const initial = await page.evaluate(async () => {
-    const { listStored, readBlob } = await import('/src/offline/storage.ts')
+    const { listStored, readBlob, deleteArchive } = await import('/src/offline/storage.ts')
     const { mapFile } = await import('/src/offline/regions.ts')
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('travel-map-offline-v1', 1)
@@ -41,6 +41,8 @@ test('browser archives migrate in place and stream, retry, and resume with only 
       ['dual', mapFile('dual'), '2026-12-02', 'discard-metadata'],
       ['keep-new', '/tiles/keep-new.pmtiles', '2026-12-01', 'older'],
       ['keep-new', mapFile('keep-new'), '2026-12-02', 'keep-new-key'],
+      ['remove', '/tiles/remove.pmtiles', '2026-12-01', 'remove-old'],
+      ['remove', mapFile('remove'), '2026-12-02', 'remove-new'],
     ]
     await new Promise((resolve, reject) => {
       const tx = db.transaction(['regions', 'blobs'], 'readwrite')
@@ -52,18 +54,39 @@ test('browser archives migrate in place and stream, retry, and resume with only 
         tx.objectStore('blobs').put(new Blob([key]), key)
       }
     })
+    const put = IDBObjectStore.prototype.put
+    const transaction = IDBDatabase.prototype.transaction
+    let readwrites = 0
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[0] === 'regions' && args[1] === 'readwrite') readwrites++
+      return transaction.apply(this, args)
+    }
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'regions') throw new DOMException('mock full phone', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+    const fallback = (await listStored()).find(item => item.region.name === 'legacy')
+    const fallbackFile = fallback.region.file
+    const fallbackText = await (await readBlob(fallback)).text()
+    await deleteArchive(mapFile('remove'))
+    IDBObjectStore.prototype.put = put
     const entries = await listStored()
+    readwrites = 0
     const repeated = await listStored()
+    IDBDatabase.prototype.transaction = transaction
     const keys = await new Promise(resolve => {
       const request = db.transaction('regions').objectStore('regions').getAllKeys()
       request.onsuccess = () => resolve(request.result)
     })
     db.close()
-    return { version: db.version, keys, idempotent: JSON.stringify(entries) === JSON.stringify(repeated),
+    return { version: db.version, keys, readwrites, fallbackFile, fallbackText, idempotent: JSON.stringify(entries) === JSON.stringify(repeated),
       rows: await Promise.all(entries.map(async item => [item.region.name, await (await readBlob(item)).text()])) }
   })
   assert.equal(initial.version, 1)
   assert.ok(initial.idempotent)
+  assert.equal(initial.readwrites, 0)
+  assert.match(initial.fallbackFile, /^https:\/\/travel-map-ba5ce-tiles\.web\.app\/legacy\.pmtiles$/)
+  assert.equal(initial.fallbackText, 'original')
   assert.equal(initial.keys.length, 4)
   assert.ok(initial.keys.every(key => key.startsWith('https://travel-map-ba5ce-tiles.web.app/')))
   assert.deepEqual(Object.fromEntries(initial.rows), { legacy: 'original', current: 'current', dual: 'keep-old-key', 'keep-new': 'keep-new-key' })
@@ -143,6 +166,67 @@ test('browser archives migrate in place and stream, retry, and resume with only 
   assert.ok(result.progress.some(([name, completed, received, totalReceived, totalBytes]) =>
     name === 'legacy' && completed === 1 && received === 2 && totalReceived === 7 && totalBytes === 10))
   assert.equal(result.usage, 27)
+
+  const failures = await page.evaluate(async () => {
+    const { downloadMaps } = await import('/src/offline/storage.ts')
+    const { mapFile } = await import('/src/offline/regions.ts')
+    const writable = FileSystemFileHandle.prototype.createWritable
+    const fetch = window.fetch
+    const estimate = navigator.storage.estimate
+    const NativeWorker = window.Worker
+    const openCache = window.caches.open
+    const put = IDBObjectStore.prototype.put
+    const quotaError = () => new DOMException('mock full phone', 'QuotaExceededError')
+    const region = { name: 'failure', file: mapFile('failure'), bbox: [0, 0, 0.1, 0.1],
+      sizeBytes: 5_000_000, builtAt: '2026-12-05T00:00:00Z' }
+    let opens = 0
+    let requests = 0
+    window.fetch = async () => { requests++; throw new TypeError('mock unreachable host') }
+    navigator.storage.estimate = async () => ({ quota: 9_000_000, usage: 0 })
+    const attempt = async () => downloadMaps([region], new AbortController().signal, () => {}).then(() => '', error => error.message)
+    FileSystemFileHandle.prototype.createWritable = function (...args) {
+      if (++opens === 2) throw quotaError()
+      return writable.apply(this, args)
+    }
+    const receiveQuota = await attempt()
+    opens = 0
+    FileSystemFileHandle.prototype.createWritable = function (...args) {
+      if (++opens === 2) throw new Error('mock file opening error')
+      return writable.apply(this, args)
+    }
+    const openFailure = await attempt()
+    const requestsBeforeFetchFailure = requests
+    FileSystemFileHandle.prototype.createWritable = writable
+    const fetchFailure = await attempt()
+    navigator.storage.estimate = async () => ({ quota: 3_000_000, usage: 0 })
+    const insufficient = await attempt()
+    navigator.storage.estimate = async () => ({ quota: 9_000_000, usage: 0 })
+    FileSystemFileHandle.prototype.createWritable = async () => { throw quotaError() }
+    window.Worker = class { constructor() { throw quotaError() } }
+    window.caches.open = async () => { throw quotaError() }
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'blobs') throw quotaError()
+      return put.apply(this, args)
+    }
+    const probeQuota = await attempt()
+    navigator.storage.estimate = async () => { throw new Error('mock unavailable estimate') }
+    const unknownQuota = await attempt()
+    IDBObjectStore.prototype.put = put
+    window.caches.open = openCache
+    window.Worker = NativeWorker
+    FileSystemFileHandle.prototype.createWritable = writable
+    navigator.storage.estimate = estimate
+    window.fetch = fetch
+    return { receiveQuota, openFailure, requestsBeforeFetchFailure, fetchFailure, insufficient, probeQuota, unknownQuota, requests }
+  })
+  assert.equal(failures.receiveQuota, '手機空間不足，還需要約 5 MB')
+  assert.equal(failures.probeQuota, failures.receiveQuota)
+  assert.equal(failures.unknownQuota, failures.receiveQuota)
+  assert.equal(failures.insufficient, '手機空間不足，還需要約 2 MB')
+  assert.equal(failures.openFailure, '下載中斷，有網路時按繼續下載')
+  assert.match(failures.fetchFailure, /^地圖主機暫時無法下載/)
+  assert.equal(failures.requestsBeforeFetchFailure, 0)
+  assert.equal(failures.requests, 1)
 
   const second = await context.newPage()
   await second.goto(origin + '/archive-test')

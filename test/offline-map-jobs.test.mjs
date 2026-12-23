@@ -190,6 +190,20 @@ test('job failure text follows specific service errors and uses the device date 
   assert.equal(mapJobMessage({ code: 'name_conflict' }), '打包失敗，請稍後重試')
 })
 
+test('token connectivity failures do not call the worker or check for a submitted job', async () => {
+  let requests = 0
+  let tokens = 0
+  const client = mapJobClient(async () => {
+    tokens++
+    throw Object.assign(new Error('mock offline token refresh'), { code: 'auth/network-request-failed' })
+  }, { loadFresh: ready, request: async () => { requests++; return Response.json(null) } })
+  const message = '暫時連不上打包服務，請稍後重試'
+  await assert.rejects(client.status(), { message })
+  await assert.rejects(client.submit(() => request), { message })
+  assert.equal(tokens, 2)
+  assert.equal(requests, 0)
+})
+
 test('download errors distinguish connectivity, status codes, space and companion text', () => {
   for (const [facts, kind, message] of [
     [{ online: false }, 'interrupted', '下載中斷，有網路時按繼續下載'],
@@ -199,7 +213,8 @@ test('download errors distinguish connectivity, status codes, space and companio
     [{ online: true, status: 404 }, 'removed', '這張地圖已從主機刪除'],
     [{ online: true, status: 509 }, 'quota', '本月下載額度已用完，下個月初恢復'],
     [{ online: true, status: 503 }, 'host', '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復'],
-    [{ online: true }, 'host', '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復'],
+    [{ online: true, fetchFailed: true }, 'host', '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復'],
+    [{ online: true }, 'interrupted', '下載中斷，有網路時按繼續下載'],
     [{ online: true, neededBytes: 2_000_000 }, 'space', '手機空間不足，還需要約 2 MB'],
   ]) {
     const failure = downloadFailure(facts)

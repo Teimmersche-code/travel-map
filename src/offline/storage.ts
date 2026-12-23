@@ -47,22 +47,43 @@ async function write(name: string, update: (store: IDBObjectStore) => void) {
     update(tx.objectStore(name))
   })
 }
-async function archiveRecords() {
+function scanArchives(store: IDBObjectStore, complete: (entries: Map<IDBValidKey, StoredRegion>) => void) {
   const entries = new Map<IDBValidKey, StoredRegion>()
-  await write('regions', store => {
-    const request = store.openCursor()
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (cursor) {
-        entries.set(cursor.primaryKey, cursor.value)
-        cursor.continue()
-        return
-      }
-      const { updates, removed } = archiveMigration(entries)
-      for (const [key, item] of updates) { store.put(item, key); entries.set(key, item) }
-      for (const key of removed) { store.delete(key); entries.delete(key) }
-    }
+  const request = store.openCursor()
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) { complete(entries); return }
+    entries.set(cursor.primaryKey, cursor.value)
+    cursor.continue()
+  }
+  return request
+}
+
+async function readArchiveEntries() {
+  const db = await database()
+  return new Promise<Map<IDBValidKey, StoredRegion>>((resolve, reject) => {
+    const request = scanArchives(db.transaction('regions').objectStore('regions'), resolve)
+    request.onerror = () => reject(request.error)
   })
+}
+
+async function archiveRecords() {
+  let entries = await readArchiveEntries()
+  const { updates, removed } = archiveMigration(entries)
+  if (updates.size || removed.length) {
+    for (const [key, item] of updates) entries.set(key, item)
+    for (const key of removed) entries.delete(key)
+    await write('regions', store => {
+      scanArchives(store, latest => {
+        const migration = archiveMigration(latest)
+        try {
+          for (const [key, item] of migration.updates) { store.put(item, key); latest.set(key, item) }
+          for (const key of migration.removed) { store.delete(key); latest.delete(key) }
+          entries = latest
+        } catch { store.transaction.abort() }
+      })
+    }).catch(() => {})
+  }
   return [...entries.values()]
 }
 
@@ -120,14 +141,16 @@ async function commitArchive(next: StoredRegion) {
 async function deleteStored(file: string) {
   const name = mapFileName(file)
   if (!name) return
-  file = mapFile(name)
-  const saved = (await listStored()).find(item => item.region.file === file)
-  if (!saved) return
-  try { await discard(saved) }
-  catch (error) { if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error }
+  const keys = [mapFile(name), `/tiles/${name}.pmtiles`]
+  const entries = await readArchiveEntries()
+  const saved = keys.flatMap(key => entries.get(key) ?? [])
+  if (!saved.length) return
+  for (const item of saved) {
+    try { await discard(item) }
+    catch (error) { if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error }
+  }
   await write('regions', store => {
-    const req = store.get(file)
-    req.onsuccess = () => { if (req.result?.key === saved.key) store.delete(file) }
+    for (const key of keys) store.delete(key)
   })
   notify()
 }
@@ -240,6 +263,12 @@ async function freeBytes() {
   if (estimate?.quota !== undefined && estimate.usage !== undefined) return Math.max(0, estimate.quota - estimate.usage)
 }
 
+async function quotaShortfall(error: unknown, sizeBytes: number) {
+  if (!(error instanceof Error) || error.name !== 'QuotaExceededError') return
+  const space = await freeBytes()
+  return space !== undefined && space < sizeBytes ? sizeBytes - space : sizeBytes
+}
+
 async function receiveMap(region: Region, method: Method, signal: AbortSignal, onBytes: (bytes: number) => void, companion: boolean) {
   const space = await freeBytes()
   if (space !== undefined && space < region.sizeBytes) {
@@ -249,6 +278,7 @@ async function receiveMap(region: Region, method: Method, signal: AbortSignal, o
   let writer: Writer | undefined
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let status: number | undefined
+  let fetchFailed = false
   let received = 0
   const bytesByDay = new Map<string, number>()
   try {
@@ -256,7 +286,8 @@ async function receiveMap(region: Region, method: Method, signal: AbortSignal, o
     writer = await openWriter(method, item, signal)
     const file = `${mapFileName(region.file)}.pmtiles`
     const response = await fetch(mapsFileUrl(file) + '?builtAt=' + encodeURIComponent(region.builtAt), { signal, cache: 'no-store' })
-    status = response.status
+      .catch(error => { fetchFailed = true; throw error })
+    if (!response.ok) status = response.status
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => {})
       throw new Error('無法下載地圖。')
@@ -283,9 +314,8 @@ async function receiveMap(region: Region, method: Method, signal: AbortSignal, o
     await writer?.abort().catch(() => {})
     await discard(item).catch(() => {})
     if (error instanceof SizeMismatch) throw error
-    const neededBytes = error instanceof Error && error.name === 'QuotaExceededError'
-      ? Math.max(1, region.sizeBytes - ((await freeBytes()) ?? 0)) : undefined
-    throw new DownloadError(downloadFailure({ status, online: navigator.onLine, received, neededBytes, aborted: signal.aborted }), companion)
+    const neededBytes = await quotaShortfall(error, region.sizeBytes)
+    throw new DownloadError(downloadFailure({ status, online: navigator.onLine, received, neededBytes, fetchFailed, aborted: signal.aborted }), companion)
   } finally {
     await reader?.cancel().catch(() => {})
     reader?.releaseLock()
@@ -322,8 +352,7 @@ export async function downloadMaps(regions: readonly Region[], signal: AbortSign
       }
       if (!pending.length) return
       const method = await selectMethod(pending[0], signal).catch(async error => {
-        const neededBytes = error instanceof Error && error.name === 'QuotaExceededError'
-          ? Math.max(1, pending[0].sizeBytes - ((await freeBytes()) ?? 0)) : undefined
+        const neededBytes = await quotaShortfall(error, pending[0].sizeBytes)
         throw new DownloadError(downloadFailure({ online: navigator.onLine, neededBytes, aborted: true }), companion)
       })
       let totalBytes = pending.reduce((total, region) => total + region.sizeBytes, 0)

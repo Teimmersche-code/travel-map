@@ -92,7 +92,13 @@ export function mapJobClient(getToken: Token, {
       signal?.throwIfAborted()
       let token: string
       try { token = await getToken(attempt > 0) }
-      catch { signal?.throwIfAborted(); return { status: 401, body: { error: 'invalid_token' } } }
+      catch (error) {
+        signal?.throwIfAborted()
+        if ((error as { code?: string } | null)?.code === 'auth/network-request-failed') {
+          return { status: 0, body: { error: 'network' }, unsent: true }
+        }
+        return { status: 401, body: { error: 'invalid_token' } }
+      }
       headers.set('Authorization', `Bearer ${token}`)
       signal?.throwIfAborted()
       const timeout = AbortSignal.timeout(timeoutMs)
@@ -148,7 +154,7 @@ export function mapJobClient(getToken: Token, {
         return { outcome: 'busy', ...observed(result.body.job), state: result.body.state }
       }
       const error = failure(result.status, result.body)
-      if (result.status !== 0) throw error
+      if (result.status !== 0 || result.unsent) throw error
       const latest = await status(signal).catch(() => { signal?.throwIfAborted(); throw error })
       return { outcome: 'uncertain', ...latest }
     },

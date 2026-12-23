@@ -2,14 +2,14 @@ import { formatMB } from './catalog.ts'
 
 export type DownloadFailure = { kind: 'interrupted' | 'removed' | 'quota' | 'host' } | { kind: 'space'; neededBytes: number }
 
-export function downloadFailure({ status, online, received = 0, neededBytes, aborted, mismatch }: {
-  status?: number; online: boolean; received?: number; neededBytes?: number; aborted?: boolean; mismatch?: boolean;
+export function downloadFailure({ status, online, received = 0, neededBytes, aborted, mismatch, fetchFailed }: {
+  status?: number; online: boolean; received?: number; neededBytes?: number; aborted?: boolean; mismatch?: boolean; fetchFailed?: boolean;
 }): DownloadFailure {
   if (neededBytes !== undefined) return { kind: 'space', neededBytes }
   if (status === 404) return { kind: 'removed' }
   if (status === 509) return { kind: 'quota' }
   if (!online || aborted || received > 0 || mismatch) return { kind: 'interrupted' }
-  return { kind: 'host' }
+  return { kind: status !== undefined || fetchFailed ? 'host' : 'interrupted' }
 }
 
 export function downloadFailureMessage(failure: DownloadFailure, companion = false) {
