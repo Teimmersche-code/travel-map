@@ -4,9 +4,9 @@ import type { Region } from '../model'
 import { readTrip, trips, type TripEntry } from '../trips/data'
 import { offlineHint, useNetworkMessage, useOnline } from '../trips/online'
 import { ServerWait, useAction } from '../trips/ui'
-import { parseManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalog'
+import { loadManifest, hasUpdate, exceedsDailyBudget, formatMB } from './catalog'
 import { changeTripRegion } from './edit-regions'
-import { isRegionList, regionLimit } from './regions'
+import { isRegionList, regionLabel, regionLimit } from './regions'
 import { deleteArchive, download, listStored, todayUsage, watchArchives, type StoredRegion } from './storage'
 import { ActionButton, FinePrint, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError } from '../navigation'
@@ -54,10 +54,10 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
     void getDocsFromCache(query(trips, where('memberUids', 'array-contains', uid))).then(result =>
       setOtherTrips(result.docs.filter(doc => doc.id !== trip.id).map(doc => readTrip(doc.id, doc.data())))).catch(failed)
     // Only opening the panel starts a manifest request. Reconnect never downloads anything.
-    if (navigator.onLine) void fetch('/tiles/manifest.json', { signal: controller.signal, cache: 'no-cache' })
-      .then(async response => {
-        if (!response.ok) throw new Error('無法讀取伺服器地圖清單。')
-        setRemote(parseManifest(await response.json()))
+    if (navigator.onLine) void loadManifest(controller.signal)
+      .then(manifest => {
+        if (!manifest.fresh && manifest.fetchedAt === null) throw new Error('無法讀取伺服器地圖清單。')
+        setRemote(manifest.regions)
       }).catch(failed)
     return () => { stop(); controller.abort(); active.current?.abort() }
   }, [uid, trip.id])
@@ -83,7 +83,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
       const count = await todayUsage()
       if (exceedsDailyBudget(count, region.sizeBytes) &&
         !window.confirm('今日預計下載總量超過 250 MB，建議改天下載。仍要繼續嗎？')) return
-      await download(region, active.current!.signal, setReceived)
+      await download(region, active.current!.signal, setReceived, !owner)
     }, true)
   }
   const available = new Map<string, Region>()
@@ -91,6 +91,8 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
   const mapsForTrip = selected.map(region => available.get(region.file) ?? region)
   const otherMaps = [...available.values()].filter(region => !selected.some(item => item.file === region.file))
   function row(region: Region, included: boolean) {
+      const label = regionLabel(selected.find(item => item.file === region.file) ?? region,
+        remote.find(item => item.file === region.file))
       const saved = local.find(item => item.region.file === region.file)
       const downloadable = online && remote.some(item => item.file === region.file)
       const update = saved && downloadable && hasUpdate(region, saved.region)
@@ -104,7 +106,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
         void regionEdit.run(() => changeTripRegion(trip.id, region, !included),
           reason => reason instanceof Error ? reason.message : '離線地圖操作失敗。', region.file)
       }
-      return <li key={region.file}><div className="inline-item"><div><strong>{region.name}</strong>
+      return <li key={region.file}><div className="inline-item"><div><strong>{label}</strong>
         <small className="map-file-state">{[formatMB(region.sizeBytes), formatDate(new Date(region.builtAt), true),
           update ? '有新版本' : saved ? '已下載' : '未下載'].join(' · ')}</small>
         {saved && <small className="map-file-state">使用行程 {names.map(t => t.name).join('、') || '無'}</small>}</div>
@@ -114,7 +116,7 @@ export default function OfflineMaps({ trip, uid, close, onMap, restoreError }: {
           {!included && canEdit && <ActionButton variant="small" disabled={busy || !online || !listValid || !downloadable || selected.length >= regionLimit}
             onClick={include}>＋ 加入{!online && <small>需要網路</small>}</ActionButton>}
           {!included && archivedOnly && <ActionButton variant="small" className="danger" disabled={busy} onClick={remove}>刪除</ActionButton>}
-          {(included && canEdit || saved && (included || !archivedOnly)) && <MoreMenu inline label={`${region.name}操作`}>
+          {(included && canEdit || saved && (included || !archivedOnly)) && <MoreMenu inline label={`${label}操作`}>
             {included && canEdit && <button disabled={busy || !online} onClick={include}>移出行程{!online && <small>需要網路</small>}</button>}
             {saved && <button className="danger" disabled={busy} onClick={remove}>刪除手機上的檔案</button>}
           </MoreMenu>}

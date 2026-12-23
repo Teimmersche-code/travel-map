@@ -6,8 +6,8 @@ import { synchronizePhotos } from '../photos/cache'
 import { photoDownloadReporter, photosRef } from '../photos/data'
 import { tripRef } from '../trips/data'
 import { offlineHint } from '../trips/online'
-import { hasUpdate, parseManifest } from './catalog'
-import { isRegionList } from './regions'
+import { hasUpdate, loadManifest } from './catalog'
+import { normalizeRegions, regionLabel } from './regions'
 import { listStored, readBlob } from './storage'
 import { watchQuery } from '../firebase/subscriptions'
 import { ActionButton, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
@@ -32,22 +32,19 @@ function withDeadline(signal: AbortSignal) {
   return AbortSignal.any([signal, AbortSignal.timeout(30_000)])
 }
 
-async function checkMaps(regions: unknown, signal: AbortSignal): Promise<MapResult[]> {
-  if (!isRegionList(regions)) throw new Error('行程的離線地圖清單格式錯誤。')
+async function checkMaps(input: unknown, signal: AbortSignal): Promise<MapResult[]> {
+  const regions = normalizeRegions(input)
+  if (!regions) throw new Error('行程的離線地圖清單格式錯誤。')
   if (!regions.length) return []
-  const [stored, response] = await Promise.all([
-    listStored(), fetch('/tiles/manifest.json', { signal, cache: 'no-cache' }),
-  ])
-  if (!response.ok) throw new Error('無法讀取伺服器地圖清單。')
-  const manifest = parseManifest(await response.json())
+  const [stored, manifest] = await Promise.all([listStored(), loadManifest(signal)])
   const results: MapResult[] = []
   for (const region of regions) {
     signal.throwIfAborted()
     const local = stored.find(item => item.region.file === region.file)
-    const remote = manifest.find(item => item.file === region.file)
+    const remote = manifest.regions.find(item => item.file === region.file)
     const valid = local && await readBlob(local).then(() => true, () => false)
-    const update = local && (hasUpdate(region, local.region) || (remote && hasUpdate(remote, local.region)))
-    results.push({ region, state: valid ? update ? '需更新' : '已下載' : '需下載' })
+    const update = local && remote && hasUpdate(remote, local.region)
+    results.push({ region: remote?.label ? { ...region, label: remote.label } : region, state: valid ? update ? '需更新' : '已下載' : '需下載' })
   }
   return results
 }
@@ -162,7 +159,7 @@ export default function PrepareOffline({ tripId, owner, online, close, openMaps,
     {message && <WarningLine>{message}</WarningLine>}
     {mapError && <WarningLine>{mapError}</WarningLine>}
     {!!failed.length && <ul aria-label="照片準備失敗的地點">{failed.map(row => <li key={row.id}>{row.name}的照片準備失敗</li>)}</ul>}
-    {!!maps?.length && <ul>{maps.map(({ region, state }) => <li key={region.file}>{region.name} · {state}</li>)}</ul>}
+    {!!maps?.length && <ul>{maps.map(({ region, state }) => <li key={region.file}>{regionLabel(region)} · {state}</li>)}</ul>}
     <div className="buttons">
       {busy ? <button onClick={() => active.current?.abort(new Error('已取消準備離線。'))}>取消準備離線</button>
         : retry && <ActionButton variant="primary" disabled={!online} onClick={() => void run(true)}>重試{!online && <small>需要網路</small>}</ActionButton>}

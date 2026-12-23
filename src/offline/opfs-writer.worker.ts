@@ -1,31 +1,30 @@
 /// <reference lib="webworker" />
 
-type WriteRequest = { handle: FileSystemFileHandle, blob: Blob }
+type Command = { handle: FileSystemFileHandle } | { bytes: Uint8Array } | { close: true }
 const worker = self as unknown as DedicatedWorkerGlobalScope
+let writer: FileSystemSyncAccessHandle | undefined
+let offset = 0
 
-worker.onmessage = async ({ data: { handle, blob } }: MessageEvent<WriteRequest>) => {
+worker.onmessage = async ({ data }: MessageEvent<Command>) => {
   try {
-    const writer = await handle.createSyncAccessHandle()
-    try {
+    if ('handle' in data) {
+      writer = await data.handle.createSyncAccessHandle()
       writer.truncate(0)
-      let offset = 0
-      const chunkSize = 1024 * 1024
-      while (offset < blob.size) {
-        const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer())
-        let written = 0
-        while (written < bytes.length) {
-          const count = writer.write(bytes.subarray(written), { at: offset + written })
-          if (count <= 0) throw new Error('同步寫入未完成')
-          written += count
-        }
-        offset += written
+    } else if (writer && 'bytes' in data) {
+      let written = 0
+      while (written < data.bytes.length) {
+        const count = writer.write(data.bytes.subarray(written), { at: offset })
+        if (count <= 0) throw new Error('同步寫入未完成')
+        written += count
+        offset += count
       }
-      writer.flush()
-    } finally {
-      writer.close()
-    }
+    } else if (writer && 'close' in data) {
+      try { writer.flush() } finally { writer.close(); writer = undefined }
+    } else throw new Error('地圖儲存未開啟')
     worker.postMessage({ ok: true })
   } catch (error) {
-    worker.postMessage({ ok: false, message: String(error) })
+    try { writer?.close() } catch { /* The original write error takes precedence. */ }
+    writer = undefined
+    worker.postMessage({ ok: false, name: error instanceof Error ? error.name : 'Error' })
   }
 }

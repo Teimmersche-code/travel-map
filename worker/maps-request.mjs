@@ -1,5 +1,5 @@
 const maxBodyBytes = 16 * 1024
-const kmPerDegree = Math.PI * 6371.0088 / 180
+export const kmPerDegree = Math.PI * 6371.0088 / 180
 
 export function validMapName(value) {
   return typeof value === 'string' && value.length <= 40 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)

@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase/firestore'
 import { estimateDeletionBytes } from '../firebase/delete-size.ts'
 import { isValidSegments } from '../legs/segments.ts'
 import type { Day, Leg, LegOption, Place, Trip } from '../model/index.ts'
-import { isRegionList } from '../offline/regions.ts'
+import { normalizeRegions } from '../offline/regions.ts'
 import { isCountryList } from './countries.ts'
 
 type WithId<T> = T & { id: string }
@@ -55,7 +55,7 @@ const iso = ({ seconds, nanoseconds }: Timestamp) => new Date(seconds * 1000).to
 
 const tripFields = {
   name: text(100, 1), startDate: nullable(matches(dateShape)), endDate: nullable(matches(dateShape)),
-  timezone: text(100, 1), offlineRegions: isRegionList, countries: isCountryList,
+  timezone: text(100, 1), offlineRegions: value => !!normalizeRegions(value), countries: isCountryList,
 } satisfies Fields<TripDetails>
 const dayFields = {
   date: nullable(calendar), title: text(100), color: matches(/^#[0-9a-fA-F]{6}$/), order: number,
@@ -162,7 +162,8 @@ export function validateTripBackup(input: unknown) {
       invalid(`legs[${index}].primaryOptionId`, '找不到這條連線的主要方案')
     }
   }
-  return { backup: { ...data, trip, days, places: normalizedPlaces, legs, legOptions }, movedPlaces }
+  const normalizedTrip = { ...trip, offlineRegions: normalizeRegions(trip.offlineRegions)! }
+  return { backup: { ...data, trip: normalizedTrip, days, places: normalizedPlaces, legs, legOptions }, movedPlaces }
 }
 
 type TripRows = {
@@ -184,9 +185,10 @@ function optionOrder(a: WithId<OptionFields>, b: WithId<OptionFields>) {
 }
 
 export function makeTripBackup(rows: TripRows, exportedAt = new Date()): TripBackup {
+  const offlineRegions = normalizeRegions(rows.trip.offlineRegions) ?? invalid('trip.offlineRegions')
   return {
     format: 'travel-map-trip', version: 1, exportedAt: exportedAt.toISOString(),
-    trip: pick({ ...rows.trip, countries: rows.trip.countries ?? [] }, tripFields),
+    trip: pick({ ...rows.trip, offlineRegions, countries: rows.trip.countries ?? [] }, tripFields),
     days: rows.days.map(({ id, ...fields }) => ({ id, ...pick(fields, dayFields) })),
     places: rows.places.map(place => ({ id: place.id, ...pick<PlaceFields>(place, placeFields) })),
     legs: rows.legs.map(leg => ({ id: leg.id, ...pick<LegFields>({

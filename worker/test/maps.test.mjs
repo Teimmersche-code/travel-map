@@ -251,6 +251,7 @@ test('concurrent starts dispatch once, report progress, cache completion, and al
   const start = first.status === 202 ? first : second
   const rejected = first.status === 409 ? first : second
   assert.equal(start.status, 202)
+  assert.deepEqual(start.body.maps, [map])
   assert.equal(rejected.status, 409)
   assert.deepEqual(rejected.body, { error: 'busy', job: start.body, state: 'queued' })
   assert.equal(fake.dispatches().length, 1)
@@ -268,6 +269,7 @@ test('concurrent starts dispatch once, report progress, cache completion, and al
   const finished = await fake.recent()
   assert.equal(finished.body.state, 'succeeded')
   assert.equal(finished.body.finishedAt, '2026-12-23T12:00:00.000Z')
+  assert.deepEqual(finished.body.maps, [map])
   const calls = fake.githubCalls().length
   fake.restart()
   assert.deepEqual((await fake.recent()).body, finished.body)
@@ -277,6 +279,16 @@ test('concurrent starts dispatch once, report progress, cache completion, and al
   assert.equal(next.status, 202)
   assert.deepEqual(next.body.maps, [{ name: map.name, label: map.name }])
   assert.equal(fake.dispatches().length, 2)
+})
+
+test('jobs persisted before bbox was added are returned as stored', async () => {
+  const fake = fixture()
+  await fake.start()
+  const saved = fake.data.get('maps-job')
+  delete saved.latest.job.maps[0].bbox
+  fake.data.set('maps-job', saved)
+  fake.restart()
+  assert.deepEqual((await fake.recent()).body.maps, [{ name: map.name, label: map.label }])
 })
 
 test('manual queued and running workflows block dispatch without replacing the last Worker job', async () => {

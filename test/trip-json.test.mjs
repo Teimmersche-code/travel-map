@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Timestamp } from 'firebase/firestore'
 import { makeTripBackup, optionWriteBatches, readBackupTimestamp, remapTripBackup, validateTripBackup } from '../src/trips/trip-json.ts'
+import { mapFile } from '../src/offline/regions.ts'
 
 const early = new Timestamp(1_900_000_000, 100_000)
 const later = new Timestamp(1_900_000_000, 200_000)
@@ -31,6 +32,19 @@ const fixture = () => ({
   legs: [route('a', 'b', 'a-primary'), route('b', 'a', null)],
   legOptions: [option('a-primary', 'a_b', later), option('b-tail', 'b_a', later),
     option('z-first', 'a_b', early), option('c-tied', 'a_b', early), option('b-first', 'b_a', early)],
+})
+
+test('old map links import and export as canonical URLs without rejecting polar places', () => {
+  const source = fixture()
+  source.places[0].lat = 86
+  const file = mapFile('fictional')
+  const exported = makeTripBackup(source)
+  assert.deepEqual(exported.trip.offlineRegions, [{ ...region, file }])
+  exported.trip.offlineRegions = [region, { ...region, label: '星港', file, builtAt: '2026-12-07T00:00:00Z' }]
+  const { backup } = validateTripBackup(exported)
+  assert.equal(backup.places[0].lat, 86)
+  assert.deepEqual(backup.trip.offlineRegions, [exported.trip.offlineRegions[1]])
+  assert.deepEqual(source.trip.offlineRegions, [region])
 })
 
 test('round-trips the trip content with new IDs and server-created option timestamps', () => {
