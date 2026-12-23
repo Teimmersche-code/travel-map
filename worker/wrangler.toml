@@ -7,9 +7,17 @@ keep_vars = true
 name = "NOMINATIM"
 class_name = "NominatimCoordinator"
 
+[[durable_objects.bindings]]
+name = "MAPS_JOBS"
+class_name = "MapsJobCoordinator"
+
 [[migrations]]
 tag = "nominatim-v1"
 new_sqlite_classes = ["NominatimCoordinator"]
+
+[[migrations]]
+tag = "maps-jobs-v1"
+new_sqlite_classes = ["MapsJobCoordinator"]
 
 [observability]
 enabled = true

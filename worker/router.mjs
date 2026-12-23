@@ -1,5 +1,6 @@
 import { fullMapsUrl, shortMapsUrl } from '../src/places/google-maps.ts'
 import { isNominatimRoute, upstreamUrl } from './query.mjs'
+import { handleMapsRequest, isMapsRoute } from './maps-router.mjs'
 
 const origins = new Set([
   'https://travel-map-ba5ce.web.app',
@@ -54,9 +55,16 @@ export async function handleRequest(request, upstream = fetch, env = {}) {
     Vary: 'Origin'
   })
   const reply = (body, status) => new Response(body, { status, headers })
-  if (!origins.has(origin)) return reply('Origin denied', 403)
-  headers.set('Access-Control-Allow-Origin', origin)
   const url = new URL(request.url)
+  if (!origins.has(origin)) {
+    if (isMapsRoute(url.pathname)) {
+      headers.set('Content-Type', 'application/json; charset=utf-8')
+      return reply('{"error":"origin_denied"}', 403)
+    }
+    return reply('Origin denied', 403)
+  }
+  headers.set('Access-Control-Allow-Origin', origin)
+  if (isMapsRoute(url.pathname)) return handleMapsRequest(request, url.pathname, headers, env, upstream)
   if (url.pathname !== '/resolve' && !isNominatimRoute(url.pathname)) return reply('Not found', 404)
   if (request.method === 'OPTIONS') {
     headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS')
