@@ -1056,6 +1056,14 @@ const firebaseConfig = {
     - `manifest.json` 共 452 bytes，SHA-256 為 `72d941d2ca2e9995fbd14dab2728e945d9ee34ec00eb778aaa4e41fa29b55061`。
   - 正式站首頁、入口 JavaScript 與 Service Worker 均回 HTTP 200，SHA-256 與本機建置相符。擁有者驗收仍待進行。 [正式站](https://travel-map-ba5ce.web.app/) · [PR #13 驗收清單](https://github.com/Teimmersche-code/travel-map/pull/13)
 
+- 2026-12-23：PR 7b 修正 5（🔧 64–67）依 SPEC v8.8 §6.2 D 與 design §1.7、§2.1、§3 一次交付，與任務檔無差異。 [修正 5 任務](tasks/pr7b-fix5.md) · [截圖](screenshots/pr7b/)
+  - 🔧 64：「我的行程」以共用 18 px 線條箭頭顯示，整個標題可點。驗證小、標準、大字級的垂直置中、原無障礙名稱與選單左緣對齊。390 px 截圖 `fix5-title-{standard,large}-iphone.png`。
+  - 🔧 65：沿用含已封存行程的 `useMemberTrips` 查詢，以伺服器快照優先，離線或從有登入身分開始查詢滿 10 秒時使用本機資料。已是成員直接顯示「開啟行程」，送出期間維持表單，加入成功沿用原畫面。保留重送時的讀回確認。純函式單元測試通過。Chrome 搭配 Auth／Firestore Emulator 驗證 Google、匿名主畫面 App、封存、未登入、已移除但留有舊快取、離線快取與新旅伴加入。加入前的確認與已是成員路徑未送出寫入、未出現黃條，邀請保留。新旅伴送出一組加入批次、消耗該份邀請並顯示「已加入行程」。截圖 `fix5-already-member-{iphone,desktop}.png`、`fix5-checking-membership-iphone.png`。
+  - 🔧 66：寬版的標題列與無標題列的工具側欄分別套用頂部安全內距，「看全部」也避開安全區。微調說明隨側欄下移，路線按鈕原有公式已包含安全高度。1194 × 834 主畫面 App 模擬中，各畫面所測控制項上緣均 ≥ 64 px，狀態列漸層跨過側欄與地圖且高 24 px，清單末列可捲到，底部操作可見。1280 × 800 與 `0241f0c` 建置的控制項、側欄及捲動區座標一致。截圖 `fix5-{view,edit,search,place-form,results,adjust,sketch}-ipad-landscape.png`。
+  - 🔧 67：由 `BottomSheet` 的 `hideClose` 一次套用共用留白。390 px 的刪除、撞日期與放棄確認，三個標題距窗格上緣均為標準 21 px、大字級 23.5 px。截圖 `fix5-delete-day-{standard,large}-iphone.png`。
+  - 驗證通過 `npm run build`、App 174／174、Worker 21／21、Rules Emulator 41／41，以及 `scripts/pr7b-fix2-checks.mjs` 的 320、375、390 px 回歸檢查。Rules、Worker、資料欄位和套件維持原版。
+  - 實機待驗收：iPhone 的箭頭對齊、可點範圍及確認窗格留白，iPad 主畫面 App 的既有成員邀請流程，以及橫放時實際狀態列、iOS 頂端淡化範圍、控制項觸控與清單捲動。 [PR #13 擁有者驗收](https://github.com/Teimmersche-code/travel-map/pull/13)
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

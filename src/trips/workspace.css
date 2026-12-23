@@ -157,12 +157,13 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
     display: grid; grid-template: auto minmax(0, 1fr) / var(--trip-sidebar-width) minmax(0, 1fr);
   }
   .trip-heading, .trip-header.sketch-top { position: relative; grid-area: 1 / 1; inset: auto; }
-  .trip-header { padding: .75rem .5rem; border-radius: 0; box-shadow: none; }
+  .trip-header { padding: calc(var(--content-top) + .75rem) .5rem .75rem; border-radius: 0; box-shadow: none; }
   .trip-heading > .ui-warning { max-width: none; margin: .25rem .5rem; }
   .trip-map, .trip-workspace[data-map-tool] .trip-map { position: relative; inset: auto; grid-area: 1 / 2 / 3; }
   .trip-map .maplibregl-ctrl-bottom-right { bottom: var(--safe-bottom); }
   .trip-status { bottom: calc(var(--safe-bottom) + var(--map-credit-height)); }
   .trip-panel { position: relative; grid-area: 2 / 1; inset: auto; height: auto; border-radius: 0; box-shadow: none; border-top: 0; }
+  [data-standalone] .trip-workspace::before { z-index: 5; }
   .trip-panel .panel-grip { display: none; }
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-scroll { display: block; }
   .trip-workspace[data-panel-height=collapsed]:not([data-dragging-panel]) .trip-panel-footer { display: block; }
@@ -281,8 +282,8 @@ button.trip-title-link { text-align: start; padding: 0; border: 0; background: n
 .photo-add small { display: block; }
 @media (min-width: 900px) and (orientation: landscape) {
   .trip-workspace[data-route-sources] .maplibregl-ctrl-attrib { visibility: hidden; }
-  .trip-workspace[data-tool] .trip-panel { grid-row: 1 / 3; }
-  .trip-workspace[data-tool=sketch] .trip-panel { grid-row: 2; }
+  .trip-workspace[data-tool]:not([data-tool=sketch]) .trip-panel { grid-row: 1 / 3; padding-top: var(--content-top); }
+  .see-all-pins { top: calc(var(--content-top) + .65rem); }
 }
 @media not all and (min-width: 900px) and (orientation: landscape) {
   .trip-workspace:is([data-tool=search], [data-tool=form]) { --panel-height: var(--app-height); }

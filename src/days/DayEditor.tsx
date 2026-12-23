@@ -100,7 +100,7 @@ export function DayEditor({ trip, days, day, openedDay: initial, online, close, 
         {initial && !day && <WarningLine>這天已刪除。</WarningLine>}
       </form>
     </BottomSheet>
-    {confirming && displaced && currentDate && <BottomSheet className="discard-sheet"
+    {confirming && displaced && currentDate && <BottomSheet
       title={`${formatDate(currentDate)}已排「${displaced.day.title}」`} hideClose close={() => setConfirming(false)}>
       <p className="day-conflict-description">{displaced.date
         ? `兩天互換日期：「${displaced.day.title}」改為 ${formatDate(displaced.date)}`

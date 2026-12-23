@@ -25,13 +25,15 @@ export function myProfile(user: User, rows: readonly TripEntry[] = []) {
 }
 
 export function useMemberTrips(uid?: string) {
-  const [rows, setRows] = useState<TripEntry[]>()
+  const [snapshot, setSnapshot] = useState<{ uid: string; rows: TripEntry[]; fromCache: boolean }>()
   const [error, setError] = useState(false)
   useEffect(() => {
+    setSnapshot(undefined)
     if (!uid) return
     return watchQuery(memberTrips(uid), trips.path, snapshot => {
-      setRows(snapshot.docs.map(doc => readTrip(doc.id, doc.data())))
+      setSnapshot({ uid, rows: snapshot.docs.map(doc => readTrip(doc.id, doc.data())), fromCache: snapshot.metadata.fromCache })
     }, setError)
   }, [uid])
-  return { rows, error }
+  const current = snapshot?.uid === uid ? snapshot : undefined
+  return { rows: current?.rows, error, fromServer: current?.fromCache === false }
 }

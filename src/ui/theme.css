@@ -124,8 +124,8 @@ small { font-size: var(--text-small); }
 .ui-sheet::backdrop { background: var(--scrim); }
 .ui-sheet-heading { position: sticky; z-index: 1; top: -.5rem; background: var(--surface); touch-action: pan-x; }
 .ui-sheet .ui-sheet-heading .ui-top-bar { border-bottom: 1px solid var(--line); }
-.discard-sheet .ui-sheet-heading .ui-top-bar { padding-block: .75rem; }
-.discard-sheet .ui-sheet-content { padding-block-start: .65rem; }
+.ui-sheet[data-hide-close] .ui-sheet-heading .ui-top-bar { padding-block: .75rem; }
+.ui-sheet[data-hide-close] .ui-sheet-content { padding-block-start: .65rem; }
 .ui-sheet-heading h2:focus { outline: none; }
 .ui-sheet .ui-button.ui-sheet-close { position: relative; isolation: isolate; }
 .ui-sheet .ui-sheet-close::before {

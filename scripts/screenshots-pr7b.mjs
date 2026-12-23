@@ -15,6 +15,7 @@ import { verifyFix4A } from './pr7b-fix4-a-checks.mjs'
 import { verifyFix4C } from './pr7b-fix4-c-checks.mjs'
 import { verifyFix4D } from './pr7b-fix4-d-checks.mjs'
 import { verifyFix4B } from './pr7b-fix4-b-checks.mjs'
+import { verifyFix5Mobile, verifyFix5Invite, verifyFix5Wide } from './pr7b-fix5-checks.mjs'
 import { checkLayout } from './pr7b-fix2-checks.mjs'
 
 // Run against a freshly built app with the Auth and Firestore Emulators.
@@ -44,6 +45,7 @@ const fix4A = stage === 'fix4-a'
 const fix4B = stage === 'fix4-b'
 const fix4C = stage === 'fix4-c'
 const fix4D = stage === 'fix4-d'
+const fix5 = stage === 'fix5'
 const narrowChecks = stage === 'fix2' || fix3A || fix3B || bfix || fix3C || fix3D || fix4A || fix4B || fix4C || fix4D
 const only = args.find(arg => arg.startsWith('--only='))?.slice(7).split(',')
 const mapFile = '/tiles/pr7b-fixture.pmtiles'
@@ -66,12 +68,13 @@ async function googleFixture() {
   return authEmulator('accounts:signInWithIdp', { requestUri: origin, returnSecureToken: true,
     postBody: new URLSearchParams({ providerId: 'google.com', id_token: JSON.stringify({ sub: rawId, email, email_verified: true, name: displayName }) }).toString() })
 }
-const useGoogleFixture = ['e', 'g'].includes(stage) || narrowChecks
+const useGoogleFixture = ['e', 'g'].includes(stage) || narrowChecks || fix5
 const auth = useGoogleFixture ? await googleFixture() : await anonymous()
 const guest = useGoogleFixture ? await anonymous() : undefined
 const uid = auth.localId
 assert.ok(uid, 'Auth Emulator sign-up failed')
 const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } })
+const inviteCodes = { active: 'A'.repeat(22), archived: 'B'.repeat(22), newcomer: 'C'.repeat(22) }
 
 async function seed() {
   await env.withSecurityRulesDisabled(async context => {
@@ -83,6 +86,12 @@ async function seed() {
         const created = stamp.toMillis() - age * 86400000
         batch.set(doc(db, 'trips', tripId, 'invites', code), { createdAt: Timestamp.fromMillis(created),
           expiresAt: Timestamp.fromMillis(created + 7 * 86400000), createdBy: uid })
+      }
+    }
+    if (fix5) {
+      for (const [id, code] of [[tripId, inviteCodes.active], [archiveId, inviteCodes.archived], [tripId, inviteCodes.newcomer]]) {
+        batch.set(doc(db, `trips/${id}/invites/${code}`), { createdAt: stamp,
+          expiresAt: Timestamp.fromMillis(stamp.toMillis() + 7 * 86400000), createdBy: uid })
       }
     }
     const trip = { name: '星港散步', startDate: '2027-04-30', endDate: '2027-05-03', timezone: 'Europe/Vienna', ownerUid: uid,
@@ -172,9 +181,9 @@ async function seed() {
   })
 }
 
-async function signIn(page, identity = auth) {
-  await page.route(`${origin}/pr7b-fixture`, route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' }))
-  await page.goto(`${origin}/pr7b-fixture`)
+async function signIn(page, identity = auth, root = origin) {
+  await page.route(`${root}/pr7b-fixture`, route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' }))
+  await page.goto(`${root}/pr7b-fixture`)
   await page.evaluate(({ apiKey, auth }) => new Promise((resolve, reject) => {
     const open = indexedDB.open('firebaseLocalStorageDb', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' })
@@ -599,15 +608,16 @@ async function verifyOnboarding(page, context, screenshot, iphone) {
 
 async function verify(browser, serverOrigin, device, emptyOwner = false, stageAOnly = false) {
   const fix2Width = narrowChecks ? Number(device) : undefined
-  const ipad = device === 'ipad'
+  const landscape = device === 'ipad-landscape'
+  const ipad = device === 'ipad' || landscape
   const iphone = device === 'iphone' || !!fix2Width
   const context = await browser.newContext({
-    viewport: ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
-      fix3B || fix3C || fix4A || fix4B || fix4C || fix4D ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
+    viewport: landscape ? { width: 1194, height: 834 } : ipad ? { width: 820, height: 1180 } : iphone ? { width: fix2Width ?? 390, height: 844 } :
+      fix3B || fix3C || fix4A || fix4B || fix4C || fix4D || fix5 ? { width: 1280, height: 800 } : { width: 1440, height: 900 },
     deviceScaleFactor: ipad ? 2 : iphone ? 3 : 1, isMobile: iphone || ipad, hasTouch: iphone || ipad,
     reducedMotion: 'reduce', serviceWorkers: bfix || fix4D ? 'allow' : 'block',
     userAgent: ipad ? 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' :
-      iphone && (stage === 'g' || narrowChecks)
+      iphone && (stage === 'g' || narrowChecks || fix5)
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
       : undefined,
   })
@@ -629,14 +639,15 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
   }
   let transitCalls = 0
   try {
-    if (iphone || ipad) await context.addInitScript(() => {
+    if (iphone || ipad) await context.addInitScript(landscape => {
       Object.defineProperty(navigator, 'standalone', { value: new URL(location.href).searchParams.get('browser') !== '1' })
       document.addEventListener('DOMContentLoaded', () => {
-        document.documentElement.style.setProperty('--safe-top', '47px')
-        document.documentElement.style.setProperty('--screen-safe-top', '47px')
-        document.documentElement.style.setProperty('--safe-bottom', '34px')
+        const top = landscape ? '24px' : '47px'
+        document.documentElement.style.setProperty('--safe-top', top)
+        document.documentElement.style.setProperty('--screen-safe-top', top)
+        document.documentElement.style.setProperty('--safe-bottom', landscape ? '20px' : '34px')
       })
-    })
+    }, landscape)
     await context.route('https://tiles.openfreemap.org/**', async route => {
       const path = new URL(route.request().url()).pathname
       const headers = { 'access-control-allow-origin': '*' }
@@ -660,6 +671,17 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           from: { name: '流光' }, to: { name: '雲岬' }, legGeometry: { points: encodePolyline(points), precision: 6 } }],
       }] } })
     })
+    if (fix5) {
+      const invite = { page, context, origin, tripId, archiveId, inviteCodes, env, signIn, guest, anonymous, screenshot }
+      const baseline = serverOrigin !== origin
+      if (!baseline && !landscape) await verifyFix5Invite({ ...invite, iphone })
+      await signIn(page, auth, serverOrigin)
+      let measurements
+      if (iphone) await verifyFix5Mobile({ page, origin, tripId, screenshot })
+      else measurements = await verifyFix5Wide({ page, context, origin: serverOrigin, tripId, landscape, screenshot })
+      assert.deepEqual(errors, [])
+      return measurements
+    }
     if (fix4D) {
       await verifyFix4D({ page, origin, tripId, screenshot, env, signIn, guest, uid })
       assert.deepEqual(errors, [])
@@ -1204,11 +1226,12 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
 
 let browser
 let server
+let baselineServer
 try {
   await mkdir(output, { recursive: true })
-  server = await preview(baselineRoot ? { root: baselineRoot } : {})
+  server = await preview(baselineRoot && !fix5 ? { root: baselineRoot } : {})
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-  const devices = fix4B ? ['320', '375', 'ipad', 'desktop', '390']
+  const devices = fix5 ? ['iphone', 'ipad-landscape', 'desktop'] : fix4B ? ['320', '375', 'ipad', 'desktop', '390']
     : fix3D ? ['320', '390'] : fix3C || fix4A || fix4C || fix4D ? ['320', '375', '390', 'desktop'] : fix3B ? ['320', '375', '390', 'ipad', 'desktop']
     : narrowChecks ? ['320', '375', '390'] : stage === 'f' ? ['desktop'] : ['iphone', 'desktop']
   const selectedDevice = args.find(arg => arg.startsWith('--device='))?.slice(9)
@@ -1216,9 +1239,20 @@ try {
   if (fix3B && (!selectedDevice || selectedDevice === '390')) await verify(browser, origin, '390', true)
   await seed()
   if (fix3A) for (const device of devices) await verify(browser, origin, device, false, true)
-  for (const device of devices.filter(device => !selectedDevice || device === selectedDevice)) await verify(browser, origin, device)
+  for (const device of devices.filter(device => !selectedDevice || device === selectedDevice)) {
+    if (fix5 && device === 'desktop') {
+      assert.ok(baselineRoot, 'Pass the original build directory for the desktop comparison')
+      const baselineOrigin = 'http://localhost:5174'
+      baselineServer = await preview({ build: { outDir: baselineRoot }, preview: { port: 5174 } })
+      const before = await verify(browser, baselineOrigin, device)
+      const after = await verify(browser, origin, device)
+      assert.deepEqual(after, before, '1280px desktop positions changed')
+      console.log('1280px desktop positions match the original build', JSON.stringify(after))
+    } else await verify(browser, origin, device)
+  }
 } finally {
   await browser?.close()
   await env.cleanup()
   if (server) await new Promise(resolve => server.httpServer.close(resolve))
+  if (baselineServer) await new Promise(resolve => baselineServer.httpServer.close(resolve))
 }

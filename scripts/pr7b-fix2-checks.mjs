@@ -28,7 +28,7 @@ export async function checkLayout(page, name) {
       '.place-search,.route-results,.route-panel,.route-sketch,.route-options,.place-transport,.transport-row,' +
       '.location-input,.search-results,.location-confirm,.location-scroll,.location-actions,.search-failure,.coordinates-entry form,' +
       '.ticket-list,.ticket-top,.ticket-details,.ui-card-rows,.ui-card-rows > div,.ui-field-row,.place-lodging-dates,' +
-      '.cloud-usage,.cloud-usage ul,.discard-sheet .ui-sheet-heading'
+      '.cloud-usage,.cloud-usage ul,.ui-sheet[data-hide-close] .ui-sheet-heading'
     const visible = [...document.querySelectorAll(containers)].filter(element => element.clientWidth > 0)
     const overflow = visible.filter(element => element.scrollWidth > element.clientWidth)
       .map(element => ({

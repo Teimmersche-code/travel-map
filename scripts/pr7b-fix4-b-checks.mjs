@@ -158,7 +158,7 @@ export async function verifyFix4B({ page, context, origin, tripId, screenshot, s
   await editor.getByLabel('標題', { exact: true }).fill('遠眺星港')
   await chooseOccupied('山城')
   await button('新增').click()
-  const confirmation = page.locator('.discard-sheet')
+  const confirmation = page.locator('.ui-sheet[data-hide-close]')
   await confirmation.getByText('5/1（六）已排「山城」').waitFor()
   await confirmation.getByText('「山城」會改為未定').waitFor()
   await capture('conflict-add')

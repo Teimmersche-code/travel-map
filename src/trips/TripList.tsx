@@ -10,7 +10,7 @@ import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
-import { ActionButton, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { leavePage } from '../navigation'
 import { formatDate } from '../ui/date-label'
 
@@ -106,7 +106,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const list = (invite: () => void, pick?: () => void, importing?: boolean, feedback?: ReactNode) => <div className="trip-list-page">
     <div className="trip-list-scroll">
     <TopBar className="page-topbar list-topbar" title={
-      <MoreMenu title={<h1>我的行程 <span aria-hidden="true">⌄</span></h1>}>
+      <MoreMenu title={<h1>我的行程<Icon name="chevronDown" /></h1>}>
         {pick && <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={importing}
           onClick={pick}>匯入行程{!online && <small>需要網路</small>}</button>}
         <button className={!online ? 'needs-network' : ''} aria-disabled={!online}

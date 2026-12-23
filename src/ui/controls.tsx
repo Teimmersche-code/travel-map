@@ -4,6 +4,7 @@ import { dateInputValue, formatDate } from './date-label'
 
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
+  chevronDown: 'm6 9 6 6 6-6',
   pencil: 'm14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z',
   check: 'm5 12 4 4L19 6',
   close: 'm6 6 12 12M18 6 6 18',
@@ -275,7 +276,8 @@ export function BottomSheet({ title, close, children, backLabel, hideClose, form
       if (event.target === event.currentTarget) finishDrag(event, false)
     },
   }
-  return <dialog ref={dialog} className={className ? 'ui-sheet ' + className : 'ui-sheet'} aria-labelledby={titleId} onCancel={event => {
+  return <dialog ref={dialog} className={className ? 'ui-sheet ' + className : 'ui-sheet'} data-hide-close={hideClose || undefined}
+    aria-labelledby={titleId} onCancel={event => {
     event.preventDefault()
     close()
   }}>

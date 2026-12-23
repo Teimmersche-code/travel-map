@@ -2,7 +2,7 @@ import { offlineHint, useNetworkMessage, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { signInAnonymously, type User } from 'firebase/auth'
 import { getDocFromServer } from 'firebase/firestore'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
 import { joinTrip, tripRef } from './data'
@@ -12,6 +12,7 @@ import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/control
 import { isDatabaseClosingError, leavePage } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { myProfile, useMemberTrips } from './member-profile'
+import { inviteMembership } from './invite-membership'
 
 export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
   const online = useOnline()
@@ -70,7 +71,15 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
   const online = useOnline()
   const apple = isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)
   const standalone = apple && isStandalone()
-  const { rows } = useMemberTrips(user?.uid)
+  const uid = user?.uid
+  const { rows, fromServer } = useMemberTrips(uid)
+  const [timedOutUid, setTimedOutUid] = useState<string>()
+  useEffect(() => {
+    setTimedOutUid(undefined)
+    if (!uid) return
+    const timer = setTimeout(() => setTimedOutUid(uid), 10_000)
+    return () => clearTimeout(timer)
+  }, [uid])
   const profile = user && myProfile(user, rows)
   const [editedName, setName] = useState<string>()
   const name = editedName ?? profile?.name.slice(0, 60) ?? ''
@@ -78,6 +87,10 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
   const [copied, setCopied] = useState('')
   const [joined, setJoined] = useState(false)
   const action = useAction()
+  const membership = inviteMembership({
+    signedIn: !!uid, fromServer, listed: rows?.some(row => row.id === invitation.tripId) ?? false,
+    offline: !online, timedOut: !!uid && timedOutUid === uid, submitting: action.busy,
+  })
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
@@ -104,6 +117,9 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
     <a className={apple ? 'action' : 'ui-button ui-primary'} href={'/trips/' + invitation.tripId}>開啟行程</a>
     {!apple && <p className="ui-fine-print">之後要在 iPhone 使用：用 Safari 開啟 <a href="https://travel-map-ba5ce.web.app">https://travel-map-ba5ce.web.app</a>，點「分享」選「加入主畫面」，從主畫面開啟 GuideMap 後登入同一個 Google 帳號。</p>}</>
+  if (membership === 'checking') return <p role="status">正在確認行程資料…</p>
+  if (membership === 'member') return <><h1>你已經是這個行程的成員</h1>
+    <a className="ui-button ui-primary" href={'/trips/' + invitation.tripId}>開啟行程</a></>
   return <>
     <h1>加入行程</h1>
     {google || (apple && user) ? restoreError && <WarningLine>{restoreError}</WarningLine>
