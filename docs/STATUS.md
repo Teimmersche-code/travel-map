@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23），交 Codex 實作階段 A、B，完成後停下等 Claude 審查。
+**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23）；**階段 A、B 完成並審查**：私人 repo 通過，公開 repo Worker 3 項 🔧，修正 1 交 Codex。
 
 （以下為 PR 7a、7b 過程紀錄）
 **PR 7a（多行程與資料管理）完成**：PR #12（`pr7a-trips` → `main`）2026-12-05 擁有者驗收全部通過（電腦 6 步、iPhone 5 步，含修正 1 決策 BG、修正 2 清除快取提示），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `f00ba3f529c3e33e`（`25b7080`），Firestore Rules 為 PR 7a 版本；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**PR 7b（版面整理）設計稿與 SPEC v5.3 完成**（2026-12-05）：設計稿 `docs/design.md`（各畫面以它為準）、SPEC v5.3（決策 BH 版面設計定案、BI 行程國家欄位、BJ 重新定位不再查地址）；**PR 7b 任務檔 `docs/tasks/pr7b.md` 完成**（2026-12-05），交 Codex 實作；**階段 A、B 檢查點審查通過**（2026-12-06，`df576f3`），Codex 完成階段 C–G 並開 PR #13；**Claude 程式與截圖審查完成**（2026-12-06，`a5b9f44`）；**修正 1 確認通過、已部署**（2026-12-06，`e8d3d5a`，Hosting `8fb0336e452f8501`、Rules 規則集 `70a2464e-1647-4268-b0b2-1c120f86e0ae`）；**擁有者驗收進行中**（2026-12-06）：iPhone 7 步完成，電腦 9 步待擁有者回到電腦；擁有者先在 iPhone 自由試用回報問題，Claude 分類後與電腦驗收結果一起整理成修正 2 與設計調整（見「PR 7b 驗收進度」）。**修正 2 已部署、iPhone 續測通過**（12/08，Hosting `a0edc9acc6827f1f`，新增 🔧 8 併入修正 3）；下一步 🎨／📐 逐項討論（12/10 天數列一組定案，SPEC v5.9 決策 BP、BQ；12/10 🎨 20、21、📐 9 定案，SPEC v6.0；12/11 📐 10 定案，SPEC v6.1 決策 BU；12/11 🎨 19 寫入、📐 11＋📐 1 定案，SPEC v6.2 決策 BV、BW；12/12 📐 2 定案，SPEC v6.3 決策 BX；12/12 📐 3 定案，SPEC v6.4 決策 BY；12/13 📐 4-1～4-5 全部定案；12/13 📐 4 以假想行程完整順過、補充 4-6 定案；12/13 📐 4 寫入 SPEC v6.5 決策 BZ 與 design §2.1、§2.11、§2.13–§2.15；📐 4 實作由 PR 7b 之後的「離線地圖 PR」與自動打包一起做，修正 3 不含；12/14 📐 5 定案〔試行〕寫入 SPEC v6.6 決策 CA 與 design §2.0，**🎨／📐 討論全部完成**；12/14 **修正 3 任務檔 `docs/tasks/pr7b-fix3.md` 完成**（🔧 8–32，分 A–D 四階段、每段停下審查），交 Codex 階段 A；12/15 四階段審查與交付確認全部通過〔`644488e`〕；**12/15 已部署**：Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`、Rules 規則集 `2ecc2926-9481-4c87-80dd-72d3afc92fde`、Hosting `aabb8f246052373b`，離線地圖兩檔與 manifest 未變；下一步擁有者 iPhone 續測）。PR 6 已於 2026-12-05 合併（PR #11）。
@@ -18,7 +18,12 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 8a 階段 A、B 實作（Codex）**：擁有者把指令貼給 Codex，依 `docs/tasks/pr8a.md` 做階段 A（私人 repo 打包程式）與階段 B（Worker 轉接、測試、本機測試頁、操作手冊）。不合併、不部署、不執行打包；完成後回報「PR 8a 階段 A、B 完成」。
+**PR 8a 修正 1（Codex）**：任務檔 `docs/tasks/pr8a-fix1.md`。**階段 A、B 審查完成**（2026-12-23，Claude；公開 repo `917d916`、PR #14，私人 repo `2550bab`、PR #1）。
+- **私人 repo ✅，無需修正**：Claude 重跑單元測試 18/18；以假的 GitHub、Firebase、Geofabrik、osmium、Planetiler 依 `maps.yml` 順序走 11 個工作，結果都正確（打包 2 張含跨區合併、重新打包、超過大小、名稱衝突、連續刪除 2 張都部署失敗後以 `publish` 復原、部署失敗後同名不同範圍重試、重複刪除；網站、`state`、附件三者一致）；4 個 actions 的 SHA 與版本標籤相符；`compare.py` 與實測版相同。真正的下載、打包、部署列入階段 C。
+- **公開 repo**：Claude 重跑 `tsc`、`vite build`、App 174/174、Worker 34/34、驗收頁排除檢查通過；Rules 41/41 採 Codex 結果（Rules 未改）。另以 workerd 實際執行 Worker，找到 3 項單元測試測不出的 🔧：**🔧 1** `redirect: 'error'` 在 Workers 不支援，部署後一律 401（必修）；**🔧 2** 執行或 log 回 404 時被當成鑰匙失效，之後永遠不能再打包（必修）；**🔧 3** 抓不到 Google 公開金鑰時回 401，應為 503。把 🔧 1 改掉後，同一環境中觸發、忙碌、進度、`too_large` 結果與快取都正確，log 轉址未帶鑰匙。
+擁有者把修正 1 指令貼給 Codex，完成後 Claude 複查（同樣以 workerd 執行）。
+
+（以下為階段 A、B 審查前的紀錄）**PR 8a 階段 A、B 實作（Codex）**：擁有者把指令貼給 Codex，依 `docs/tasks/pr8a.md` 做階段 A（私人 repo 打包程式）與階段 B（Worker 轉接、測試、本機測試頁、操作手冊）。不合併、不部署、不執行打包；完成後回報「PR 8a 階段 A、B 完成」。
 **12/23 開工前更正**：Codex 讀任務檔後停下回報——刪除已寫入清單、但部署失敗時，`publish` 會被防呆擋下。Claude 查證屬實（之後打包其他地圖也會被擋；連續刪兩張都失敗時，單獨重刪任一張也被擋）。擁有者同意在清單加「已刪除名單」`deleted`，任務檔 A2、A5、A6、B7、階段 C 與測試項目已更新；Codex 尚未開始寫程式，兩個 PR 都還沒開。擁有者把「繼續」指令貼給 Codex。
 **12/23 B4 回應格式補充**：Codex 階段 A 已開始（`.gitignore` `af9d343`；私人 repo 分支 `pr8a` 草稿在本機、未提交；九組選區驗證完成），停下回報：手動執行的打包工作，GitHub 不提供觸發內容，409 `busy` 填不出工作狀態。採 Codex 建議（`job: null` 加 `state`），任務檔 B4、B5、測試項目已補，並寫明錯誤回應沿用現有 Worker 格式。只是內部格式，功能不變。擁有者把「繼續」指令貼給 Codex。
 **12/23 全文核對後的三個疑問**（Codex，階段 A 草稿已 push 私人 repo `pr8a` `610151a`）：① 名稱衝突是否也比對 `state` → **不採用**，維持只比對網站 manifest（檔名由 App 產生、擁有者不能改，也比對會讓「部署失敗後加了地點再重試」一直失敗）；② 格式兩邊驗證、名稱衝突只由 workflow 判定 → 採用；③ 刪除工作的 `label` 填 `name` → 採用。任務檔 A2、B1、測試項目已補。擁有者把「繼續」指令貼給 Codex。
@@ -1209,3 +1214,4 @@ const firebaseConfig = {
 | 2026-12-23 | 離線地圖 PR 開工前查證 | 建立分支 `pr8-offline-maps`；4 項文件查證完成（主機規格與額度、磁碟需求與各國資料大小、Release 附件容量、Firebase 憑證兩種做法），結果記入「待確認議題」；擁有者建立私人 repo `travel-map-tiles`，Claude 實測 6 種打包並比對圖磚內容，候選做法 14 分鐘完成 2 張；發現巴黎一張 87 MB 超過目標。擁有者同意「先裁切再打包」並把海邊城市比對列入驗收，SPEC v8.9（決策 CX）。同意單張上限放寬到 100 MB，SPEC v9.0（決策 CY）。擁有者完成 Google Cloud 設定，免金鑰部署實測通過，SPEC v9.1（決策 CZ），地圖網站建立；PR 拆為 8a、8b，SPEC v9.2（決策 DA）。查證完成，本對話收尾。下一步：PR 8a 任務檔 |
 | 2026-12-23 | PR 8a 任務檔 | 查證 GitHub 觸發與狀態 API、鑰匙權限、分鐘重置；任務檔 `docs/tasks/pr8a.md` 完成（階段 A 私人 repo 打包程式、B Worker 轉接、C 上線與實際執行、Claude 驗收 8 項）；實作做法 7 項記入「最近決策」。下一步：Codex 階段 A、B |
 | 2026-12-23 | PR 8a 階段 A、B 審查（開工前更正） | Codex 開工前停下回報刪除後部署失敗無法以 `publish` 復原；查證屬實，擁有者同意清單加 `deleted`，更新任務檔。下一步：Codex 階段 A、B |
+| 2026-12-23 | PR 8a 階段 A、B 審查 | Codex 開工前另 4 個疑問定案（409 格式、名稱衝突只比對網站、驗證分工、刪除的 `label`）。審查結果：私人 repo ✅；Worker 🔧 1–3（以 workerd 實際執行找到），任務檔 `pr8a-fix1.md`。下一步：Codex 修正 1 |
