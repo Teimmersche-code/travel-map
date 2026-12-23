@@ -20,7 +20,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**擁有者把地圖網站 `travel-map-ba5ce-tiles` 的版本保留數設為 3（Firebase 主控台，Claude 帶）；接著新對話寫 PR 8b 任務檔**。
+**Claude 寫 PR 8b 任務檔（新對話）**。PR 8a 沒有剩餘事項：Hosting 版本保留數兩個網站都是 3（2026-12-23 擁有者在 Firebase 主控台設定地圖網站；App 網站原本就是 3）。
 新對話「接續：PR 8b 任務檔。」要處理：
 - SPEC 補寫 PR 8a 的實作做法（「最近決策」2026-12-23「PR 8a 任務檔的實作做法」7 項與「已刪除名單」；原定驗收時補寫，與 8b 需要的改版一起做）。
 - 刪除工作的狀態只有英文檔名，畫面以網站 manifest 對照中文名。
@@ -1258,4 +1258,4 @@ const firebaseConfig = {
 | 2026-12-23 | PR 8a 任務檔 | 查證 GitHub 觸發與狀態 API、鑰匙權限、分鐘重置；任務檔 `docs/tasks/pr8a.md` 完成（階段 A 私人 repo 打包程式、B Worker 轉接、C 上線與實際執行、Claude 驗收 8 項）；實作做法 7 項記入「最近決策」。下一步：Codex 階段 A、B |
 | 2026-12-23 | PR 8a 階段 A、B 審查（開工前更正） | Codex 開工前停下回報刪除後部署失敗無法以 `publish` 復原；查證屬實，擁有者同意清單加 `deleted`，更新任務檔。下一步：Codex 階段 A、B |
 | 2026-12-23 | PR 8a 階段 A、B 審查 | Codex 開工前另 4 個疑問定案（409 格式、名稱衝突只比對網站、驗證分工、刪除的 `label`）。審查結果：私人 repo ✅；Worker 🔧 1–3（以 workerd 實際執行找到），任務檔 `pr8a-fix1.md`；Codex `a95a086` 修正，複查全部 ✅。本對話收尾。下一步：Codex 階段 C，擁有者設定鑰匙與版本保留數 |
-| 2026-12-23 | PR 8a 階段 C 與驗收 | Codex 階段 C 完成（`3cd6f4e`），Claude 核對執行紀錄、清單、附件與網站，全部 ✅；跨國界比對的差異判定為地圖資料更新。擁有者設定 `GITHUB_MAPS_TOKEN` 並登入測試頁，Claude 驗收 8 項全部通過，加測 `name_conflict`。PR #14 合併。下一步：版本保留數設為 3、PR 8b 任務檔 |
+| 2026-12-23 | PR 8a 階段 C 與驗收 | Codex 階段 C 完成（`3cd6f4e`），Claude 核對執行紀錄、清單、附件與網站，全部 ✅；跨國界比對的差異判定為地圖資料更新。擁有者設定 `GITHUB_MAPS_TOKEN` 並登入測試頁，Claude 驗收 8 項全部通過，加測 `name_conflict`。PR #14 合併（`c1d6372`）。兩個網站的版本保留數都是 3。本對話收尾。下一步：PR 8b 任務檔 |
