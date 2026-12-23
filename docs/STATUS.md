@@ -19,6 +19,7 @@
 
 ## 下一步（只有一件）
 **PR 8a 階段 A、B 實作（Codex）**：擁有者把指令貼給 Codex，依 `docs/tasks/pr8a.md` 做階段 A（私人 repo 打包程式）與階段 B（Worker 轉接、測試、本機測試頁、操作手冊）。不合併、不部署、不執行打包；完成後回報「PR 8a 階段 A、B 完成」。
+**12/23 開工前更正**：Codex 讀任務檔後停下回報——刪除已寫入清單、但部署失敗時，`publish` 會被防呆擋下。Claude 查證屬實（之後打包其他地圖也會被擋；連續刪兩張都失敗時，單獨重刪任一張也被擋）。擁有者同意在清單加「已刪除名單」`deleted`，任務檔 A2、A5、A6、B7、階段 C 與測試項目已更新；Codex 尚未開始寫程式，兩個 PR 都還沒開。擁有者把「繼續」指令貼給 Codex。
 之後：Claude 審查兩個 repo 的 PR（私人 repo 用 `add_repo` 附加）→ 擁有者產生 GitHub 鑰匙存入 Worker secret `GITHUB_MAPS_TOKEN`、把地圖網站的版本保留數設為 3（Claude 逐步帶）→ 擁有者核准階段 C（搬入既有兩張地圖、實際打包測試、部署 Worker）→ Claude 用本機測試頁驗收 8 項（Google 登入由擁有者按）→ 合併。新對話「接續：PR 8a 階段 A、B 審查。」
 留到 8b 任務檔討論：Hosting 傳輸超過每月 10 GB 時網站停用到下個月初，SPEC §7.7 下載失敗文字「請明天再試」需要改。
 
@@ -427,6 +428,7 @@ const firebaseConfig = {
 - **Hosting 不支援 Range 請求**：`.pmtiles` 回應帶 `Content-Encoding`（gzip / br），Range 請求回 HTTP 200。整檔下載不受影響，但 SPEC §13「OpenFreeMap 中斷時改用自建檔放到 Hosting 作線上來源」的備援方案無法直接使用。
 
 ## 最近決策
+- 2026-12-23：**PR 8a 地圖清單加「已刪除名單」**（擁有者同意，Claude 建議；Codex 開工前回報漏洞）：私人 repo `state` 分支的 `maps.json` 改為 `{ maps, deleted }`，防呆只擋「網站上有、`maps` 與 `deleted` 都沒有」的地圖，刪除後部署失敗可直接以 `publish` 補救。未採用：Codex 建議的「用相同名稱重送刪除」（要記得名稱；補救前其他打包被擋；連續刪兩張失敗時會互相擋住）。SPEC、網站 `manifest.json`、Worker 介面不變。
 - 2026-12-23：**PR 8a 任務檔的實作做法**（SPEC 寫明「由實作提出」的部分，Claude 提出；SPEC 於 8a 驗收時一併補寫）：① 打包程式全部放私人 repo，不從公開 repo 取用；② 打包轉接加在現有 Worker `travel-map-shortlink`，不另開；③ 地圖檔存 Release `maps`（檔名帶執行編號、不覆蓋舊檔），清單存私人 repo 的 `state` 分支；④ Planetiler 1.4 GB 固定資料存 Release 重用；⑤ 同名但範圍不同時拒絕打包，部署前檢查不會少掉其他地圖；⑥ 驗收用只在本機執行的測試頁操作 Worker，不進正式建置；⑦ Codex 把私人 repo 放在專案資料夾內被忽略的 `.map-tiles/`，寫檔不必逐次核准。
 - 2026-12-23：**SPEC v9.2（決策 DA）離線地圖 PR 拆為 8a 打包後台、8b App 畫面**（擁有者同意）：8a 主要由 Claude 驗收，8b 由擁有者實機驗收；PR 7b 兩項小修移到 8b。
 - 2026-12-23：**SPEC v9.1（決策 CZ）部署地圖網站不使用長期金鑰**：免金鑰部署實測通過，地圖網站 `travel-map-ba5ce-tiles` 已建立（擁有者同意）。
@@ -1201,3 +1203,4 @@ const firebaseConfig = {
 | 2026-12-21 | PR 7b 修正 4 交付確認與部署 | 交付確認通過（PR #13 head `7740898` 程式與階段 D 審查相同；PR 說明格式、驗收清單 iPhone 10＋電腦 6 步涵蓋任務檔與 A–D 📱 項目、🔧 51 結果符合決策 CU；`2dc9318`）；擁有者核准，Codex 部署 Rules `c35aaf37-d832-4de3-9c4a-d9371a4f2951` → Hosting `763855f83505a787`，Worker 未部署，離線地圖兩檔與 manifest 不變（`ccdf18b`），Claude 確認。下一步：擁有者驗收 |
 | 2026-12-23 | 離線地圖 PR 開工前查證 | 建立分支 `pr8-offline-maps`；4 項文件查證完成（主機規格與額度、磁碟需求與各國資料大小、Release 附件容量、Firebase 憑證兩種做法），結果記入「待確認議題」；擁有者建立私人 repo `travel-map-tiles`，Claude 實測 6 種打包並比對圖磚內容，候選做法 14 分鐘完成 2 張；發現巴黎一張 87 MB 超過目標。擁有者同意「先裁切再打包」並把海邊城市比對列入驗收，SPEC v8.9（決策 CX）。同意單張上限放寬到 100 MB，SPEC v9.0（決策 CY）。擁有者完成 Google Cloud 設定，免金鑰部署實測通過，SPEC v9.1（決策 CZ），地圖網站建立；PR 拆為 8a、8b，SPEC v9.2（決策 DA）。查證完成，本對話收尾。下一步：PR 8a 任務檔 |
 | 2026-12-23 | PR 8a 任務檔 | 查證 GitHub 觸發與狀態 API、鑰匙權限、分鐘重置；任務檔 `docs/tasks/pr8a.md` 完成（階段 A 私人 repo 打包程式、B Worker 轉接、C 上線與實際執行、Claude 驗收 8 項）；實作做法 7 項記入「最近決策」。下一步：Codex 階段 A、B |
+| 2026-12-23 | PR 8a 階段 A、B 審查（開工前更正） | Codex 開工前停下回報刪除後部署失敗無法以 `publish` 復原；查證屬實，擁有者同意清單加 `deleted`，更新任務檔。下一步：Codex 階段 A、B |
