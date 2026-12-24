@@ -1318,6 +1318,11 @@ const firebaseConfig = {
   - `npm run build`、App 213／213、Worker 41／41、Edge 儲存測試 1／1 與 `screenshots-pr8b.mjs` 下載情境 17／17 通過。模擬 Safari 拒絕傳遞檔案或資料夾代碼，攔截次數為 0，Worker 可用時 `createWritable` 呼叫次數為 0。中斷續下、離頁、備用順序、診斷紀錄與殘檔清理均通過。
   - iPhone 待重驗同步診斷的寫入方式、下載後剩餘空間與行程副本用量。
 
+- 2026-12-24 16:03:39（臺北時間）：PR 8b 修正 7 經擁有者核准發布 App 網站。部署自 `pr8b-offline-ui` 的 `e740764`，核對 `a75d568` 之後僅有 STATUS 變更。 [正式 App](https://travel-map-ba5ce.web.app/) · [PR #15](https://github.com/Teimmersche-code/travel-map/pull/15)
+  - 核對 Firebase 專案為 `travel-map-ba5ce`，部署前正式 Hosting 版本 `2108db73183120b0` 已記錄供退版。`npm test`（213／213）與 `npm run build` 通過，確認 `dist/` 沒有 `tiles/` 或 `.pmtiles`。
+  - 以 `firebase deploy --project travel-map-ba5ce --only hosting:travel-map-ba5ce` 僅發布 App 網站，讀回正式 Hosting 版本 `764c750803754aa2`。
+  - 正式首頁、`/assets/index-B11TQd79.js`、`/assets/opfs-writer.worker-DGa_dzsD.js` 與 `/sw.js` 均回 HTTP 200，逐檔 SHA-256 與本機建置相同。`/tiles/manifest.json` 回 HTTP 404。地圖網站只讀取 `manifest.json`，部署前後皆為 1,463 bytes，SHA-256 同為 `340ef599558663e1fff47168b2f5074bb295f0f41b642ac713a12595237798f3`。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
