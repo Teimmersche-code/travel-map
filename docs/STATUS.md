@@ -697,6 +697,10 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 8b 部署完成（2026-12-24，Codex）**。依擁有者核准，從 `pr8b-offline-ui` 部署已複查的程式 `ead9980`。`npm run build` 通過，`dist/` 無 `/tiles/` 或 `.pmtiles`。
+  - **Worker `travel-map-shortlink`**：退版版本 `2ab93322-b3f6-4035-80a4-eda3c30d4111` → 正式版本 `3261c1ee-a1e6-485a-9e5b-469c2791ff5d`（100% 流量）。正式 App 來源的短網址解析與地點搜尋均回 HTTP 200，未登入的 `/maps/job` 回 HTTP 401。部署前後的 secret 綁定名稱相同。
+  - **App Hosting `travel-map-ba5ce`**：退版版本 `c2a8d4b9028fc349` → 正式版本 `3f3484bf4bec4140`。以 `--only hosting:travel-map-ba5ce` 部署。正式首頁與建置成品相同，`/tiles/manifest.json` 回 HTTP 404。地圖網站清單前後逐位元組相同，SHA-256 為 `c7cbedd70edd642d9b9acaf115157bebf164f042a9eed15106633923198f8012`。
+
 - **PR 8b 修正 5 完成（2026-12-24，Codex）**。帳號設定「主機上的地圖」改以 `limit(1000)` 將用量查詢與手機地圖的即時查詢分開，避開正式站缺少的文件編號倒序索引。新增原始碼檢查，涵蓋 `documentId()` 與 `__name__` 兩種倒序寫法。正式建置、App 212/212、Worker 41/41，以及 Chrome 搭配本機 Auth／Firestore Emulator 的 8/8 個 `account-*` 情境通過。
 
 - **PR 8b 修正 4 完成（2026-12-24，Codex）**。完成 🔧 1–6。行程卡片等候手機地圖讀取，依最後成功取得的主機清單排除已刪除地圖。帳號離線地圖頁即時更新使用數，快取空白且未經伺服器確認時，刪除手機地圖會先詢問。主機讀取失敗會顯示原因，刪除前重查失敗會保留操作入口。iPad 橫放的搜尋圖釘與行程標記皆避開頂部淡化區，已更新[搜尋截圖](screenshots/pr8b/c3-ipad-search-1194.png)。正式建置、App 211/211、Worker 41/41、Rules Emulator 41/41、60 個 Playwright 虛構行程情境、瀏覽器儲存測試及既有 PR 7b 版面檢查通過。
