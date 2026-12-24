@@ -1,10 +1,10 @@
 # 任務：PR 9 試用調整——個人資料改存在帳號、「這台裝置上的資料」
 
-依據：`docs/SPEC.md` **v9.8** §5 `users/{uid}`、§6、§6.2、§7.1「清除離線行程資料」、§7.9「帳號顯示」「成員個人資料」、§10.1 PR 9，決策 DI、DJ；`docs/design.md` §2.11、§2.15。畫面文字以 SPEC 與 design 為準，本文件不重抄。
+依據：`docs/SPEC.md` **v9.9** §5 `users/{uid}`、§6、§6.2、§7.1「清除離線行程資料」、§7.9「帳號顯示」「成員個人資料」「介面用語」、§10.1 PR 9，決策 DI–DK；`docs/design.md` §2.11、§2.13、§2.15。畫面文字以 SPEC 與 design 為準，本文件不重抄。
 
 ## 開始前
 - 讀 `AGENTS.md`；`git pull` 後讀 STATUS「下一步」與上列章節。
-- 在 `pr9-account-profile` 工作。依 A → B → C 做，**全部完成後** push、開 PR 到 `main`、寫實作紀錄、停下回報「PR 9 完成」。不合併、不部署。
+- 在 `pr9-account-profile` 工作。依 A → B → C → D 做，**全部完成後** push、開 PR 到 `main`、寫實作紀錄、停下回報「PR 9 完成」。不合併、不部署。
 - 與本任務有出入、寫不清楚或做不到時停下回報，不自行改設計。STATUS 只寫「實作紀錄」。
 - 測試、截圖、PR 說明只用虛構資料。
 - Worker、私人 repo、離線地圖的行為不改。
@@ -55,10 +55,30 @@
 - 進入帳號設定時、按「計算」完成後各查一次。確定沒有時顯示「無」、按鈕停用且不寫大小；查詢中或失敗時照大小估算顯示，不因此停用按鈕。
 - 原有的停用條件（離線、有未同步變更）與確認視窗不變。
 
+## D. 畫面用語「這台裝置」（決策 DK）
+只改文字，行為不變。
+
+| 檔案 | 原文字 | 改為 |
+|---|---|---|
+| `src/Account.tsx` | 只存在這支手機 | 只存在這台裝置 |
+| `src/trips/Join.tsx` | 只存在這支手機的 App 裡。刪除 App、換手機或 | 只存在這台裝置的 App 裡。刪除 App、換裝置或 |
+| `src/offline/AccountMaps.tsx` | 這支手機上的地圖 | 這台裝置上的地圖 |
+| 同上 | 刪除手機上的地圖？ | 刪除這台裝置上的地圖？ |
+| 同上 | 已下載到手機的「…」 | 已下載到裝置的「…」 |
+| 同上 | 無法讀取／無法刪除手機上的地圖 | 無法讀取／無法刪除這台裝置上的地圖 |
+| 同上 | 這支手機還沒有下載地圖。 | 這台裝置還沒有下載地圖。 |
+| 同上 | 正在讀取手機上的地圖… | 正在讀取這台裝置上的地圖… |
+| 同上（無障礙名稱） | 〈名稱〉手機操作 | 〈名稱〉裝置操作 |
+| `src/offline/PrepareOffline.tsx` | 手機上是 … 的版本 | 這台裝置上是 … 的版本 |
+| `src/offline/download-status.ts` | 手機空間不足 | 裝置空間不足 |
+| `src/photos/PhotoArchiveSettings.tsx` | 打包成 zip 存到手機 | 打包成 zip 存到這台裝置 |
+
+「手機上的資料」在 C 已改。改完後 `src` 的畫面文字不應再有「手機」。相關測試與腳本的比對文字一併更新（`test/offline-map-jobs.test.mjs`、`test/offline-storage.browser.mjs`、`screenshots-pr7b.mjs`、`screenshots-pr8b.mjs`）。
+
 ---
 
 ## 測試與交付
-- `npm run build`、`npm test`、`npm run test:rules` 全部通過。**PR 說明請貼上 `test:rules` 的結果摘要**：Claude 的環境無法執行 Firestore 模擬器，要靠這份結果審查。
+- `npm run build`、`npm test`、`npm run test:rules`、瀏覽器儲存測試（`test/offline-storage.browser.mjs`）全部通過。**PR 說明請貼上 `test:rules` 的結果摘要**：Claude 的環境無法執行 Firestore 模擬器，要靠這份結果審查。
 - 新增以模擬器執行的瀏覽器檢查 `scripts/pr9-checks.mjs`，涵蓋：
   1. 沒有行程時改名與頭像，重新載入後仍在；之後建立的行程帶入新值。
   2. 刪光行程後，名字與頭像不變。
@@ -66,8 +86,8 @@
   4. 封存 → 改名 → 取消封存 → 本人打開行程後，旅伴看到新名字；已封存期間副本不變。
   5. 旅伴那台打開過含照片的行程後離線，擁有者刪除該行程，旅伴恢復連線：帳號設定**是否仍判斷為有資料**。把實際結果寫進 PR 說明；不論結果如何，清除後都要顯示「無」。
   6. 有行程但都沒打開過時顯示「無」、按鈕停用。
-- 截圖（iPhone 寬度，字級標準與大）：沒有行程的帳號設定、顯示「無」的狀態、清除完成後、已有個人資料的加入畫面、行程設定的成員清單。
-- 更新現有腳本中受影響的文字與操作（`screenshots-pr7b.mjs`、`pr7b-fix2-checks.mjs`、`pr7b-fix4-a-checks.mjs`、`pr7b-fix4-d-checks.mjs`），不必全部重跑，在 PR 說明寫明跑了哪些。
+- 截圖（iPhone 寬度，字級標準與大）：沒有行程的帳號設定、顯示「無」的狀態、清除完成後、已有個人資料的加入畫面、行程設定的成員清單、離線地圖頁（字級「大」時標題與按鈕不換行擠壓）。
+- 更新現有腳本中受影響的文字與操作（`screenshots-pr7b.mjs`、`screenshots-pr8b.mjs`、`pr7b-fix2-checks.mjs`、`pr7b-fix4-a-checks.mjs`、`pr7b-fix4-d-checks.mjs`），不必全部重跑，在 PR 說明寫明跑了哪些。
 
 ## 部署順序（Claude 審查通過、擁有者核准後才做）
 **先 Rules、後 App 網站。** 順序相反時，新版 App 讀 `users/{uid}` 會被拒。舊版 App 不受新 Rules 影響，退版時 Rules 不必退。
