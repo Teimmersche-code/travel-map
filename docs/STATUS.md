@@ -1377,6 +1377,10 @@ const firebaseConfig = {
   - `npm run build`、App 215／215、Rules 46／46、Edge 儲存測試 1／1、`scripts/pr9-checks.mjs` 六項及 `screenshots-pr8b.mjs` 的兩個帳號地圖情境通過。標準與大字級共 12 張截圖在 `docs/screenshots/pr9/`。
   - 第 5 項實測，旅伴準備含照片的行程後離線，擁有者刪除行程。旅伴重新連線後行程列表已空，帳號設定仍顯示「約 0.3 MB」，清除後顯示「無」且按鈕停用。實機驗收待審查、核准及依序部署 Rules 與 App 網站後進行。
 
+- 2026-12-25 01:11:11（臺北時間）：PR 9 修正 1 完成，`c95e3fe` 已推送至 `pr9-account-profile`，已更新 [PR #16](https://github.com/Teimmersche-code/travel-map/pull/16) 說明，待 Claude 複查。未合併、未部署。
+  - 依 SPEC v10.0 決策 DL，編輯個人資料時等伺服器確認後才開啟表單。沒有個人資料時也等行程列表的伺服器資料。加入畫面兩行文字合為一組，重拍 `join-standard.png` 與 `join-large.png`，兩種字級間距均為 6 px。
+  - `npm run build`、`npm test` 215／215、`scripts/pr9-checks.mjs` 七項通過。新增第 7 項在修正前重現快取舊名字提前開啟表單，修正後確認帶入伺服器新名字與頭像，斷線及重連後保留編輯內容。第 5 項重測仍顯示「約 0.3 MB」，清除後顯示「無」且按鈕停用。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
