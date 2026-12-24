@@ -172,7 +172,13 @@ export function watchMapJob(read: (signal: AbortSignal) => Promise<JobStatus>,
   } = {}) {
   let current: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
-  let active = activeMapJob(initial?.state ?? null)
+  let latest = initial
+
+  function schedule() {
+    if (latest && activeMapJob(latest.state) && visibility.visibilityState === 'visible') {
+      timer = setTimeout(check, latest.job?.kind === 'delete' ? 10_000 : interval)
+    }
+  }
 
   function pause() {
     clearTimeout(timer)
@@ -187,19 +193,19 @@ export function watchMapJob(read: (signal: AbortSignal) => Promise<JobStatus>,
     current = controller
     try {
       const result = await read(controller.signal)
-      if (!controller.signal.aborted) { active = activeMapJob(result.state); update(result) }
+      if (!controller.signal.aborted) { latest = result; update(result) }
     } catch (error) {
       if (!controller.signal.aborted) update(error instanceof Error ? error : new Error(mapJobMessage({ code: 'unknown' })))
     } finally {
       if (current === controller) {
         current = undefined
-        if (active && visibility.visibilityState === 'visible') timer = setTimeout(check, interval)
+        schedule()
       }
     }
   }
 
   visibility.addEventListener('visibilitychange', check)
   if (!initial) void check()
-  else if (active && visibility.visibilityState === 'visible') timer = setTimeout(check, interval)
+  else schedule()
   return () => { visibility.removeEventListener('visibilitychange', check); pause() }
 }

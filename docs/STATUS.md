@@ -1289,6 +1289,12 @@ const firebaseConfig = {
   - 下載先實際試寫再選擇 OPFS 寫入方式，支援跨分頁互斥、依序下載、續下、大小驗證、下載量紀錄與 Screen Wake Lock。既有頁面只接上資料來源與下載模組，版面與操作入口留待階段 B。
   - 驗證通過 `npm run build`、App 194／194（含 3,000 組固定種子的範圍測試與正式成品防混檢查）、Worker 41／41、Rules Emulator 41／41，以及本機無頭 Edge 儲存測試（換鍵、OPFS 兩種寫入方式、整檔備用方式、跨分頁互斥、中斷續下、大小不符重讀清單、更新時保留舊檔）。地圖與 Worker 請求一律使用模擬回應，待 Claude 審查。
 
+- 2026-12-24：PR 8b 修正 6（Codex）完成。依任務檔、SPEC v9.7 §7.4、§7.7 決策 DH 與 design §2.15 實作。 [修正 6 任務](tasks/pr8b-fix6.md) · [PR #15](https://github.com/Teimmersche-code/travel-map/pull/15)
+  - 下載先試寫，依序選用 Worker 的 `createSyncAccessHandle`、`createWritable`、Cache Storage、IndexedDB Blob。Worker 逐塊寫入，取消或離頁時釋放檔案，失敗檔當下嘗試刪除；仍被鎖住的殘檔於下次下載前再清理。既有地圖可直接讀取，資料庫維持版本 1。
+  - 刪除主機地圖進行中每 10 秒查一次狀態，打包及種類不明的工作維持 30 秒。畫面顯示「刪除中，約需 1 分鐘，完成後會自動更新」，完成後該主機列會自動移除。
+  - `npm run build`、App 213／213、Worker 41／41、Edge 瀏覽器儲存測試 1／1、`screenshots-pr8b.mjs` 的 60／60 個本機情境（含 8 個 `account-*`）通過。確認 Worker 可用時試寫與下載皆未呼叫 `createWritable`，中斷或離頁後可重下載同一張且無殘檔，主機刪除成功後留在頁面上即可看見該列消失。
+  - iPhone 待重驗下載後的剩餘空間與行程副本用量、約 90 MB 地圖中斷續下，以及主機刪除時的提示與清單更新。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

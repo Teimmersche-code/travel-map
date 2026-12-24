@@ -95,6 +95,7 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     const { listStored, downloadMaps, readBlob, todayUsage } = await import('/src/offline/storage.ts')
     const { mapFile } = await import('/src/offline/regions.ts')
     const createWritable = FileSystemFileHandle.prototype.createWritable
+    const NativeWorker = window.Worker
     const fetchOriginal = window.fetch
     const events = []
     const progress = []
@@ -134,20 +135,37 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     try { await downloadMaps([a, b], signal, show) } catch (error) { message = error.message }
     const readInstalled = async () => Object.fromEntries(await Promise.all((await listStored()).map(async item =>
       [item.region.name, [item.backend, await (await readBlob(item)).text()]])))
+    const leftovers = async () => {
+      const saved = new Set((await listStored()).filter(item => item.backend === 'opfs').map(item => item.key))
+      const extra = []
+      for await (const key of directory.keys()) if (!saved.has(key)) extra.push(key)
+      return extra
+    }
     const interrupted = await readInstalled()
+    const interruptedLeftovers = await leftovers()
     const prior = (await listStored()).find(item => item.region.name === 'legacy')
     interrupt = false
     await downloadMaps([a, b], signal, show)
-    FileSystemFileHandle.prototype.createWritable = async () => { throw new Error('mock unsupported writable') }
     await downloadMaps([changed], signal, show)
     const final = await readInstalled()
-    const WorkerOriginal = window.Worker
+    const workerEvents = events.splice(0)
+    let failedProbeTerminated = false
+    window.Worker = class extends NativeWorker {
+      postMessage() { super.postMessage({ handle: null }) }
+      terminate() { failedProbeTerminated = true; super.terminate() }
+    }
+    await downloadMaps([region('writable-fallback', 5)], signal, show)
     window.Worker = class { constructor() { throw new Error('mock unsupported sync writer') } }
+    FileSystemFileHandle.prototype.createWritable = async () => {
+      events.push('reject-writable')
+      throw new Error('mock unsupported writable')
+    }
     await downloadMaps([region('fallback', 5)], signal, show)
-    window.Worker = WorkerOriginal
+    window.Worker = NativeWorker
     FileSystemFileHandle.prototype.createWritable = createWritable
     window.fetch = fetchOriginal
-    return { message, events, progress, interrupted, final, installed: await readInstalled(), usage: await todayUsage(),
+    return { message, events, workerEvents, failedProbeTerminated, progress, interrupted, final, interruptedLeftovers,
+      finalLeftovers: await leftovers(), installed: await readInstalled(), usage: await todayUsage(),
       oldFileGone: !await readBlob(prior).then(() => true, () => false),
       orphanGone: !await directory.getFileHandle(orphan).then(() => true, () => false) }
   })
@@ -156,16 +174,50 @@ test('browser archives migrate in place and stream, retry, and resume with only 
   assert.deepEqual(result.interrupted.legacy, ['blob', 'original'])
   assert.deepEqual(result.final.legacy, ['opfs', 'new!!'])
   assert.deepEqual(result.final.changed, ['opfs', 'new!!'])
+  assert.deepEqual(result.installed['writable-fallback'], ['opfs', 'new!!'])
   assert.deepEqual(result.installed.fallback, ['cache', 'new!!'])
+  assert.ok(result.failedProbeTerminated)
   assert.ok(result.oldFileGone)
   assert.ok(result.orphanGone)
-  assert.deepEqual(result.events.filter(path => path !== 'open-writable'), [
-    'new-map.pmtiles', 'legacy.pmtiles', 'legacy.pmtiles', 'changed.pmtiles', 'manifest.json', 'changed.pmtiles', 'fallback.pmtiles',
+  assert.deepEqual(result.interruptedLeftovers, [])
+  assert.deepEqual(result.finalLeftovers, [])
+  assert.deepEqual(result.workerEvents, [
+    'new-map.pmtiles', 'legacy.pmtiles', 'legacy.pmtiles', 'changed.pmtiles', 'manifest.json', 'changed.pmtiles',
   ])
-  assert.equal(result.events[0], 'open-writable')
+  assert.deepEqual(result.events, ['open-writable', 'open-writable', 'writable-fallback.pmtiles', 'reject-writable', 'fallback.pmtiles'])
   assert.ok(result.progress.some(([name, completed, received, totalReceived, totalBytes]) =>
     name === 'legacy' && completed === 1 && received === 2 && totalReceived === 7 && totalBytes === 10))
-  assert.equal(result.usage, 27)
+  assert.equal(result.usage, 32)
+
+  const departure = await page.evaluate(async () => {
+    const { downloadMaps, listStored, readBlob } = await import('/src/offline/storage.ts')
+    const { mapFile } = await import('/src/offline/regions.ts')
+    const fetch = window.fetch
+    const root = await navigator.storage.getDirectory()
+    const directory = await root.getDirectoryHandle('travel-map-offline-v1')
+    const before = (await Array.fromAsync(directory.keys())).sort()
+    const region = { name: 'pagehide', file: mapFile('pagehide'), bbox: [0, 0, 0.1, 0.1],
+      sizeBytes: 4, builtAt: '2026-12-05T00:00:00Z' }
+    window.fetch = async (_, { signal }) => new Response(new ReadableStream({ start(controller) {
+      controller.enqueue(Uint8Array.of(1, 2))
+      signal.addEventListener('abort', () => controller.error(signal.reason), { once: true })
+    } }))
+    const download = progress => downloadMaps([region], new AbortController().signal, progress)
+    const error = await download(({ received }) => {
+      if (received) window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    }).then(() => '', error => error.message)
+    const after = (await Array.fromAsync(directory.keys())).sort()
+    window.fetch = async () => new Response(Uint8Array.of(1, 2, 3, 4))
+    await download(() => {})
+    window.fetch = fetch
+    const item = (await listStored()).find(item => item.region.name === region.name)
+    const final = (await Array.fromAsync(directory.keys())).sort()
+    return { error, before, after, final, key: item.key, bytes: [...new Uint8Array(await (await readBlob(item)).arrayBuffer())] }
+  })
+  assert.equal(departure.error, '下載中斷，有網路時按繼續下載')
+  assert.deepEqual(departure.after, departure.before)
+  assert.deepEqual(departure.final, [...departure.before, departure.key].sort())
+  assert.deepEqual(departure.bytes, [1, 2, 3, 4])
 
   const failures = await page.evaluate(async () => {
     const { downloadMaps } = await import('/src/offline/storage.ts')
@@ -181,6 +233,7 @@ test('browser archives migrate in place and stream, retry, and resume with only 
       sizeBytes: 5_000_000, builtAt: '2026-12-05T00:00:00Z' }
     let opens = 0
     let requests = 0
+    window.Worker = class { constructor() { throw new Error('mock unsupported sync writer') } }
     window.fetch = async () => { requests++; throw new TypeError('mock unreachable host') }
     navigator.storage.estimate = async () => ({ quota: 9_000_000, usage: 0 })
     const attempt = async () => downloadMaps([region], new AbortController().signal, () => {}).then(() => '', error => error.message)

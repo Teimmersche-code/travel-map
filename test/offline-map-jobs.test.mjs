@@ -187,13 +187,14 @@ test('an external workflow blocks packaging until polling reports it has ended',
   const visibility = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   const replies = [{ job: null, state: 'queued' }, { job: null, state: 'running' }, { job: null, state: null }]
   const observed = []
+  let checks = 0
   let deliver
   const client = mapJobClient(async () => 'mock-token', { request: async (url, init) => {
     assert.equal(new URL(url).pathname, '/maps/job')
     assert.equal(init.method, 'GET')
     return Response.json(replies.shift())
   } })
-  const stop = watchMapJob(client.status, status => {
+  const stop = watchMapJob(signal => { checks++; return client.status(signal) }, status => {
     assert.ok(!(status instanceof Error))
     observed.push(jobForTrip(status, [], []))
     deliver()
@@ -201,11 +202,40 @@ test('an external workflow blocks packaging until polling reports it has ended',
   t.after(stop)
   await new Promise(resolve => { deliver = resolve })
   for (let check = 0; check < 2; check++) {
-    await new Promise(resolve => { deliver = resolve; t.mock.timers.tick(30_000) })
+    t.mock.timers.tick(29_999)
+    assert.equal(checks, check + 1)
+    await new Promise(resolve => { deliver = resolve; t.mock.timers.tick(1) })
   }
   t.mock.timers.tick(30_000)
+  assert.equal(checks, 3)
   assert.deepEqual(observed, ['processing', 'processing', 'none'])
   assert.equal(replies.length, 0)
+})
+
+test('delete jobs poll every ten seconds from submission until they finish', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const visibility = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  const deletion = { ...job, kind: 'delete' }
+  let state = 'running'
+  let checks = 0
+  const observed = []
+  const stop = watchMapJob(async () => {
+    checks++
+    return { job: { ...deletion, state }, state }
+  }, next => observed.push(next.state), { visibility, initial: { job: deletion, state: 'queued' } })
+  t.after(stop)
+
+  for (const next of ['running', 'succeeded']) {
+    state = next
+    t.mock.timers.tick(9_999)
+    assert.equal(checks, observed.length)
+    t.mock.timers.tick(1)
+    await Promise.resolve()
+    assert.equal(observed.at(-1), state)
+  }
+  t.mock.timers.tick(60_000)
+  assert.equal(checks, 2)
+  assert.deepEqual(observed, ['running', 'succeeded'])
 })
 
 test('job failure text follows specific service errors and uses the device date for quota resets', () => {

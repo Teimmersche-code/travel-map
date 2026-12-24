@@ -171,7 +171,13 @@ export async function deleteArchive(file: string) {
 type Writer = { write(bytes: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> }
 
 async function workerWriter(handle: FileSystemFileHandle, signal: AbortSignal): Promise<Writer> {
+  signal.throwIfAborted()
   const worker = new Worker(new URL('./opfs-writer.worker.ts', import.meta.url), { type: 'module' })
+  function terminate() {
+    signal.removeEventListener('abort', terminate)
+    worker.terminate()
+  }
+  signal.addEventListener('abort', terminate, { once: true })
   const send = (command: object, transfer: Transferable[] = []) => new Promise<void>((resolve, reject) => {
     signal.throwIfAborted()
     const abort = () => done(() => reject(signal.reason))
@@ -189,13 +195,14 @@ async function workerWriter(handle: FileSystemFileHandle, signal: AbortSignal): 
     await send({ handle })
     return {
       write: bytes => send({ bytes }, [bytes.buffer]),
-      async close() { try { await send({ close: true }) } finally { worker.terminate() } },
-      async abort() { worker.terminate() },
+      async close() { try { await send({ close: true }) } finally { terminate() } },
+      async abort() { terminate() },
     }
-  } catch (error) { worker.terminate(); throw error }
+  } catch (error) { terminate(); throw error }
 }
 
-const methods = ['writable', 'worker', 'cache', 'blob'] as const
+// WebKit's writable streams can overcount quota while a large file is still being written.
+const methods = ['worker', 'writable', 'cache', 'blob'] as const
 type Method = (typeof methods)[number]
 const backendFor = (method: Method) => method === 'writable' || method === 'worker' ? 'opfs' : method
 
@@ -319,7 +326,6 @@ async function receiveMap(region: Region, method: Method, signal: AbortSignal, o
     signal.throwIfAborted()
     await commitArchive(item)
   } catch (error) {
-    await reader?.cancel().catch(() => {})
     await writer?.abort().catch(() => {})
     await discard(item).catch(() => {})
     if (error instanceof SizeMismatch) throw error
@@ -336,7 +342,7 @@ export type DownloadProgress = {
   completed: number; total: number; region: Region; received: number; totalReceived: number; totalBytes: number;
 }
 
-export async function downloadMaps(regions: readonly Region[], signal: AbortSignal,
+export async function downloadMaps(regions: readonly Region[], operationSignal: AbortSignal,
   progress: (value: DownloadProgress) => void, companion = false, onManifest?: (value: Manifest) => void) {
   const requested = new Map<string, Region>()
   for (const input of regions) {
@@ -346,6 +352,10 @@ export async function downloadMaps(regions: readonly Region[], signal: AbortSign
     if (!previous || Date.parse(region.builtAt) > Date.parse(previous.builtAt)) requested.set(region.file, region)
   }
   if (!requested.size) return
+  const page = new AbortController()
+  const onPageHide = () => page.abort()
+  const signal = AbortSignal.any([operationSignal, page.signal])
+  window.addEventListener('pagehide', onPageHide)
   const release = keepScreenAwake()
   try {
     if (!navigator.locks) throw new DownloadError(downloadFailure({ online: navigator.onLine, aborted: true }), companion)
@@ -411,7 +421,10 @@ export async function downloadMaps(regions: readonly Region[], signal: AbortSign
           totalReceived: doneBytes, totalBytes })
       }
     })
-  } finally { release() }
+  } finally {
+    window.removeEventListener('pagehide', onPageHide)
+    release()
+  }
 }
 
 export async function download(region: Region, signal: AbortSignal, progress: (bytes: number) => void, companion = false) {

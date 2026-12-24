@@ -23,6 +23,7 @@ const [group] = planMapGroups(places)
 const date = '2026-12-01T00:00:00Z'
 const oldDate = '2023-07-01T00:00:00Z'
 const emptyJob = { job: null, state: null }
+const deletingText = '刪除中，約需 1 分鐘，完成後會自動更新'
 const reports = []
 const manifestRegion = (name, label, overrides = {}) => ({
   name, label, bbox: group.bbox, file: name + '.pmtiles', sizeBytes: 1_300_000, builtAt: date, ...overrides,
@@ -442,7 +443,7 @@ try {
     const queued = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
     await hostDialog.getByRole('button', { name: '從主機刪除' }).click()
     await (await queued).finished()
-    await text('刪除中').waitFor()
+    await text(deletingText).waitFor()
     assert.deepEqual(calls.post, [{ kind: 'delete', names: ['silver-pond'] }])
     await menu('銀月池主機操作').click()
     assert.equal(await button(/從主機刪除.*處理中/).isDisabled(), true)
@@ -450,19 +451,26 @@ try {
     await shoot('c1-host-deleting')
 
     state.job = { ...state.job, state: 'failed', error: { code: 'token_invalid' }, finishedAt: new Date().toISOString() }
-    await page.clock.fastForward(30_100)
+    await page.clock.fastForward(10_100)
     await text(/打包服務的鑰匙失效/).waitFor()
     await menu('銀月池主機操作').click()
     await button('從主機刪除').click()
     const retried = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
     await hostDialog.getByRole('button', { name: '從主機刪除' }).click()
     await (await retried).finished()
-    await text('刪除中').waitFor()
+    await text(deletingText).waitFor()
+    const hostRow = page.locator('.ui-group').filter({ has: page.getByRole('heading', { name: '主機上的地圖' }) })
+      .locator('.map-files > li').filter({ has: text('銀月池') })
+    assert.equal(await hostRow.getByText(deletingText, { exact: true }).isVisible(), true)
+    const statusBefore = calls.status
     state.host = [orchard, dunes]
     state.job = { ...state.job, state: 'succeeded', finishedAt: new Date().toISOString() }
-    await page.clock.fastForward(30_100)
-    await menu('銀月池主機操作').waitFor({ state: 'detached' })
+    await page.clock.fastForward(10_100)
+    await hostRow.waitFor({ state: 'detached' })
     await menu('銀月池手機操作').waitFor()
+    assert.equal(calls.status, statusBefore + 1)
+    await page.clock.fastForward(30_100)
+    assert.equal(calls.status, statusBefore + 1)
     assert.deepEqual(calls.downloads, [])
   })
 
@@ -536,7 +544,7 @@ try {
     const retried = page.waitForResponse(response => response.url() === workerOrigin + '/maps/jobs')
     await confirm.click()
     await (await retried).finished()
-    await text('刪除中').waitFor()
+    await text(deletingText).waitFor()
     assert.deepEqual(calls.post, [{ kind: 'delete', names: ['star-bay'] }])
   })
 

@@ -197,7 +197,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
               </button>
             </MoreMenu>}
           </div>
-          {deleting && <p role="status" className="ui-fine-print">刪除中</p>}
+          {deleting && <p role="status" className="ui-fine-print">刪除中，約需 1 分鐘，完成後會自動更新</p>}
           {error && <WarningLine>{error}</WarningLine>}
         </li>
       })}</ul> : (regions || !hostError) && <FinePrint>{regions ? '主機上沒有地圖。' : '正在讀取主機上的地圖…'}</FinePrint>}
