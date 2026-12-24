@@ -76,10 +76,10 @@ export function AccountActions({ user, part = 'both', children, restoreError, si
 const sizeLabels = { small: '小', standard: '標準', large: '大' }
 export function AccountProfile({ user, restoreError }: { user: User; restoreError?: string }) {
   const fontSize = useSyncExternalStore(subscribeFontSize, getFontSize)
-  const { rows } = useMemberTrips(user.uid)
+  const { rows, fromServer } = useMemberTrips(user.uid)
   const personal = usePersonalProfile(user.uid)
   const profile = myProfile(user, rows, personal?.data)
-  const editor = useProfileEdit(user.uid, profile, !!personal && (!!personal.data || !!rows))
+  const editor = useProfileEdit(user.uid, profile, !!personal?.fromServer && (personal.data !== null || fromServer))
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />

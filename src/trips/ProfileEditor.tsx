@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ActionButton, BottomSheet, GroupCard, Icon, WarningLine } from '../ui/controls'
 import { useFormDismiss } from '../ui/form-dismiss'
 import type { myProfile } from './member-profile'
@@ -53,13 +53,16 @@ function ProfileEditor({ uid, profile, close }: {
 
 export function useProfileEdit(uid: string, profile: ReturnType<typeof myProfile>, ready: boolean) {
   const online = useOnline()
-  const [open, setOpen] = useState(false)
+  const [state, setState] = useState<'closed' | 'waiting' | 'editing'>('closed')
   const [notice, setNotice] = useNetworkMessage()
+  useEffect(() => {
+    if (state === 'waiting' && ready) setState('editing')
+  }, [state, ready])
   return {
     button: <ActionButton variant="icon" aria-label="編輯個人資料" aria-disabled={!online}
-      onClick={() => online ? setOpen(true) : setNotice(offlineHint)}><Icon name="pencil" /></ActionButton>,
+      onClick={() => online ? setState(ready ? 'editing' : 'waiting') : setNotice(offlineHint)}><Icon name="pencil" /></ActionButton>,
     feedback: <>{notice && <WarningLine>{notice}</WarningLine>}
-      {open && !ready && <p role="status">正在讀取個人資料…</p>}
-      {open && ready && <ProfileEditor uid={uid} profile={profile} close={() => setOpen(false)} />}</>,
+      {state === 'waiting' && <p role="status">正在讀取個人資料…</p>}
+      {state === 'editing' && <ProfileEditor uid={uid} profile={profile} close={() => setState('closed')} />}</>,
   }
 }

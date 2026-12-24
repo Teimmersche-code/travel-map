@@ -134,7 +134,16 @@ async function capture(page, label) {
       return issues
     })
     assert.deepEqual(problems, [], label + ' ' + font + ' ' + problems.join(', '))
-    await page.screenshot({ path: output + '/' + label + '-' + font + '.png', fullPage: true, animations: 'disabled' })
+    if (label === 'join') {
+      const gap = await text(page, '名稱與頭像可在帳號設定修改').evaluate(note => {
+        const line = document.createRange()
+        line.selectNodeContents(note.parentElement.firstChild)
+        return note.getBoundingClientRect().top - line.getBoundingClientRect().bottom
+      })
+      assert.ok(gap >= 0 && gap <= 8, font + ' ' + gap + ' px')
+      console.log('加入畫面 ' + font + ' 兩行間距 ' + gap + ' px')
+      await page.screenshot({ path: output + '/' + label + '-' + font + '.png', fullPage: true, animations: 'disabled' })
+    }
     await page.setViewportSize(viewport)
   }
   if (await account(page).count()) await button(page, '標準').click()
@@ -149,6 +158,51 @@ async function edit(page, name, portrait) {
   await button(editor, '儲存').click()
   await editor.waitFor({ state: 'hidden' })
   await account(page).getByText(name, { exact: true }).waitFor()
+}
+
+async function checkProfileEditing(page, other) {
+  await go(page, '/settings')
+  await edit(page, '舊名字', '狐狸・墨鏡')
+  await go(page, '/fixture')
+  await go(other, '/settings')
+  await edit(other, '新名字', '熊・漁夫帽')
+
+  const gate = Promise.withResolvers()
+  const firestore = 'http://127.0.0.1:8080/**'
+  const delay = async route => {
+    await gate.promise
+    await route.continue()
+  }
+  await page.route(firestore, delay)
+  const editor = page.getByRole('dialog', { name: '編輯個人資料' })
+  const name = editor.getByLabel('顯示名稱')
+  try {
+    await go(page, '/settings')
+    await account(page).getByText('舊名字').waitFor()
+    console.log('7. 快取顯示舊名字，伺服器回應仍在等待中')
+    await button(page, '編輯個人資料').click()
+    assert.equal(await editor.count(), 0, '伺服器回應前不可用快取開啟表單')
+    await text(page, '正在讀取個人資料…').waitFor()
+  } finally {
+    gate.resolve()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+  await editor.waitFor()
+  assert.equal(await name.inputValue(), '新名字')
+  assert.equal(await editor.locator('.profile-avatar-preview [data-avatar]').getAttribute('data-avatar'), 'p03')
+  await name.fill('尚未儲存的名字')
+  await button(editor, '狗・圍巾').click()
+  const save = button(editor, '儲存')
+  for (const offline of [true, false]) {
+    await page.context().setOffline(offline)
+    await page.waitForFunction(value => navigator.onLine === value, !offline)
+    await editor.waitFor()
+    assert.equal(await save.isDisabled(), offline)
+    assert.equal(await name.inputValue(), '尚未儲存的名字')
+    assert.equal(await editor.locator('.profile-avatar-preview [data-avatar]').getAttribute('data-avatar'), 'p02')
+  }
+  console.log('7. 等候伺服器新名字與頭像，斷線及重連後保留編輯內容')
+  await page.context().close()
 }
 
 async function empty(page) {
@@ -203,6 +257,7 @@ try {
   const host = await device(owner)
   const first = await device(guest)
   const repeat = await device(returning)
+  await checkProfileEditing(await device(owner), host)
   await go(host, '/settings')
   await edit(host, '星港旅人', '狐狸・墨鏡')
   await host.reload()
@@ -236,7 +291,7 @@ try {
   await env.withSecurityRulesDisabled(admin => setDoc(doc(admin.firestore(), 'users', returning.localId),
     { name: '雲岬旅人', avatar: 'p07', updatedAt: Timestamp.now() }))
   await go(repeat, await invite(host))
-  await text(repeat, '將以「雲岬旅人」加入').waitFor()
+  await repeat.getByText(/^將以「雲岬旅人」加入/).waitFor()
   await text(repeat, '名稱與頭像可在帳號設定修改').waitFor()
   assert.equal(await repeat.getByLabel('顯示名稱').count(), 0)
   await capture(repeat, 'join')

@@ -148,8 +148,8 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
       event.preventDefault()
       void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。', 'submit')
     }}>
-      {personal?.data ? <><p>將以「{personal.data.name}」加入</p>
-        <p className="ui-fine-print">名稱與頭像可在帳號設定修改</p></>
+      {personal?.data ? <p>將以「{personal.data.name}」加入<br />
+        <span className="ui-fine-print">名稱與頭像可在帳號設定修改</span></p>
         : <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>}
       <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
       <button className={online ? "primary" : "needs-network"} disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
