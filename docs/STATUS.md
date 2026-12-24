@@ -1356,6 +1356,11 @@ const firebaseConfig = {
   - 以 `firebase deploy --project travel-map-ba5ce --only hosting:travel-map-ba5ce` 僅發布 App 網站，讀回正式 Hosting 版本 `764c750803754aa2`。
   - 正式首頁、`/assets/index-B11TQd79.js`、`/assets/opfs-writer.worker-DGa_dzsD.js` 與 `/sw.js` 均回 HTTP 200，逐檔 SHA-256 與本機建置相同。`/tiles/manifest.json` 回 HTTP 404。地圖網站只讀取 `manifest.json`，部署前後皆為 1,463 bytes，SHA-256 同為 `340ef599558663e1fff47168b2f5074bb295f0f41b642ac713a12595237798f3`。
 
+- 2026-12-24 18:50:11（臺北時間）：PR 9 實作完成，`pr9-account-profile` 的 `d3efa1d` 已推送，開 [PR #16](https://github.com/Teimmersche-code/travel-map/pull/16) 至 `main`，待 Claude 審查。未合併、未部署。
+  - 依 SPEC v9.9 決策 DI–DK 新增本人專用 `users/{uid}` 規則、帳號卡編輯、加入行程與未封存行程副本同步。帳號設定依本機快取判斷離線行程資料，更新清除提示及裝置用語。
+  - `npm run build`、App 215／215、Rules 46／46、Edge 儲存測試 1／1、`scripts/pr9-checks.mjs` 六項及 `screenshots-pr8b.mjs` 的兩個帳號地圖情境通過。標準與大字級共 12 張截圖在 `docs/screenshots/pr9/`。
+  - 第 5 項實測，旅伴準備含照片的行程後離線，擁有者刪除行程。旅伴重新連線後行程列表已空，帳號設定仍顯示「約 0.3 MB」，清除後顯示「無」且按鈕停用。實機驗收待審查、核准及依序部署 Rules 與 App 網站後進行。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
