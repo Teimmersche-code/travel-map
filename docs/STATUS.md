@@ -1382,6 +1382,10 @@ const firebaseConfig = {
   - 依 SPEC v10.0 決策 DL，編輯個人資料時等伺服器確認後才開啟表單。沒有個人資料時也等行程列表的伺服器資料。加入畫面兩行文字合為一組，重拍 `join-standard.png` 與 `join-large.png`，兩種字級間距均為 6 px。
   - `npm run build`、`npm test` 215／215、`scripts/pr9-checks.mjs` 七項通過。新增第 7 項在修正前重現快取舊名字提前開啟表單，修正後確認帶入伺服器新名字與頭像，斷線及重連後保留編輯內容。第 5 項重測仍顯示「約 0.3 MB」，清除後顯示「無」且按鈕停用。
 
+- 2026-12-25 01:28:47（臺北時間）：PR 9 經擁有者核准部署至正式站 `travel-map-ba5ce`，發布來源為 `pr9-account-profile` 的 `67b13c2`（程式 `c95e3fe`）。部署前工作目錄乾淨，核對 Hosting `764c750803754aa2`、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`。建置、單元測試 215／215、Rules Emulator 測試 46／46 通過。
+  - 先發布 Firestore Rules，讀回正式規則集 `99162db6-8ee8-46c5-8e9f-26c414ce9b6d`，確認內容與 `firestore.rules` 完全相同，含 `match /users/{uid}`。
+  - 確認後發布 App 網站，讀回 Hosting 版本 `8086b6a8fb22aad8`。正式首頁、入口 `/assets/index-BcCQFVL8.js` 和 `/sw.js` 均回 HTTP 200，三檔 SHA-256 各自與本機建置相同。待 Claude 確認與擁有者實機驗收。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
