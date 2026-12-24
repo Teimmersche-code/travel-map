@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 8a（離線地圖：打包後台）完成**：PR #14（`pr8-offline-maps` → `main`）2026-12-23 驗收 8 項全部通過，由 Claude 以 GitHub API 合併（擁有者同意）；私人 repo PR #1 已合併（`8ae0532`）。Worker 程式版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`（之後擁有者在主控台加入 secret `GITHUB_MAPS_TOKEN`，版本編號會不同，程式相同）；App 網站、Rules 未部署，App 仍讀 `/tiles/`。**目前階段：PR 8b（離線地圖：App 畫面）任務檔 `docs/tasks/pr8b.md` 完成**（2026-12-23）；**階段 A 完成並審查**（Codex `21d60df`）：地圖判斷規則、Worker、換鍵、下載主流程通過，4 項小修 🔧（`docs/tasks/pr8b-fix1.md`）併入階段 B 開頭一起做。修正 1 完成並複查通過（`2eb7cd2`）。**階段 B 完成並審查**（Codex `4ed0bfa`、`0edb647`，2026-12-23）：B0 Worker 與主要流程通過，8 項 🔧（`docs/tasks/pr8b-fix2.md`，第 8 項為決策 DG）。打包失敗時的按鈕規則已定案（SPEC v9.6 決策 DG）。**修正 2 完成並複查通過**（`b271c81`，2026-12-24），另有 2 項小修（`docs/tasks/pr8b-fix3.md`）完成並複查通過（`e0232b6`）。**階段 C 完成並審查**（Codex `87e531b`–`ce6c37a`，PR #15，2026-12-24）：C1–C5 主要功能通過，5 項 🔧（`docs/tasks/pr8b-fix4.md`，另有第 6 項待擁有者決定）。**目前：Codex 修正 4。**
+**PR 8a（離線地圖：打包後台）完成**：PR #14（`pr8-offline-maps` → `main`）2026-12-23 驗收 8 項全部通過，由 Claude 以 GitHub API 合併（擁有者同意）；私人 repo PR #1 已合併（`8ae0532`）。Worker 程式版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`（之後擁有者在主控台加入 secret `GITHUB_MAPS_TOKEN`，版本編號會不同，程式相同）；App 網站、Rules 未部署，App 仍讀 `/tiles/`。**目前階段：PR 8b（離線地圖：App 畫面）任務檔 `docs/tasks/pr8b.md` 完成**（2026-12-23）；**階段 A 完成並審查**（Codex `21d60df`）：地圖判斷規則、Worker、換鍵、下載主流程通過，4 項小修 🔧（`docs/tasks/pr8b-fix1.md`）併入階段 B 開頭一起做。修正 1 完成並複查通過（`2eb7cd2`）。**階段 B 完成並審查**（Codex `4ed0bfa`、`0edb647`，2026-12-23）：B0 Worker 與主要流程通過，8 項 🔧（`docs/tasks/pr8b-fix2.md`，第 8 項為決策 DG）。打包失敗時的按鈕規則已定案（SPEC v9.6 決策 DG）。**修正 2 完成並複查通過**（`b271c81`，2026-12-24），另有 2 項小修（`docs/tasks/pr8b-fix3.md`）完成並複查通過（`e0232b6`）。**階段 C 完成並審查**（Codex `87e531b`–`ce6c37a`，PR #15，2026-12-24）：C1–C5 主要功能通過，5 項 🔧（`docs/tasks/pr8b-fix4.md`，第 6 項擁有者同意一起做）。**修正 4 完成並複查**（`33d269e`，2026-12-24）：6 項全部通過，另有 1 項正式站索引問題（`docs/tasks/pr8b-fix5.md`）。**目前：Codex 修正 5。**
 
 （以下為合併前的紀錄）**PR 7b（版面整理）完成**：PR #13（`pr7b-layout` → `main`）2026-12-23 擁有者驗收全部通過（修正 1–5），由 Claude 以 GitHub API 合併（擁有者同意）。正式站 Hosting `c2a8d4b9028fc349`（`69e4c3f`）、Rules 規則集 `c35aaf37-d832-4de3-9c4a-d9371a4f2951`、Worker 版本 `9492c162-acb0-4f4d-b6b2-4930590e8c6c`；離線地圖 salzburg、berchtesgaden 仍在 `/tiles/`。**目前階段：PR 8a（離線地圖：打包後台）任務檔 `docs/tasks/pr8a.md` 完成**（2026-12-23）；**階段 A、B 完成並審查**：私人 repo 通過，公開 repo Worker 3 項 🔧 已修正並複查通過（`a95a086`）；**階段 C 完成並經 Claude 核對通過**（Codex `3cd6f4e`，Worker 版本 `e828a82f-22bc-483c-9d6f-274005ffc5da`）；**驗收 8 項全部通過**（2026-12-23，Claude）；下一步擁有者同意後合併 PR #14，並設定地圖網站版本保留數。
 
@@ -20,7 +20,14 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 8b 修正 4（Codex）**：任務檔 `docs/tasks/pr8b-fix4.md`。擁有者把指令貼給 Codex（決定是否含 🔧 6），完成後停下回報「PR 8b 修正 4 完成」，Claude 複查。通過後部署 Worker 與 App 網站（擁有者核准）→ Claude 電腦先驗 → 擁有者 iPhone 驗收 → 合併。新對話「接續：PR 8b 修正 4 複查。」
+**PR 8b 修正 5（Codex，一項）**：任務檔 `docs/tasks/pr8b-fix5.md`。擁有者把指令貼給 Codex，完成後停下回報「PR 8b 修正 5 完成」，Claude 複查。通過後部署 Worker 與 App 網站（擁有者核准）→ Claude 電腦先驗（**必查：正式站帳號設定「離線地圖」的主機區看得到「N 個行程使用」與「⋯」**，這類索引問題模擬器測不出來）→ 擁有者 iPhone 驗收 → 合併。新對話「接續：PR 8b 修正 5 複查。」
+
+**修正 4 複查結果**（2026-12-24，Claude，`33d269e`）：
+- ✅ 🔧 1–6 全部修好（🔧 6 擁有者同意含入）。重跑 App 211／211、Worker 41／41、型別檢查、Vite 打包與測試頁檢查通過；iPad 橫放截圖看過。
+- ✅ Claude 以 Chrome 執行真的頁面程式，Firestore 與登入改用自製的模擬資料層，Codex 的 60 個情境全部通過。Claude 環境仍抓不到 Firestore 模擬器，Rules 與 PR 7b 版面檢查以 Codex 結果為準（Rules 未改）。
+- 🔧 1 項（修正 4 新增的程式造成）：主機區讀行程用文件編號倒序查詢，正式站沒有這個索引，「⋯」會全部消失、無法從主機刪除。模擬器不檢查索引，所以測試全過。依 Firebase 文件判斷並以「缺索引就拒絕」的模擬重現，沒有在正式站實測。改用 `limit` 後，同樣條件下 6 個帳號情境通過。
+
+（以下為修正 4 複查前的紀錄）**PR 8b 修正 4（Codex）**：任務檔 `docs/tasks/pr8b-fix4.md`。擁有者把指令貼給 Codex（決定是否含 🔧 6），完成後停下回報「PR 8b 修正 4 完成」，Claude 複查。通過後部署 Worker 與 App 網站（擁有者核准）→ Claude 電腦先驗 → 擁有者 iPhone 驗收 → 合併。新對話「接續：PR 8b 修正 4 複查。」
 
 **階段 C 審查結果**（2026-12-24，Claude，`ce6c37a`、PR #15）：
 - ✅ 重跑 App 206／206、Worker 41／41、型別檢查、Vite 打包、測試頁與 `.pmtiles` 檢查通過；10 張截圖逐張看過。Claude 環境沒有 Firebase 模擬器，Rules 與 Codex 的 47 個情境以 Codex 結果為準（Rules 未改）。
@@ -175,7 +182,7 @@
 | 7a | 多行程與資料管理 | **PR #12 已部署**（Hosting `03e71d96b3c493b6`）；程式審查與修正 1（決策 BG）通過；**已合併**（PR #12，2026-12-05）；修正 1（決策 BG）、修正 2（清除快取提示）；電腦 6 步、iPhone 5 步全部通過（正式站 `f00ba3f529c3e33e`） |
 | 7b | 版面整理（依 `docs/design.md`，SPEC v5.3 起，完成時為 v8.8） | **已合併**（PR #13，2026-12-23）；A–G、修正 1–5 完成；電腦 9 步、iPhone／iPad 實機、修正 5 五項驗收全部通過（正式站 `c2a8d4b9028fc349`） |
 | 8a | 離線地圖：打包後台（SPEC §6.1、§7.4、§9.1，決策 BZ、CX–DA） | **已合併**（PR #14，2026-12-23）；驗收 8 項全部通過 |
-| 8b | 離線地圖：App 畫面（SPEC §7.7、§8，決策 BZ、DA）＋PR 7b 兩項小修 | 階段 A 完成並審查（`21d60df`），修正 1 複查通過（`2eb7cd2`）；階段 B 完成並審查，修正 2 複查通過（`b271c81`）；修正 3 複查通過（`e0232b6`）；階段 C 進行中（分支 `pr8b-offline-ui`） |
+| 8b | 離線地圖：App 畫面（SPEC §7.7、§8，決策 BZ、DA）＋PR 7b 兩項小修 | 階段 A 完成並審查（`21d60df`），修正 1 複查通過（`2eb7cd2`）；階段 B 完成並審查，修正 2 複查通過（`b271c81`）；修正 3 複查通過（`e0232b6`）；階段 C 完成並審查（PR #15），修正 4 複查通過（`33d269e`）；修正 5 進行中（分支 `pr8b-offline-ui`） |
 
 ### PR 7b 驗收進度（2026-12-06 起，正式站 `8fb0336e452f8501`）
 | # | 項目 | 狀態 |
@@ -1228,6 +1235,7 @@ const firebaseConfig = {
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
+| 2026-12-24 | PR 8b 修正 4 複查 | Codex `33d269e`：🔧 1–6 全部通過。Claude 找到 1 項正式站索引問題（模擬器測不出來），寫入 `pr8b-fix5.md`。下一步：Codex 修正 5 |
 | 2026-12-24 | PR 8b 階段 C 審查 | Codex `87e531b`–`ce6c37a`、PR #15：C1–C5 主要功能通過，5 項 🔧 寫入 `pr8b-fix4.md`；iPad 橫放主畫面標記落在淡化範圍列為 🔧 6，待擁有者決定。下一步：Codex 修正 4 |
 | 2026-12-24 | PR 8b 修正 2 複查 | Codex `b271c81`：🔧 1–8 全部通過。Claude 加測邊界情況找到 2 項小修，任務檔 `pr8b-fix3.md`，Codex 完成（`e0232b6`）並複查通過。下一步：Codex 階段 C |
 | 2026-12-23 | PR 8b 階段 B 審查 | Codex `4ed0bfa`、`0edb647`：B0 與主要流程通過，7 項 🔧 寫入 `pr8b-fix2.md`；擁有者選 A（打包失敗時仍可下載已有的地圖），SPEC v9.6 決策 DG、design §2.11／§2.13，列為 🔧 8。下一步：Codex 修正 2 |
