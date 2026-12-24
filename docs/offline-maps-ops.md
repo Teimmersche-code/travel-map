@@ -1,4 +1,21 @@
-# 離線地圖打包操作手冊
+# 離線地圖操作手冊
+
+## 日常打包、下載與刪除
+
+在 **行程設定 → 準備離線** 按 **打包缺少的地圖**。打包期間可以先關掉 App。回來後按 **加入並下載**，有現成地圖時可以直接按這個按鈕。請旅伴各自在同一頁按 **下載地圖**，需要新版時按 **更新地圖**。要換掉同範圍的舊檔，在這個行程的地圖那一列點 **⋯ → 重新打包**。要把地圖從行程清單拿掉，點 **⋯ → 移出行程**。要刪除檔案，去 **帳號設定 → 手機上的資料 → 離線地圖**，在手機地圖那一列點 **⋯ → 刪除**，或在主機地圖那一列點 **⋯ → 從主機刪除** 並確認。只有可建立行程的擁有者能管理主機，且須先把地圖移出所有使用它的未封存行程。主機刪除完成後，已下載的手機檔仍可使用。
+
+## 出發前檢查
+
+- **出發前 35 天**。在 Firebase Console 選 `travel-map-ba5ce`，開 **Hosting → Usage**，期間選本月、範圍選全部網站，確認 **Data transfer** 還有多少額度。請旅伴先將 GuideMap 加入主畫面並登入，打開行程的 **準備離線** 分天下載。也在 GitHub **Fine-grained tokens** 確認打包鑰匙仍有效，並依下文查看 **Actions** 本月剩餘額度。[Firebase Hosting 用量](https://firebase.google.com/docs/hosting/usage-quotas-pricing) · [GitHub 鑰匙設定](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+- **出發前 7 天**。再看一次本月 **Data transfer**。每支手機都開 **行程設定 → 準備離線**，下載尚未準備的地圖或新版，確認各自顯示 **可以離線使用了**。
+
+## Hosting 額度用完
+
+1. 看到「本月下載額度已用完」或連續看到「地圖主機暫時無法下載」時，去 Firebase Console 的 **Hosting → Usage**，期間選本月、範圍選全部網站，查看 **Data transfer** 是否已達 **10 GB/月**。App 與地圖網站共用專案額度，Spark 達上限後有短暫寬限期，接著兩個網站會暫停至下月初。[Firebase Hosting 傳輸額度](https://firebase.google.com/docs/hosting/usage-quotas-pricing#quota_for_hosting_data_transfer)
+2. **能等到下個月 1 日**，等 Hosting 恢復後，在原行程的 **準備離線** 按 **繼續下載**。已下載的地圖與 OpenFreeMap 線上底圖仍可在已能開啟的 App 中使用。停用期間新手機無法從 App 網站安裝，已安裝的裝置可能無法重新登入。
+3. **出發前等不到下月初**，在 Firebase Console 開啟 `travel-map-ba5ce`，按 **Upgrade**，選 **Blaze** 並依畫面確認連結 Cloud Billing 帳戶。若還沒有帳戶，先建立並加付款方式，再回升級畫面選取並確認。升級會恢復 Hosting，已用的免費傳輸量會沿用。[Firebase 方案切換](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans#switching-between-pricing-plans) · [Firebase 計費常見問題](https://firebase.google.com/support/faq#pricing)
+4. 在升級流程設定預算通知。若需要另外設定，到 Firebase Console 的 **設定 → Usage and billing → Details & settings → Create first budget**，進入 Google Cloud Console 的 **Budgets & alerts**。按 **Create budget**，選 **Alerts only**，範圍選 `travel-map-ba5ce` 的所有服務，期間選每月，設自訂金額並加入實際支出 50% 和 100% 的通知門檻。確認帳單管理者可收到通知，再按 **Finish**。[Firebase 預算通知](https://firebase.google.com/docs/projects/billing/budget-alerts) · [Google Cloud 建立預算](https://docs.cloud.google.com/billing/docs/how-to/budgets)
+5. **預算通知只會發出通知，計費會繼續。Hosting 超額費用沒有上限，請在下載完後立刻降回 Spark。** 讓各手機完成 **準備離線** 後，到 Google Cloud Console 的 **Billing → My projects**，在 `travel-map-ba5ce` 那一列點 **⋮ → Disable billing** 並再次確認。回 Firebase Console 的 **Usage and billing** 確認已回到 **Spark**。解除連結前已產生的費用仍會出帳，若本月仍超過免費傳輸額度，網站可能再次停用至下月初。[Google Cloud 停用專案計費](https://docs.cloud.google.com/billing/docs/how-to/modify-project#disable_billing_for_a_project) · [Firebase 降級說明](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans#downgrading-from-blaze-pricing-plan-to-spark-pricing-plan)
 
 ## 更換 GitHub 鑰匙
 
@@ -6,7 +23,7 @@
 2. 名稱可填 `GuideMap offline maps`。在 **Expiration** 選 **No expiration**，在 **Repository access** 選 **Only select repositories** 並勾選私人 repo `travel-map-tiles`。
 3. 在 **Repository permissions** 將 **Actions** 設為 **Read and write**。按 **Generate token**，複製顯示的值。若鑰匙一年沒使用，GitHub 會自動移除，屆時依同樣步驟產生新鑰匙。[GitHub 鑰匙設定](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) · [GitHub 憑證撤銷規則](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/github-credential-types)
 4. 在 Cloudflare 開啟 **Workers & Pages** → **travel-map-shortlink** → **Settings** → **Variables and Secrets**。首次設定按 **Add**，選 **Secret**，名稱輸入 `GITHUB_MAPS_TOKEN`。更換時編輯同名的 Secret。把值直接貼到 Cloudflare 的值欄位，再按 **Deploy** 套用。鑰匙不放入聊天、repo、前端或檔案。[Cloudflare Secret 說明](https://developers.cloudflare.com/workers/configuration/secrets/)
-5. 在本機測試頁用擁有者的 Google 帳號按 **更新狀態**。進一步確認觸發權限時，依驗收流程從測試頁送出指定的測試請求。新鑰匙驗證後，可在 GitHub 的 **Fine-grained tokens** 撤銷被取代的舊鑰匙。
+5. 在 App 用擁有者的 Google 帳號重新開啟 **行程設定 → 準備離線**，確認服務可連線。下一次有地圖要打包時，確認 **打包缺少的地圖** 能開始，再到 GitHub 的 **Fine-grained tokens** 撤銷舊鑰匙。開發用的本機測試頁只供開發人員驗證。
 
 ## 查看本月剩餘打包額度
 
@@ -20,12 +37,12 @@
 
 請勿按 GitHub 的 **Re-run jobs**。它會沿用同一個執行編號，若地圖檔已上傳，重新執行會因檔名重複而失敗。請依下列步驟以 `publish` 重新部署，或重新送出打包請求。
 
-1. 在私人 repo `travel-map-tiles` 開啟 **Actions**，選 **Maps**，按 **Run workflow**。
+1. 在私人 repo `travel-map-tiles` 開啟 **Actions**，選 **Maps**，按 **Run workflow**。[GitHub 手動執行工作流程](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 2. 分支選 `main`。在 PowerShell 執行 `[guid]::NewGuid().ToString()`，把結果填入 **id**。
 3. 在 **request** 填入 `{"kind":"publish"}`，保留 **max_bytes** 預設值，按選單內的 **Run workflow**。
-4. 打開新執行，確認 **Publish map site** 成功，再開地圖網站的 **manifest.json** 查看結果。先前已存檔的打包與刪除會一併發布。
+4. 打開新執行，確認 **Publish map site** 成功。回 App 重新開啟 **準備離線** 或 **帳號設定 → 離線地圖** 核對結果。先前已存檔的打包與刪除會一併發布。
 
-如果失敗發生在 **Save maps** 成功前，先依工作失敗原因處理，再重新送出打包或刪除請求。
+如果失敗發生在 **Save maps** 成功前，依工作失敗原因處理後，回 App 按 **重試打包**，或在地圖那一列再選 **重新打包** 或 **從主機刪除**。
 
 ## 免金鑰部署失效
 
@@ -35,19 +52,17 @@
 
 ## 錯誤對照
 
-| HTTP 或代碼 | 處理方式 |
-|---|---|
-| 401 `invalid_token` | 使用 **Google 登入** 後重試。 |
-| 403 `forbidden` | 改用在允許名單內的擁有者 Google 帳號。 |
-| 403 `origin_denied` | 從允許的 App 網站或 `http://localhost:5173/dev/maps.html` 開啟。 |
-| 405 `method_denied` | 使用測試頁上的 **開始打包**、**開始刪除** 或 **更新狀態**。 |
-| 400 `invalid_request` | 檢查 JSON、地圖名稱與範圍。一次最多 10 張，每邊最多 51 km。 |
-| 409 `busy` | 等進行中的工作完成後再送出。若回應的 `job` 為 `null`，到私人 repo 的 **Actions → Maps** 查看手動執行。 |
-| 503 `auth_unavailable` | 暫時無法取得 Google 公開金鑰。請稍後再試，無需重新登入。 |
-| 503 `not_configured` | 在 Cloudflare 設定 `GITHUB_MAPS_TOKEN`。 |
-| 503 `token_invalid` | 確認鑰匙仍有效、涵蓋私人 repo，且 **Actions** 為 **Read and write**。需要時依上節更換。 |
-| 503 `github_unavailable` | 稍後先按 **更新狀態**。如果失敗發生在送出時，Worker 可能還在確認 GitHub 是否收件。 |
-| `minutes_exhausted` | 查看工作狀態中的 `resetsAt`，並到 GitHub 帳單確認額度。這個代碼依「工作失敗，且沒有步驟執行」推定。GitHub 未公布超額時的 API 回應，尚未實測。 |
-| `too_large` | 檢查工作狀態的 `sizeBytes`。縮小該張地圖的範圍再試。 |
-| `name_conflict` | 網站已經有同名、範圍不同的地圖。查對網站清單及打包範圍。 |
-| `failed` | 到私人 repo 的 **Actions → Maps** 看第一個失敗步驟。已存檔的工作可依上節重新發布。 |
+| HTTP 或代碼 | App 顯示 | 處理方式 |
+|---|---|---|
+| 401 `invalid_token`、403 `forbidden` | 打包失敗，請稍後重試 | 檢查是否以允許名單內的 Google 帳號登入，再重試。 |
+| 403 `origin_denied`、405 `method_denied`、400 `invalid_request` | 打包失敗，請稍後重試 | 從正式 App 開啟 **準備離線** 後再試。若仍失敗，查看帳號設定的 **同步診斷**。 |
+| 409 `busy` | 正在打包其他地圖／處理中 | 等目前工作完成再按。手動工作可到私人 repo 的 **Actions → Maps** 查看。 |
+| 503 `auth_unavailable`、`github_unavailable`、網路中斷或逾時 | 暫時連不上打包服務，請稍後重試 | 先重新開啟 **準備離線** 確認原工作是否已送出，再視狀態重試。 |
+| 503 `not_configured`、`token_invalid` | 打包服務的鑰匙失效，請依操作手冊更換 | 檢查 Cloudflare 的 secret，確認 GitHub 鑰匙可存取私人 repo 且 **Actions** 有 **Read and write** 權限。依上文更換。 |
+| `minutes_exhausted` | 本月打包時間已用完，〈日期〉恢復 | 在 GitHub 帳單確認 Actions 額度，等畫面日期再按 **重試打包**。這個原因會在工作失敗且沒有步驟執行時推定。 |
+| `too_large` | 地圖太大，重試會分成兩張／新版地圖太大，無法取代；舊地圖仍可使用 | 缺少的地圖按 **重試打包**，App 會分張。重新打包太大時，舊檔仍能用。實際檔案大小可在同步診斷查到。 |
+| `name_conflict`、`failed` | 打包失敗，請稍後重試／重新打包失敗，舊地圖仍可使用／刪除失敗，請稍後重試 | 先重開 App 畫面再試。若仍失敗，到私人 repo 的 **Actions → Maps** 看第一個失敗步驟。同名衝突時查對網站清單與範圍。已存檔的工作依上文重新發布。 |
+| 下載 HTTP 509 | 本月下載額度已用完，下個月初恢復 | 依本手冊的 **Hosting 額度用完** 處理。 |
+| 下載主機錯誤 | 地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復 | 稍後按 **繼續下載**，仍失敗就查看 Hosting 本月傳輸量。這兩種主機訊息也會請旅伴告知擁有者。 |
+| 下載中斷或空間不足 | 下載中斷，有網路時按繼續下載／手機空間不足，還需要約 N MB | 恢復網路或釋放畫面所需的空間，回 **準備離線** 按 **繼續下載**。 |
+| 下載 HTTP 404 | 這張地圖已從主機刪除 | 重新開啟 **準備離線** 更新清單。仍需要該範圍時，請行程擁有者補打包。 |

@@ -1,6 +1,18 @@
 import { LngLatBounds, Marker, type Map } from 'maplibre-gl'
 import { useEffect } from 'react'
+import { fitTopPadding, measureSafeAreaBottom } from '../map/fit-padding'
+import { isAppleMobile, isStandalone } from '../trips/invite'
 import type { LocationResult } from './search'
+
+function searchPadding(map: Map) {
+  const base = 40
+  const { userAgent, maxTouchPoints } = navigator
+  const ipad = /iPad/i.test(userAgent) || /Macintosh/i.test(userAgent) && isAppleMobile(userAgent, maxTouchPoints)
+  if (!ipad || !isStandalone() || !matchMedia('(orientation: landscape)').matches) return base
+  const container = map.getContainer()
+  const top = fitTopPadding(base, container.getBoundingClientRect(), measureSafeAreaBottom(container.ownerDocument, '--content-top'))
+  return { top, bottom: base, left: base, right: base }
+}
 
 export function SearchPins({ map, rows, selected, camera, choose }: {
   map: Map; rows: LocationResult[]; selected: number; camera: { showAll: boolean }; choose: (index: number) => void
@@ -27,7 +39,7 @@ export function SearchPins({ map, rows, selected, camera, choose }: {
           const lng = place.lng + 360 * Math.round((origin - place.lng) / 360)
           bounds.extend([lng, place.lat])
         }
-        map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 0 })
+        map.fitBounds(bounds, { padding: searchPadding(map), maxZoom: 17, duration: 0 })
       } else {
         const point = rows[selected]
         map.jumpTo({ center: [point.lng, point.lat], zoom: 17 })

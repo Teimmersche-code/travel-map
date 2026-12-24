@@ -3,6 +3,7 @@ import {
 } from 'firebase/firestore'
 import { leavePage, prepareToLeave } from '../navigation'
 import { getPendingPhotoPaths } from '../photos/data'
+import { clearPreparations } from '../offline/preparation-record'
 import { trips } from '../trips/data'
 import { saveCacheClearResult, type CacheClearResult } from './cache-clear-result'
 import { db } from './client'
@@ -35,6 +36,7 @@ export async function clearTripCache() {
   if (await prepareToLeave()) {
     try {
       await clearIndexedDbPersistence(db)
+      clearPreparations()
       result = 'cleared'
     } catch { /* A different tab can still have the database open. */ }
   }

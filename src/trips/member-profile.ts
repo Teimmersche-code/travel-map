@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { watchQuery } from '../firebase/subscriptions'
 import { memberTrips, readTrip, trips, type TripEntry } from './data'
 import { dateInputValue } from '../ui/date-label'
+import { retainPreparations } from '../offline/preparation-record'
 
 import { chosenPortrait, defaultAvatar, tripAvatars } from './portraits'
 
@@ -31,6 +32,9 @@ export function useMemberTrips(uid?: string) {
     setSnapshot(undefined)
     if (!uid) return
     return watchQuery(memberTrips(uid), trips.path, snapshot => {
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+        retainPreparations(uid, snapshot.docs.map(doc => doc.id))
+      }
       setSnapshot({ uid, rows: snapshot.docs.map(doc => readTrip(doc.id, doc.data())), fromCache: snapshot.metadata.fromCache })
     }, setError)
   }, [uid])

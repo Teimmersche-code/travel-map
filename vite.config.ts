@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import { precacheGlyphs, spriteFiles } from './src/map/basemap-assets.ts'
+import { mapsOrigin, mapsProxy } from './src/offline/maps-site.ts'
 
 const localServer = { port: 5173, strictPort: true }
 const rules = readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8')
@@ -15,7 +16,9 @@ const appIcons = [192, 512].map(size => ({
 
 export default defineConfig({
   define: { __TRIP_CREATORS__: JSON.stringify(JSON.parse(creators[1])) },
-  server: localServer,
+  server: { ...localServer, proxy: {
+    [mapsProxy]: { target: mapsOrigin, changeOrigin: true, rewrite: path => '/' + path.slice(mapsProxy.length) },
+  } },
   preview: localServer,
   plugins: [
     VitePWA({

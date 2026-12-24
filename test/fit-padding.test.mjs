@@ -20,3 +20,9 @@ test('keeps the base padding when there is no safe area overlap', () => {
   assert.equal(fitTopPadding(46, { top: 59, bottom: 450 }, 59), 46)
   assert.equal(fitTopPadding(30, { top: 64, bottom: 244 }, 59), 30)
 })
+
+test('the sidebar camera adds only the part of the content inset that covers the map', () => {
+  const map = { left: 340, top: 20, bottom: 834, height: 814, width: 854 }
+  assert.deepEqual(tripFitPadding(map, { bottom: 90 }, { top: 90, right: 340 }, undefined, 64),
+    { left: 46, right: 46, top: 86, bottom: 42 })
+})

@@ -11,6 +11,8 @@ import { newCode } from './invite'
 import { offlineHint } from './online'
 import { isCountryList } from './countries'
 import { serverDocuments } from './server-data'
+import { normalizeRegions } from '../offline/regions'
+import { removePreparation } from '../offline/preparation-record'
 
 export const trips = collection(db, 'trips')
 export const memberTrips = (uid: string) => query(trips, where('memberUids', 'array-contains', uid))
@@ -23,7 +25,7 @@ export type Details = Pick<Trip, 'name' | 'startDate' | 'endDate' | 'timezone' |
 export type TripEntry = Trip & { id: string }
 export function readTrip(id: string, data: unknown): TripEntry {
   const trip = data as Trip
-  return { ...trip, id, countries: trip.countries ?? [] }
+  return { ...trip, id, countries: trip.countries ?? [], offlineRegions: normalizeRegions(trip.offlineRegions) ?? trip.offlineRegions }
 }
 declare const __TRIP_CREATORS__: string[]
 export const canCreate = (user: User) => !user.isAnonymous && __TRIP_CREATORS__.includes(user.uid)
@@ -133,6 +135,7 @@ export async function deleteTrip(id: string, progress: (deleted: number) => void
   const uid = auth.currentUser?.uid
   if (!uid) throw new Error('請先登入再刪除行程。')
   const ref = tripRef(id)
-  return observeResult('寫入', ref.path, deleteTripCascade(ref, uid, progress,
+  await observeResult('寫入', ref.path, deleteTripCascade(ref, uid, progress,
     (target, path) => observeResult('讀取', path, getDocsFromServer(target))))
+  removePreparation(uid, id)
 }

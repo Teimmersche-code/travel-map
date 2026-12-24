@@ -106,12 +106,14 @@ export function TripMarkers({ map, groups, places, filter, focus, selected, pick
   const { scope, points } = useMemo(() => mapFrame(items, places), [items, places])
 
   const fit = useEffectEvent((target?: MapFocus) => {
-    const bounds = map.getContainer().getBoundingClientRect()
+    const container = map.getContainer()
+    const bounds = container.getBoundingClientRect()
     const panelBounds = panel.current?.getBoundingClientRect()
     const root = panel.current?.parentElement
     const headerBounds = root?.querySelector('.trip-heading')?.getBoundingClientRect()
     const controlBounds = root?.querySelector('.trip-route-toggle')?.getBoundingClientRect()
-    const padding = panelBounds && headerBounds ? tripFitPadding(bounds, headerBounds, panelBounds, controlBounds) : undefined
+    const padding = panelBounds && headerBounds ? tripFitPadding(bounds, headerBounds, panelBounds, controlBounds,
+      measureSafeAreaBottom(container.ownerDocument, '--content-top')) : undefined
     if (!target || 'route' in target) {
       frameMap(map, target?.route ?? points, padding)
       return

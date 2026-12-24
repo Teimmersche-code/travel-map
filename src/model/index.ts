@@ -3,6 +3,7 @@ import type { Bytes, Timestamp } from 'firebase/firestore'
 export type MemberAuth = 'google' | 'code'
 export interface Region {
   name: string
+  label?: string
   bbox: [west: number, south: number, east: number, north: number]
   file: string
   sizeBytes: number

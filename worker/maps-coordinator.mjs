@@ -15,7 +15,7 @@ function newJob(request, id, now) {
   return {
     id, kind: request.kind,
     maps: request.kind === 'build'
-      ? request.maps.map(({ name, label }) => ({ name, label }))
+      ? request.maps.map(({ name, label, bbox }) => ({ name, label, bbox }))
       : request.names.map(name => ({ name, label: name })),
     state: 'queued', requestedAt: new Date(now).toISOString(), finishedAt: null,
     step: stepAt(0), error: null,
@@ -155,7 +155,13 @@ export class MapsCoordinator {
     return this.serialize(async () => {
       if (!this.github) return unavailable('not_configured')
       const record = await this.load()
-      return result(200, await this.status(record))
+      const wasActive = isActive(record.latest?.job)
+      const job = await this.status(record)
+      if (!wasActive) {
+        const other = await this.github.activeRun()
+        if (other) return result(200, { job: null, state: runState(other) })
+      }
+      return result(200, { job, state: job?.state ?? null })
     })
   }
 

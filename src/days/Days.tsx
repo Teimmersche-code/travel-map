@@ -141,7 +141,7 @@ export function DeleteDaySheet({ tripId, uid, day, online, close, deleted }: {
     }, 'submit')
   }
   return <BottomSheet title="刪除這天？" close={() => { if (!action.busy) close() }} hideClose>
-    {places ? <p>這天的 {places.size} 個地點會移到候選。</p> :
+    {places ? places.size > 0 && <p>這天的 {places.size} 個地點會移到候選。</p> :
       !(error || action.error) && <p role="status">正在讀取這天的地點…</p>}
     {(error || action.error) && <WarningLine>{error || action.error}</WarningLine>}
     <GroupCard rows>

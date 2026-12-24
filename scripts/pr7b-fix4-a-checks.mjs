@@ -75,21 +75,22 @@ export async function verifyFix4A({ page, context, origin, tripId, archiveId, sc
     if (id === archiveId) await data.getByRole('button', { name: '釋放照片空間', exact: true }).waitFor()
     assert.equal(await data.getByRole('heading', { name: '照片空間' }).count(), 0)
     assert.equal(await data.getByRole('button', { name: '釋放照片空間', exact: true }).count(), id === archiveId ? 1 : 0)
-    const left = (await offline.getByRole('button', { name: '離線地圖', exact: true }).boundingBox()).x
+    const prepare = offline.getByRole('button', { name: /^準備離線/ })
+    const left = (await prepare.boundingBox()).x
     assert.ok(Math.abs(left - (await page.locator('.settings-sheet .inline-item strong').boundingBox()).x) < 1)
-    assert.equal(await offline.getByRole('button', { name: '準備離線' }).evaluate(element => getComputedStyle(element).paddingInlineStart), '0px')
+    assert.equal(await prepare.evaluate(element => getComputedStyle(element).paddingInlineStart), '0px')
     await data.evaluate(element => element.scrollIntoView({ block: 'center' }))
     await capture(id === archiveId ? 'settings-archived' : 'settings-active')
     if (id === tripId) {
       await centeredMenu(page.getByLabel(/^成員 .* 操作$/))
       await centeredMenu(page.getByLabel('邀請操作'))
       if (width === 390) {
-        await button('離線地圖').click()
+        await prepare.click()
         await page.getByLabel('星港測試地圖操作').click()
         await button('移出行程').click()
-        await button('＋ 加入').click()
-        await page.getByRole('heading', { name: '這個行程 1/10' }).waitFor()
-        await button('關閉離線地圖').click()
+        await page.getByRole('button', { name: /^加入並下載/ }).click()
+        await page.getByRole('heading', { name: '這個行程的地圖 1/10' }).waitFor()
+        await button('關閉準備離線').click()
       }
     }
   }

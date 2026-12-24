@@ -1,8 +1,8 @@
 import { distanceMeters, nameSearchBox, nameSearchRadius, fullMapsUrl, mapsPlaceDetails, parseMapsPlace, parseMapsQuery, shortMapsUrl, withoutCountry,
   type Coordinates } from './google-maps.ts'
 import { typeName } from './place-types.ts'
+import { workerUrl as worker } from '../worker-url.ts'
 
-const worker = 'https://travel-map-shortlink.viatharos.workers.dev'
 const geocoderOptions = { extratags: '1', namedetails: '1', addressdetails: '1' }
 export const safariHint = '請在 Google Maps App 分享後選「以 Safari 開啟」，再從網頁版複製完整網址。'
 export type MapView = Coordinates & { zoom: number, bounds?: [number, number, number, number] }
@@ -31,7 +31,7 @@ export function coordinates(lat: number, lng: number): Coordinates | undefined {
   if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng }
 }
 
-async function chineseName(names?: Names) {
+export async function chineseName(names?: Names) {
   const name = names?.['name:zh-Hant'] || names?.['name:zh-TW'] || names?.['name:zh']
   return name ? (await import('./chinese.ts')).traditional(name) : undefined
 }
