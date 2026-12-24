@@ -1,3 +1,4 @@
+import { recordEvent } from '../firebase/diagnostics.ts'
 import type { Region } from '../model/index.ts'
 import { deletedFromHost, downloadDay, loadManifest, type Manifest } from './catalog.ts'
 import { archiveMigration, type StoredRegion } from './archive-migration.ts'
@@ -170,7 +171,7 @@ export async function deleteArchive(file: string) {
 
 type Writer = { write(bytes: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> }
 
-async function workerWriter(handle: FileSystemFileHandle, signal: AbortSignal): Promise<Writer> {
+async function workerWriter(fileName: string, signal: AbortSignal): Promise<Writer> {
   signal.throwIfAborted()
   const worker = new Worker(new URL('./opfs-writer.worker.ts', import.meta.url), { type: 'module' })
   function terminate() {
@@ -192,7 +193,7 @@ async function workerWriter(handle: FileSystemFileHandle, signal: AbortSignal): 
     try { worker.postMessage(command, transfer) } catch (error) { done(() => reject(error)) }
   })
   try {
-    await send({ handle })
+    await send({ directoryName: namespace, fileName })
     return {
       write: bytes => send({ bytes }, [bytes.buffer]),
       async close() { try { await send({ close: true }) } finally { terminate() } },
@@ -207,9 +208,10 @@ type Method = (typeof methods)[number]
 const backendFor = (method: Method) => method === 'writable' || method === 'worker' ? 'opfs' : method
 
 async function openWriter(method: Method, item: StoredRegion, signal: AbortSignal): Promise<Writer> {
-  if (method === 'writable' || method === 'worker') {
+  if (method === 'worker') return workerWriter(item.key, signal)
+  if (method === 'writable') {
     const handle = await (await directory()).getFileHandle(item.key, { create: true })
-    return method === 'worker' ? workerWriter(handle, signal) : handle.createWritable()
+    return handle.createWritable()
   }
   const chunks: ArrayBuffer[] = []
   return {
@@ -259,10 +261,17 @@ async function selectMethod(region: Region, signal: AbortSignal) {
       await writer.write(Uint8Array.of(1))
       await writer.close()
       await readBlob(item)
+      signal.throwIfAborted()
+      recordEvent(`離線地圖寫入方式：${method}`)
       return method
     } catch (error) {
       cause = error
       await writer?.abort().catch(() => {})
+      signal.throwIfAborted()
+      if (method !== 'blob') {
+        const name = error instanceof Error ? error.name : 'Error'
+        recordEvent(`離線地圖寫入方式 ${method} 不可用 · ${name}`)
+      }
     } finally { await discard(item).catch(() => {}) }
   }
   signal.throwIfAborted()

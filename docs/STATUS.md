@@ -1311,6 +1311,11 @@ const firebaseConfig = {
   - 以 `firebase deploy --project travel-map-ba5ce --only hosting:travel-map-ba5ce` 發布，讀回正式 Hosting 版本 `2108db73183120b0`。此次發布範圍僅 App Hosting。
   - 正式首頁、`/assets/index-Bg8Tph7x.js` 與 `/sw.js` 均回 HTTP 200，逐檔 SHA-256 與本機建置相同。`/tiles/manifest.json` 回 HTTP 404。地圖網站只讀取 `manifest.json`，部署前後皆為 1,212 bytes，SHA-256 同為 `835ef2dc26f90268c331ce87d0dc8e8a4ad0682c63a18b9c406d6684a33a098f`。
 
+- 2026-12-24：PR 8b 修正 7（Codex）完成。依 SPEC v9.7 §7.7 與 [修正 7 任務](tasks/pr8b-fix7.md) 補正離線地圖寫入流程。 [PR #15](https://github.com/Teimmersche-code/travel-map/pull/15)
+  - 主執行緒以字串傳送資料夾名稱與檔名，Worker 自行開啟 OPFS 資料夾、建立檔案並取得同步存取代碼。同步診斷記錄選定的寫入方式，試寫失敗改用下一個方式時記錄原方式與錯誤名稱，不含檔名或行程資料。
+  - `npm run build`、App 213／213、Worker 41／41、Edge 儲存測試 1／1 與 `screenshots-pr8b.mjs` 下載情境 17／17 通過。模擬 Safari 拒絕傳遞檔案或資料夾代碼，攔截次數為 0，Worker 可用時 `createWritable` 呼叫次數為 0。中斷續下、離頁、備用順序、診斷紀錄與殘檔清理均通過。
+  - iPhone 待重驗同步診斷的寫入方式、下載後剩餘空間與行程副本用量。
+
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|

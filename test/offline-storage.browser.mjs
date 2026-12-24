@@ -12,6 +12,17 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     ? { executablePath: process.env.TRAVEL_MAP_TEST_BROWSER } : { channel: 'msedge' })
   t.after(() => browser.close())
   const context = await browser.newContext({ serviceWorkers: 'block' })
+  await context.addInitScript(() => {
+    const postMessage = Worker.prototype.postMessage
+    window.rejectedHandles = 0
+    Worker.prototype.postMessage = function (message, ...args) {
+      if ([message, ...Object.values(message)].some(value => value instanceof FileSystemHandle)) {
+        window.rejectedHandles++
+        throw new DOMException('mock Safari handle serialization', 'DataCloneError')
+      }
+      return postMessage.call(this, message, ...args)
+    }
+  })
   const unexpected = []
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
@@ -21,7 +32,7 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     else { unexpected.push(url.pathname); await route.abort() }
   })
   const page = await context.newPage()
-  await page.goto(origin + '/archive-test')
+  await page.goto(origin + '/archive-test?diag=1')
 
   const initial = await page.evaluate(async () => {
     const { listStored, readBlob, deleteArchive } = await import('/src/offline/storage.ts')
@@ -151,20 +162,22 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     const workerEvents = events.splice(0)
     let failedProbeTerminated = false
     window.Worker = class extends NativeWorker {
-      postMessage() { super.postMessage({ handle: null }) }
+      postMessage(command) { super.postMessage({ ...command, fileName: 'invalid/name' }) }
       terminate() { failedProbeTerminated = true; super.terminate() }
     }
     await downloadMaps([region('writable-fallback', 5)], signal, show)
-    window.Worker = class { constructor() { throw new Error('mock unsupported sync writer') } }
+    window.Worker = class { constructor() { throw new DOMException('mock unsupported sync writer', 'NotSupportedError') } }
     FileSystemFileHandle.prototype.createWritable = async () => {
       events.push('reject-writable')
-      throw new Error('mock unsupported writable')
+      throw new DOMException('mock unsupported writable', 'SecurityError')
     }
     await downloadMaps([region('fallback', 5)], signal, show)
     window.Worker = NativeWorker
     FileSystemFileHandle.prototype.createWritable = createWritable
     window.fetch = fetchOriginal
-    return { message, events, workerEvents, failedProbeTerminated, progress, interrupted, final, interruptedLeftovers,
+    const { getDiagnostics } = await import('/src/firebase/diagnostics.ts')
+    const diagnostics = getDiagnostics().events.map(event => event.message).reverse()
+    return { diagnostics, message, events, workerEvents, failedProbeTerminated, progress, interrupted, final, interruptedLeftovers,
       finalLeftovers: await leftovers(), installed: await readInstalled(), usage: await todayUsage(),
       oldFileGone: !await readBlob(prior).then(() => true, () => false),
       orphanGone: !await directory.getFileHandle(orphan).then(() => true, () => false) }
@@ -177,6 +190,16 @@ test('browser archives migrate in place and stream, retry, and resume with only 
   assert.deepEqual(result.installed['writable-fallback'], ['opfs', 'new!!'])
   assert.deepEqual(result.installed.fallback, ['cache', 'new!!'])
   assert.ok(result.failedProbeTerminated)
+  assert.deepEqual(result.diagnostics, [
+    '離線地圖寫入方式：worker',
+    '離線地圖寫入方式：worker',
+    '離線地圖寫入方式：worker',
+    '離線地圖寫入方式 worker 不可用 · TypeError',
+    '離線地圖寫入方式：writable',
+    '離線地圖寫入方式 worker 不可用 · NotSupportedError',
+    '離線地圖寫入方式 writable 不可用 · SecurityError',
+    '離線地圖寫入方式：cache',
+  ])
   assert.ok(result.oldFileGone)
   assert.ok(result.orphanGone)
   assert.deepEqual(result.interruptedLeftovers, [])
@@ -309,5 +332,6 @@ test('browser archives migrate in place and stream, retry, and resume with only 
   assert.equal(await page.evaluate(() => window.downloadResult), 'done')
   assert.equal(await second.evaluate(() => window.downloadResult), 'done')
   assert.equal(await second.evaluate(() => window.mapRequests), 1)
+  for (const tab of [page, second]) assert.equal(await tab.evaluate(() => window.rejectedHandles), 0)
   assert.deepEqual(unexpected, [])
 })

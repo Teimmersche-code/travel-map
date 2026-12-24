@@ -1,14 +1,17 @@
 /// <reference lib="webworker" />
 
-type Command = { handle: FileSystemFileHandle } | { bytes: Uint8Array } | { close: true }
+type Command = { directoryName: string; fileName: string } | { bytes: Uint8Array } | { close: true }
 const worker = self as unknown as DedicatedWorkerGlobalScope
 let writer: FileSystemSyncAccessHandle | undefined
 let offset = 0
 
 worker.onmessage = async ({ data }: MessageEvent<Command>) => {
   try {
-    if ('handle' in data) {
-      writer = await data.handle.createSyncAccessHandle()
+    if ('directoryName' in data) {
+      const root = await navigator.storage.getDirectory()
+      const directory = await root.getDirectoryHandle(data.directoryName, { create: true })
+      const file = await directory.getFileHandle(data.fileName, { create: true })
+      writer = await file.createSyncAccessHandle()
       writer.truncate(0)
     } else if (writer && 'bytes' in data) {
       let written = 0
