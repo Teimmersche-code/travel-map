@@ -1,6 +1,6 @@
 import { FirebaseError } from 'firebase/app'
 import type { User } from 'firebase/auth'
-import { documentId, orderBy, query, type QuerySnapshot } from 'firebase/firestore'
+import { limit, query, type QuerySnapshot } from 'firebase/firestore'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { watchQuery } from '../firebase/subscriptions'
 import type { Region } from '../model'
@@ -38,7 +38,8 @@ function countUsage(snapshot: QuerySnapshot) {
 
 function readHostUsage(uid: string) {
   // Keep server reads off the live phone query so they cannot reuse its last snapshot.
-  const target = query(memberTrips(uid), orderBy(documentId(), 'desc'))
+  // A descending document ID sort would require an index missing in production.
+  const target = query(memberTrips(uid), limit(1000))
   return serverDocuments(target, trips.path).then(countUsage)
 }
 
