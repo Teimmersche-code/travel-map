@@ -51,7 +51,7 @@ function ProfileEditor({ uid, profile, close }: {
   </>
 }
 
-export function useProfileEdit(uid: string, profile: ReturnType<typeof myProfile>) {
+export function useProfileEdit(uid: string, profile: ReturnType<typeof myProfile>, ready: boolean) {
   const online = useOnline()
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useNetworkMessage()
@@ -59,6 +59,7 @@ export function useProfileEdit(uid: string, profile: ReturnType<typeof myProfile
     button: <ActionButton variant="icon" aria-label="編輯個人資料" aria-disabled={!online}
       onClick={() => online ? setOpen(true) : setNotice(offlineHint)}><Icon name="pencil" /></ActionButton>,
     feedback: <>{notice && <WarningLine>{notice}</WarningLine>}
-      {open && <ProfileEditor uid={uid} profile={profile} close={() => setOpen(false)} />}</>,
+      {open && !ready && <p role="status">正在讀取個人資料…</p>}
+      {open && ready && <ProfileEditor uid={uid} profile={profile} close={() => setOpen(false)} />}</>,
   }
 }

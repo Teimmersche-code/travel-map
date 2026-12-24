@@ -275,7 +275,7 @@ test('download errors distinguish connectivity, status codes, space and companio
     [{ online: true, status: 503 }, 'host', '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復'],
     [{ online: true, fetchFailed: true }, 'host', '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復'],
     [{ online: true }, 'interrupted', '下載中斷，有網路時按繼續下載'],
-    [{ online: true, neededBytes: 2_000_000 }, 'space', '手機空間不足，還需要約 2 MB'],
+    [{ online: true, neededBytes: 2_000_000 }, 'space', '裝置空間不足，還需要約 2 MB'],
   ]) {
     const failure = downloadFailure(facts)
     assert.equal(failure.kind, kind)

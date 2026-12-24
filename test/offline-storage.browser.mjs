@@ -295,10 +295,10 @@ test('browser archives migrate in place and stream, retry, and resume with only 
     window.fetch = fetch
     return { receiveQuota, openFailure, requestsBeforeFetchFailure, fetchFailure, insufficient, probeQuota, unknownQuota, requests }
   })
-  assert.equal(failures.receiveQuota, '手機空間不足，還需要約 5 MB')
+  assert.equal(failures.receiveQuota, '裝置空間不足，還需要約 5 MB')
   assert.equal(failures.probeQuota, failures.receiveQuota)
   assert.equal(failures.unknownQuota, failures.receiveQuota)
-  assert.equal(failures.insufficient, '手機空間不足，還需要約 2 MB')
+  assert.equal(failures.insufficient, '裝置空間不足，還需要約 2 MB')
   assert.equal(failures.openFailure, '下載中斷，有網路時按繼續下載')
   assert.match(failures.fetchFailure, /^地圖主機暫時無法下載/)
   assert.equal(failures.requestsBeforeFetchFailure, 0)

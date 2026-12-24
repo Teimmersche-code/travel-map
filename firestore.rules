@@ -223,6 +223,18 @@ service cloud.firestore {
             || (old.status == 'active' && old.photosPurged == true && next.photosPurged == false)))
         || removeMember(old, next, changed);
     }
+    match /users/{uid} {
+      function validProfile(data) {
+        return data.keys().hasOnly(['name', 'avatar', 'updatedAt'])
+          && label(data.name, 60)
+          && (!('avatar' in data) || validAvatar(data.avatar))
+          && data.updatedAt == request.time;
+      }
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && validProfile(request.resource.data);
+    }
+
     match /trips/{tripId} {
       function parentTrip() {
         return get(/databases/$(database)/documents/trips/$(tripId)).data;

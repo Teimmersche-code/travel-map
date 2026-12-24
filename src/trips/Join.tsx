@@ -5,13 +5,15 @@ import { getDocFromServer } from 'firebase/firestore'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountActions } from '../Account'
 import { auth } from '../firebase/client'
-import { joinTrip, tripRef } from './data'
+import { joinTrip, profileRef, tripRef } from './data'
+import { optionalServerDocument } from './server-data'
+import { chosenPortrait } from './portraits'
 import { inviteText, isAppleMobile, isStandalone, parseInvitation, type Invitation } from './invite'
 import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError, leavePage } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
-import { myProfile, useMemberTrips } from './member-profile'
+import { myProfile, useMemberTrips, usePersonalProfile } from './member-profile'
 import { inviteMembership } from './invite-membership'
 
 export function InviteEntry({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
@@ -80,7 +82,8 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     const timer = setTimeout(() => setTimedOutUid(uid), 10_000)
     return () => clearTimeout(timer)
   }, [uid])
-  const profile = user && myProfile(user, rows)
+  const personal = usePersonalProfile(uid)
+  const profile = user && myProfile(user, rows, personal?.data)
   const [editedName, setName] = useState<string>()
   const name = editedName ?? profile?.name.slice(0, 60) ?? ''
   const [confirmed, setConfirmed] = useState(false)
@@ -97,8 +100,12 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     if (!navigator.onLine) { action.setError(offlineHint); return }
     if (!confirmed || !name.trim() || (!google && !standalone)) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
+    const saved = (await optionalServerDocument(profileRef(current.uid))).data()
     try {
-      await joinTrip(invitation.tripId, invitation.code, current, name.trim(), profile?.chosen)
+      await joinTrip(invitation.tripId, invitation.code, current, {
+        name: saved?.name ?? name.trim(),
+        avatar: saved ? chosenPortrait(saved.avatar)?.code : profile?.chosen,
+      }, !saved)
     } catch (reason) {
       if (isDatabaseClosingError(reason)) return
       // A retried submission may already have reached Firestore.
@@ -117,7 +124,9 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
     <a className={apple ? 'action' : 'ui-button ui-primary'} href={'/trips/' + invitation.tripId}>開啟行程</a>
     {!apple && <p className="ui-fine-print">之後要在 iPhone 使用：用 Safari 開啟 <a href="https://travel-map-ba5ce.web.app">https://travel-map-ba5ce.web.app</a>，點「分享」選「加入主畫面」，從主畫面開啟 GuideMap 後登入同一個 Google 帳號。</p>}</>
-  if (membership === 'checking') return <p role="status">正在確認行程資料…</p>
+  if (membership === 'checking' || (uid && !personal && online && timedOutUid !== uid && !action.busy)) {
+    return <p role="status">正在確認行程資料…</p>
+  }
   if (membership === 'member') return <><h1>你已經是這個行程的成員</h1>
     <a className="ui-button ui-primary" href={'/trips/' + invitation.tripId}>開啟行程</a></>
   return <>
@@ -126,7 +135,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
       : <AccountActions user={user} part="sign-in" restoreError={restoreError} signInNote={!apple &&
         <p className="ui-fine-print">在電腦上請用 Google 帳號加入。只用邀請碼加入需在 iPhone 或 iPad 的主畫面 App 進行。</p>} />}
     {apple && !google && <section><h2>只用邀請碼加入</h2>
-      <p>不登入的身分只存在這支手機的 App 裡。刪除 App、換手機或清除資料後，需要請擁有者重新邀請。</p>
+      <p>不登入的身分只存在這台裝置的 App 裡。刪除 App、換裝置或清除資料後，需要請擁有者重新邀請。</p>
       {!standalone && <><p>{install}在首頁點「我有邀請碼」。</p>
         <label>邀請碼<input readOnly value={value} onFocus={e => e.target.select()} /></label>
         <button onClick={async () => {
@@ -139,8 +148,9 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
       event.preventDefault()
       void action.run(accept, '加入失敗。請確認網路、邀請是否仍有效，以及行程是否已有三位成員。', 'submit')
     }}>
-      {google && <p>將以 {user.displayName ?? 'Google 帳號'} 加入。</p>}
-      <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>
+      {personal?.data ? <><p>將以「{personal.data.name}」加入</p>
+        <p className="ui-fine-print">名稱與頭像可在帳號設定修改</p></>
+        : <label>顯示名稱<input maxLength={60} required value={name} onChange={e => setName(e.target.value)} /></label>}
       <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我確認要使用這份邀請加入行程</label>
       <button className={online ? "primary" : "needs-network"} disabled={action.busy || !confirmed || !name.trim()}>加入行程</button>
       <ServerWait action={action} />

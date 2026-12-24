@@ -9,7 +9,7 @@ import { offlineTripReminder } from '../offline/trip-reminder'
 import type { Region } from '../model'
 import { canCreate, createTrip, type TripEntry } from './data'
 import { Avatar } from './ProfileEditor'
-import { myProfile, sortMemberTrips, useMemberTrips } from './member-profile'
+import { myProfile, sortMemberTrips, useMemberTrips, usePersonalProfile } from './member-profile'
 import { InviteEntry } from './Join'
 import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
@@ -117,7 +117,8 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   }, [])
   const today = dateInputValue(new Date())
   const sorted = rows && sortMemberTrips(rows, today)
-  const profile = myProfile(user, rows)
+  const personal = usePersonalProfile(user.uid)
+  const profile = myProfile(user, rows, personal?.data)
   const active = sorted?.filter(trip => trip.status === 'active') ?? []
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {

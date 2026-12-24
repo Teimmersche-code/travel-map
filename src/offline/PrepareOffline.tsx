@@ -182,7 +182,7 @@ export default function PrepareOffline({ trip, user, online, close, restoreError
           <div className="prepare-map-row">
             <div><strong>{label}</strong>
               <small>約 {formatMB(region.sizeBytes)} · {mapMonth(region.builtAt)} 打包 · {update ? '有新版本' : saved ? '已下載' : '未下載'}</small>
-              {update && saved && <small>手機上是 {mapMonth(saved.builtAt)} 的版本，仍可離線使用</small>}
+              {update && saved && <small>這台裝置上是 {mapMonth(saved.builtAt)} 的版本，仍可離線使用</small>}
               {old && <small>已打包超過 1 年，可重新打包</small>}
               {removed && <small>已從主機刪除</small>}
             </div>

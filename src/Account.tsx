@@ -7,7 +7,7 @@ import { DiagnosticsButton } from './firebase/DiagnosticsPanel'
 import { ActionButton, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from './ui/controls'
 import { getFontSize, setFontSize, subscribeFontSize, type FontSize } from './ui/font-size'
 import { Avatar, useProfileEdit } from './trips/ProfileEditor'
-import { myProfile, useMemberTrips } from './trips/member-profile'
+import { myProfile, useMemberTrips, usePersonalProfile } from './trips/member-profile'
 import { isDatabaseClosingError, leavePage } from './navigation'
 
 export function useAccount() {
@@ -77,15 +77,16 @@ const sizeLabels = { small: '小', standard: '標準', large: '大' }
 export function AccountProfile({ user, restoreError }: { user: User; restoreError?: string }) {
   const fontSize = useSyncExternalStore(subscribeFontSize, getFontSize)
   const { rows } = useMemberTrips(user.uid)
-  const profile = myProfile(user, rows)
-  const editor = useProfileEdit(user.uid, profile)
+  const personal = usePersonalProfile(user.uid)
+  const profile = myProfile(user, rows, personal?.data)
+  const editor = useProfileEdit(user.uid, profile, !!personal && (!!personal.data || !!rows))
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
       leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
     {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard><div className="profile-line"><Avatar avatar={profile.avatar} /><div className="profile-name"><strong>{profile.name}</strong>
-      <div className="ui-fine-print">{user.isAnonymous ? '只存在這支手機' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div>
-      {!!rows?.length && editor.button}</div>
+      <div className="ui-fine-print">{user.isAnonymous ? '只存在這台裝置' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div>
+      {editor.button}</div>
       {editor.feedback}
       {user.isAnonymous && <AccountActions user={user} part="sign-in" restoreError={restoreError} />}</GroupCard>
     <GroupCard title="字級（這台裝置）"><div role="group" aria-label="字級" className="font-switch">

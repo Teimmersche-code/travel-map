@@ -49,8 +49,8 @@ function deleteMessage(error: unknown) {
 }
 
 function DeleteMapSheet({ host, label, close, remove }: { host?: boolean; label: string; close: () => void; remove: () => void }) {
-  return <BottomSheet hideClose title={host ? '從主機刪除地圖？' : '刪除手機上的地圖？'} close={close}>
-    <p>{host ? `已下載到手機的「${label}」仍可離線使用。`
+  return <BottomSheet hideClose title={host ? '從主機刪除地圖？' : '刪除這台裝置上的地圖？'} close={close}>
+    <p>{host ? `已下載到裝置的「${label}」仍可離線使用。`
       : `沒有網路時，使用「${label}」的行程將看不到該範圍的底圖。可以在「準備離線」重新下載。`}</p>
     <GroupCard rows>
       <CardAction destructive onClick={remove}>{host ? '從主機刪除' : '刪除'}</CardAction>
@@ -227,7 +227,7 @@ export default function AccountMaps({ user, close }: { user: User; close: () => 
         if (!current || id !== revision) return
         setPhone(items.map(item => item.region))
         setReadingError('')
-      }).catch(() => { if (current && id === revision) setReadingError('無法讀取手機上的地圖。') })
+      }).catch(() => { if (current && id === revision) setReadingError('無法讀取這台裝置上的地圖。') })
       void navigator.storage?.estimate?.().then(({ quota, usage }) => {
         if (current && id === revision && quota !== undefined) setSpace(Math.max(0, quota - (usage ?? 0)))
       }).catch(() => {})
@@ -248,14 +248,14 @@ export default function AccountMaps({ user, close }: { user: User; close: () => 
     deleting.current = true
     setFailure(undefined)
     try { await deleteArchive(file) }
-    catch { setFailure({ file, message: '無法刪除手機上的地圖，請稍後重試。' }) }
+    catch { setFailure({ file, message: '無法刪除這台裝置上的地圖，請稍後重試。' }) }
     finally { deleting.current = false }
   }
 
   return <section className="offline-maps account-maps">
     <TopBar className="page-topbar" title={<h1>離線地圖</h1>}
       leading={<ActionButton variant="icon" aria-label="返回帳號設定" onClick={close}><Icon name="back" /></ActionButton>} />
-    <GroupCard title="這支手機上的地圖">
+    <GroupCard title="這台裝置上的地圖">
       {readingError && <WarningLine>{readingError}</WarningLine>}
       {phone?.length ? <ul className="map-files plain-list">{phone.map(region => {
         const label = regionLabel(region, host?.find(item => item.file === region.file))
@@ -265,14 +265,14 @@ export default function AccountMaps({ user, close }: { user: User; close: () => 
         return <li key={region.file}>
           <div className="account-map-row">
             <div><strong>{label}</strong><small>約 {formatMB(region.sizeBytes)} · {detail}</small></div>
-            <MoreMenu label={`${label}手機操作`} inline><button className="danger" onClick={() => {
+            <MoreMenu label={`${label}裝置操作`} inline><button className="danger" onClick={() => {
               if (!count || count.active) setConfirmation({ file: region.file, label })
               else void remove(region.file)
             }}>刪除</button></MoreMenu>
           </div>
           {failure?.file === region.file && <WarningLine>{failure.message}</WarningLine>}
         </li>
-      })}</ul> : !readingError && <FinePrint>{phone ? '這支手機還沒有下載地圖。' : '正在讀取手機上的地圖…'}</FinePrint>}
+      })}</ul> : !readingError && <FinePrint>{phone ? '這台裝置還沒有下載地圖。' : '正在讀取這台裝置上的地圖…'}</FinePrint>}
     </GroupCard>
     {client && <HostMaps uid={user.uid} client={client} regions={host} setRegions={setHost} online={online} />}
     <FinePrint>剩餘空間 {space === undefined ? '無法估計' : formatMB(space)}</FinePrint>
