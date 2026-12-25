@@ -1,7 +1,9 @@
 import type { User } from 'firebase/auth'
 import { useEffect, useState } from 'react'
-import { watchQuery } from '../firebase/subscriptions'
-import { memberTrips, readTrip, trips, type TripEntry } from './data'
+import { onSnapshot, type DocumentSnapshot } from 'firebase/firestore'
+import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
+import { memberTrips, profileRef, readTrip, trips, type TripEntry } from './data'
+import type { PersonalProfile } from './profile-copy'
 import { dateInputValue } from '../ui/date-label'
 import { retainPreparations } from '../offline/preparation-record'
 
@@ -16,12 +18,32 @@ export function sortMemberTrips(rows: readonly TripEntry[], today = dateInputVal
     || (a.startDate ?? a.endDate ?? '').localeCompare(b.startDate ?? b.endDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant'))
 }
 
-export function myProfile(user: User, rows: readonly TripEntry[] = []) {
+export function usePersonalProfile(uid?: string) {
+  const [snapshot, setSnapshot] = useState<{ uid: string; data: PersonalProfile | null; fromServer: boolean }>()
+  useEffect(() => {
+    setSnapshot(undefined)
+    if (!uid) return
+    const ref = profileRef(uid)
+    return watchSnapshots<DocumentSnapshot>(ref.path, (next, fail) =>
+      onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
+      const fromServer = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites
+      if (!snap.exists() && !fromServer) return
+      setSnapshot({ uid, data: snap.exists() ? snap.data() as PersonalProfile : null, fromServer })
+    }, retrying => {
+      if (retrying) setSnapshot(current => current && { ...current, fromServer: false })
+    })
+  }, [uid])
+  return snapshot?.uid === uid ? snapshot : undefined
+}
+
+export function myProfile(user: User, rows: readonly TripEntry[] = [], personal?: PersonalProfile | null) {
   const sorted = sortMemberTrips(rows)
   const trip = sorted.find(item => item.status === 'active') ?? sorted[0]
-  const name = trip?.memberNames[user.uid] ?? (user.isAnonymous ? '訪客' : user.displayName?.trim() || '擁有者')
-  const chosen = chosenPortrait(trip?.memberAvatars?.[user.uid])
-  const avatar = trip ? tripAvatars(trip).get(user.uid) ?? defaultAvatar(user.uid) : defaultAvatar(user.uid)
+  const name = personal?.name ?? trip?.memberNames[user.uid] ?? (user.isAnonymous ? '訪客' : user.displayName?.trim() || '擁有者')
+  const chosen = chosenPortrait(personal ? personal.avatar : trip?.memberAvatars?.[user.uid])
+  const avatar = chosen ?? (trip && tripAvatars({ ...trip, memberAvatars: {
+    ...trip.memberAvatars, [user.uid]: '',
+  } }).get(user.uid)) ?? defaultAvatar(user.uid)
   return { name, avatar, chosen: chosen?.code }
 }
 

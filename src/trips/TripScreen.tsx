@@ -8,7 +8,8 @@ import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
-import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
+import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, refreshProfileCopy, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
+import { recordFailure } from '../firebase/diagnostics'
 import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
@@ -19,8 +20,9 @@ import { isDatabaseClosingError, leavePage } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
-import { Avatar, useProfileEdit } from './ProfileEditor'
-import { myProfile, useMemberTrips } from './member-profile'
+import { Avatar } from './ProfileEditor'
+import { myProfile, useMemberTrips, usePersonalProfile } from './member-profile'
+import { profileCopyChanges, type PersonalProfile } from './profile-copy'
 import { tripAvatars } from './portraits'
 import { PrepareOfflineEntry } from '../offline/PrepareOfflineEntry'
 import { removePreparation } from '../offline/preparation-record'
@@ -101,10 +103,11 @@ function Invites({ id, uid, full, online }: { id: string, uid: string, full: boo
   </div>
 }
 
-function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: User, restoreError?: string }) {
+function TripSettings({ trip, user, personal, restoreError }: {
+  trip: TripEntry, user: User, personal?: PersonalProfile | null, restoreError?: string
+}) {
   const { rows } = useMemberTrips(user.uid)
-  const profile = myProfile(user, rows ?? [trip])
-  const editor = useProfileEdit(user.uid, profile)
+  const profile = myProfile(user, rows ?? [trip], personal)
   const avatars = tripAvatars(trip, { uid: user.uid, avatar: profile.avatar })
   const [editing, setEditing] = useState<TripEntry>()
   const [deleted, setDeleted] = useState<number>()
@@ -153,7 +156,6 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
         return <li key={uid}><div className="member-profile-line"><Avatar avatar={avatars.get(uid)!} /><div className="profile-name"><strong>{name}{identifier}{uid === user.uid && '（你）'}</strong>
           <small>{uid === trip.ownerUid ? '擁有者 · ' : ''}{trip.memberAuth[uid] === 'google' ? 'Google' : '邀請碼'}
           {' · 最後上線：' + lastSeen(trip.memberLastSeen[uid])}</small></div></div>
-          {editable && uid === user.uid && editor.button}
           {owner && editable && uid !== user.uid && <MoreMenu label={`成員 ${name} 操作`} inline><button className="danger"
             disabled={action.busy || !online} onClick={() => {
             if (window.confirm('確定移除「' + name + identifier + '」？')) {
@@ -162,7 +164,6 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
           }}>移除{networks}</button></MoreMenu>}</li>
       })}</ul>
       <ServerWait action={action} target="remove-member" />
-      {editor.feedback}
       {owner && editable && <Invites id={trip.id} uid={user.uid} full={trip.memberUids.length === 3} online={online} />}
     </GroupCard>
     <GroupCard title="離線" rows>
@@ -202,6 +203,10 @@ function TripSettings({ trip, user, restoreError }: { trip: TripEntry, user: Use
 }
 
 function MemberView({ id, settings, user, restoreError }: { id: string, settings: boolean, user: User, restoreError?: string }) {
+  const personal = usePersonalProfile(user.uid)
+  const online = useOnline()
+  const attempted = useRef(new Set<string>())
+  const [fromServer, setFromServer] = useState(false)
   const [trip, setTrip] = useState<TripEntry | null>()
   const [visitError, setVisitError] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -215,6 +220,7 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       if (!data?.memberUids.includes(user.uid)) return
       const entry = readTrip(id, data)
       setTrip(entry)
+      setFromServer(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
         void recordVisit(entry, user.uid).catch(error => {
@@ -222,7 +228,10 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
         })
         void finishMembershipUpgrade(user).catch(() => {})
       }
-    }, setRetrying, {
+    }, retrying => {
+      setRetrying(retrying)
+      if (retrying) setFromServer(false)
+    }, {
       missing: snap => !snap.get('memberUids')?.includes(user.uid),
       verify: async () => {
         // A denied document read alone cannot distinguish lost membership from
@@ -237,12 +246,25 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
     })
     return () => { active = false; stop() }
   }, [id, user.uid])
+  useEffect(() => {
+    if (!online || !fromServer || !personal?.fromServer || !trip) return
+    const uid = user.uid
+    const changes = profileCopyChanges(uid, trip, personal.data)
+    if (!changes) return
+    const difference = JSON.stringify([
+      changes.name && [trip.memberNames[uid], changes.name],
+      changes.avatar && [trip.memberAvatars?.[uid], changes.avatar],
+    ])
+    if (attempted.current.has(difference)) return
+    attempted.current.add(difference)
+    void refreshProfileCopy(id, uid).catch(error => recordFailure('寫入', tripRef(id).path, error))
+  }, [online, fromServer, personal, trip, id, user.uid])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}
   </main>
   const notice = retrying ? '正在重新連線…' : visitError ? '最後上線時間尚未同步。' : undefined
-  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} restoreError={restoreError} /></> :
+  return <>{settings ? <>{notice && <div className="visit-error" role="status">{notice}</div>}<TripSettings trip={trip} user={user} personal={personal?.data} restoreError={restoreError} /></> :
     <TripWorkspace key={trip.id + '/' + trip.status} trip={trip} uid={user.uid} MapView={TravelMap} notice={notice} restoreError={restoreError} />}
   </>
 }

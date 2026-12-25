@@ -19,6 +19,6 @@ export function downloadFailureMessage(failure: DownloadFailure, companion = fal
     case 'removed': return '這張地圖已從主機刪除'
     case 'quota': return '本月下載額度已用完，下個月初恢復' + notice
     case 'host': return '地圖主機暫時無法下載，請稍後再試。若一直失敗，可能是本月額度已用完，下個月初恢復' + notice
-    case 'space': return `手機空間不足，還需要約 ${formatMB(failure.neededBytes)}`
+    case 'space': return `裝置空間不足，還需要約 ${formatMB(failure.neededBytes)}`
   }
 }

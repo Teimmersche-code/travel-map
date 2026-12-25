@@ -419,7 +419,7 @@ async function verifySettings(page, context, screenshot, iphone) {
   await page.getByText('guide-owner@example.invalid · Google').waitFor()
   await button('大').click()
   assert.equal(await page.locator('.font-preview strong').evaluate(element => getComputedStyle(element).fontSize), '22px')
-  await Promise.all([/^手機上的資料/, /^雲端用量$/].map(name => page.getByRole('heading', { name }).waitFor()))
+  await Promise.all([/^這台裝置上的資料/, /^雲端用量$/].map(name => page.getByRole('heading', { name }).waitFor()))
   await page.getByText('正在確認未同步的變更…', { exact: true }).waitFor({ state: 'hidden' })
   await screenshot('account')
   await button('標準').click()
@@ -445,11 +445,11 @@ async function verifySettings(page, context, screenshot, iphone) {
   await button('完成').click()
   await page.goto(origin + '/settings')
   await button('離線地圖').click()
-  await page.locator('summary[aria-label="星港測試地圖手機操作"]').click()
+  await page.locator('summary[aria-label="星港測試地圖裝置操作"]').click()
   await button('刪除').click()
-  const phoneDelete = page.getByRole('dialog', { name: '刪除手機上的地圖？' })
+  const phoneDelete = page.getByRole('dialog', { name: '刪除這台裝置上的地圖？' })
   await phoneDelete.getByRole('button', { name: '刪除', exact: true }).click()
-  await page.getByText('這支手機還沒有下載地圖。').waitFor()
+  await page.getByText('這台裝置還沒有下載地圖。').waitFor()
   await screenshot('offline-maps')
   await settings()
   const blocked = route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' },
@@ -780,7 +780,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await screenshot('settings-archived')
           await page.goto(origin + '/settings')
           await page.getByText('尚未計算', { exact: true }).waitFor()
-          await page.getByRole('heading', { name: /^手機上的資料/ })
+          await page.getByRole('heading', { name: /^這台裝置上的資料/ })
             .evaluate(node => node.closest('section').scrollIntoView({ block: 'center' }))
           await screenshot('account-storage')
           const cloud = page.getByRole('heading', { name: '雲端用量', exact: true })
@@ -866,7 +866,7 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await page.getByRole('button', { name: '現在出發' }).click()
           await page.locator('.route-results .route-meta').getByText(/中歐時間/).waitFor()
           await screenshot('timezone-query')
-          await page.goto(origin + '/trips/' + tripId + '/settings')
+          await page.goto(origin + '/settings')
           const editProfile = page.getByRole('button', { name: '編輯個人資料' })
           await editProfile.click()
           const editor = page.getByRole('dialog', { name: '編輯個人資料' })
@@ -881,7 +881,9 @@ async function verify(browser, serverOrigin, device, emptyOwner = false, stageAO
           await screenshot('profile-overview')
           await editor.getByRole('button', { name: '儲存', exact: true }).click()
           await editor.waitFor({ state: 'hidden' })
+          await page.goto(origin + '/trips/' + tripId + '/settings')
           await page.getByText('星港旅伴（你）', { exact: true }).waitFor()
+          assert.equal(await editProfile.count(), 0)
           const activeAvatar = page.locator('.member-profile-line').filter({ hasText: '星港旅伴（你）' }).locator('[data-avatar]')
           assert.equal(await activeAvatar.getAttribute('data-avatar'), 'p04')
           await screenshot('profile-members')
@@ -1260,6 +1262,10 @@ try {
   await seed()
   if (fix3A) for (const device of devices) await verify(browser, origin, device, false, true)
   for (const device of devices.filter(device => !selectedDevice || device === selectedDevice)) {
+    if (fix3D || fix4A || fix4D) {
+      await env.withSecurityRulesDisabled(admin => writeBatch(admin.firestore())
+        .delete(doc(admin.firestore(), 'users', uid)).commit())
+    }
     if (fix5 && device === 'desktop') {
       assert.ok(baselineRoot, 'Pass the original build directory for the desktop comparison')
       const baselineOrigin = `http://localhost:${port + 1}`

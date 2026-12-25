@@ -334,7 +334,7 @@ export async function verifyFix2({ page, context, screenshot, origin, tripId, em
 
   await go('/settings')
   await checkTop(page.locator('.page-topbar'))
-  await page.getByRole('heading', { name: /^手機上的資料/ }).waitFor()
+  await page.getByRole('heading', { name: /^這台裝置上的資料/ }).waitFor()
   await check('account settings', 'account')
   await go(`/trips/${tripId}/settings`)
   await checkTop(page.locator('.page-topbar'))

@@ -96,6 +96,91 @@ beforeEach(async () => {
   })
 })
 
+const profile = (db, uid) => doc(db, 'users', uid)
+const profileData = (name = '星旅人') => ({ name, updatedAt: serverTimestamp() })
+
+test('Google and anonymous identities can get, create and update their own profiles without trips', async () => {
+  for (const [uid, provider] of [[outsider, 'google.com'], [guest, 'anonymous']]) {
+    const db = login(uid, provider)
+    const ref = profile(db, uid)
+    assert.equal((await assertSucceeds(getDoc(ref))).exists(), false)
+    await assertSucceeds(setDoc(ref, profileData('星'.repeat(60))))
+    await assertSucceeds(updateDoc(ref, { ...profileData(), avatar: 'p03' }))
+    assert.equal((await assertSucceeds(getDoc(ref))).get('avatar'), 'p03')
+    await assertFails(getDocs(collection(db, 'users')))
+    await assertFails(deleteDoc(ref))
+  }
+})
+
+test('other users, fellow travelers and signed-out clients cannot read or write profiles', async () => {
+  await join()
+  const ownerDb = login(owner)
+  await setDoc(profile(ownerDb, owner), profileData())
+  for (const db of [login(outsider), login(guest, 'anonymous'), env.unauthenticatedContext().firestore()]) {
+    const ref = profile(db, owner)
+    await assertFails(getDoc(ref))
+    await assertFails(updateDoc(ref, profileData()))
+    await assertFails(setDoc(ref, profileData()))
+    await assertFails(setDoc(profile(db, 'fictional-new'), profileData()))
+  }
+})
+
+test('profile creation and replacement reject extra or missing fields, invalid names, avatars and timestamps', async () => {
+  const ref = profile(login(guest, 'anonymous'), guest)
+  const invalid = [
+    { ...profileData(), extra: true }, { updatedAt: serverTimestamp() }, profileData(''), profileData('星'.repeat(61)),
+    ...['p03-c2', 'p1', 'p100', 'x03', null].map(avatar => ({ ...profileData(), avatar })),
+    { name: '星旅人' }, { ...profileData(), updatedAt: Timestamp.fromMillis(0) },
+  ]
+  for (const data of invalid) await assertFails(setDoc(ref, data))
+  await setDoc(ref, profileData())
+  for (const data of invalid) await assertFails(setDoc(ref, data))
+})
+
+test('joining, consuming an invitation and creating a profile succeed or fail together', async () => {
+  const db = login(guest, 'anonymous')
+  const ref = profile(db, guest)
+  const commit = () => writeBatch(db).update(trip(db), joining(guest)).delete(invite(db))
+    .set(ref, profileData('旅伴')).commit()
+  const ownerDb = login(owner)
+  await seed(admin => setDoc(invite(admin), makeInvite(Date.now() - 2 * week)))
+  await assertFails(commit())
+  assert.equal((await getDoc(ref)).exists(), false)
+  assert.deepEqual((await getDoc(trip(ownerDb))).get('memberUids'), [owner])
+  assert.equal((await getDoc(invite(ownerDb))).exists(), true)
+  await deleteDoc(invite(ownerDb))
+  await issue(code)
+  await assertSucceeds(commit())
+  assert.equal((await getDoc(ref)).get('name'), '旅伴')
+  assert.equal((await getDoc(trip(db))).get('memberNames.' + guest), '旅伴')
+  assert.equal((await getDoc(invite(db))).exists(), false)
+})
+
+test('profile and multiple trip copies update atomically, including rejection if one trip is archived', async () => {
+  const db = login(owner)
+  const ref = profile(db, owner)
+  const trips = [trip(db), trip(db, 'second-trip')]
+  await setDoc(trips[1], makeTrip())
+  const save = (name, avatar) => {
+    const batch = writeBatch(db).set(ref, { ...profileData(name), avatar })
+    for (const target of trips) {
+      batch.update(target, { ['memberNames.' + owner]: name, ['memberAvatars.' + owner]: avatar })
+    }
+    return batch.commit()
+  }
+  await assertSucceeds(save('星旅人', 'p03'))
+  await updateDoc(trips[1], { status: 'archived', archivedAt: serverTimestamp(), updatedAt: serverTimestamp() })
+  await assertFails(save('月旅人', 'p04'))
+  const saved = await getDoc(ref)
+  assert.equal(saved.get('name'), '星旅人')
+  assert.equal(saved.get('avatar'), 'p03')
+  for (const target of trips) {
+    const copy = await getDoc(target)
+    assert.equal(copy.get('memberNames.' + owner), '星旅人')
+    assert.equal(copy.get('memberAvatars.' + owner), 'p03')
+  }
+})
+
 test('a successful join consumes the invitation', async () => {
   await assertSucceeds(join())
   const db = login(owner)

@@ -2,7 +2,7 @@ import type { User } from 'firebase/auth'
 import { query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { cacheClearResult } from './firebase/cache-clear-result'
-import { clearTripCache, pendingCacheChanges, waitForCacheWrites } from './firebase/clear-cache'
+import { clearTripCache, hasOfflineTripData, pendingCacheChanges, waitForCacheWrites } from './firebase/clear-cache'
 import { estimateUsage } from './firebase/usage'
 import { firestoreStorageLimit } from './firebase/usage-estimate'
 import { formatMB } from './offline/catalog'
@@ -36,11 +36,19 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
   const [maps, setMaps] = useState<number>()
   const [app, setApp] = useState<number>()
   const [pending, setPending] = useState<number>()
+  const [hasData, setHasData] = useState<boolean>()
   const [usage, setUsage] = useState<Awaited<ReturnType<typeof estimateUsage>>>()
   const [calculating, setCalculating] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [usageError, setUsageError] = useState('')
   const { uid } = user
+  useEffect(() => {
+    if (calculating) return
+    let current = true
+    setHasData(undefined)
+    void hasOfflineTripData().then(result => { if (current) setHasData(result) }).catch(() => {})
+    return () => { current = false }
+  }, [calculating])
   useEffect(() => {
     let current = true
     const refresh = () => {
@@ -91,7 +99,7 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
       if (!await checkQueue()) return
       setClearing(true)
       try { await clearTripCache() } finally { setClearing(false) }
-    }, '無法清除行程副本，請確認連線後再試一次。')
+    }, '無法清除離線行程資料，請確認連線後再試一次。')
   }
 
   function calculate() {
@@ -109,12 +117,13 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
 
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
   const remaining = used !== undefined && maps !== undefined && app !== undefined ? used - maps - app : -1
-  const tripBytes = remaining >= 0 ? remaining : undefined
+  const empty = hasData === false
+  const tripBytes = !empty && remaining >= 0 ? remaining : undefined
   const percent = usage && usage.bytes * 100 / firestoreStorageLimit
   return <>
-    <GroupCard title={<span className="storage-pair">手機上的資料<span>{used === undefined ? '無法估計' : '共' + approximate(used)}</span></span>}>
+    <GroupCard title={<span className="storage-pair">這台裝置上的資料<span>{used === undefined ? '無法估計' : '共' + approximate(used)}</span></span>}>
       <dl className="storage-breakdown"><div className="storage-usage-row">
-        <dt>行程副本<small>打開過的行程與照片，含已封存</small></dt><dd>{approximate(tripBytes)}</dd>
+        <dt>離線行程資料<small>這台裝置打開過的行程與照片</small></dt><dd>{empty ? '無' : approximate(tripBytes)}</dd>
       </div></dl>
       <ActionButton className="storage-maps-row" onClick={openMaps} aria-label="離線地圖">
         <span>離線地圖</span><span>{approximate(maps)} <span aria-hidden="true">›</span></span>
@@ -122,14 +131,15 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
       <dl className="storage-breakdown"><div className="storage-usage-row">
         <dt>App 本體<small>程式與字型，無法在此清除</small></dt><dd>{approximate(app)}</dd>
       </div></dl>
-      <CardAction {...networkProps} destructive aria-disabled={!online || pending !== 0} disabled={action.busy || online && pending !== 0} onClick={clear}>
-        清除行程副本{tripBytes !== undefined && `（${approximate(tripBytes)}）`}{!online && <small>需要網路</small>}
+      <CardAction {...networkProps} destructive aria-disabled={empty || !online || pending !== 0}
+        disabled={empty || action.busy || online && pending !== 0} onClick={clear}>
+        清除離線行程資料{tripBytes !== undefined && `（${approximate(tripBytes)}）`}{!online && <small>需要網路</small>}
       </CardAction>
       {pending === undefined && <p role="status">正在確認未同步的變更…</p>}
       {!!pending && <p role="status">還有 {pending} 筆變更未同步，請連網同步後再清除</p>}
-      {clearing && <p role="status">正在清除行程副本…</p>}
-      {cacheClearResult === 'cleared' && <p role="status">已清除。請對即將使用的行程重新執行「準備離線」。</p>}
-      {cacheClearResult === 'failed' && <WarningLine>請關閉其他 GuideMap 頁面後重試清除。</WarningLine>}
+      {clearing && <p role="status">正在清除離線行程資料…</p>}
+      {cacheClearResult === 'cleared' && <p role="status">已清除。大小要關閉 App 再重新打開後才會更新。請對即將使用的行程重新執行「準備離線」。</p>}
+      {cacheClearResult === 'failed' && <WarningLine>請關閉其他 GuideMap 頁面後重試清除離線行程資料。</WarningLine>}
       {action.error && <WarningLine>{action.error}</WarningLine>}
     </GroupCard>
     <FinePrint>清除後雲端資料不變。有網路時打開行程會自動重新下載；沒網路時要先重新「準備離線」才看得到。</FinePrint>

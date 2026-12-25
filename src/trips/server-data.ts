@@ -9,10 +9,15 @@ export async function serverDocuments(target: Query, path: string) {
   return result
 }
 
-export async function serverDocument(target: DocumentReference) {
+export async function optionalServerDocument(target: DocumentReference) {
   if (!navigator.onLine) throw new Error(offlineHint)
   const result = await observeResult('讀取', target.path, getDocFromServer(target))
   if (result.metadata.hasPendingWrites) throw new Error('請先等候未同步的變更儲存後再試一次。')
+  return result
+}
+
+export async function serverDocument(target: DocumentReference) {
+  const result = await optionalServerDocument(target)
   if (!result.exists()) throw new Error('找不到這個行程。')
   return result
 }

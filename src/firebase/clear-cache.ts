@@ -1,5 +1,5 @@
 import {
-  clearIndexedDbPersistence, collectionGroup, getDocsFromCache, waitForPendingWrites,
+  clearIndexedDbPersistence, collectionGroup, getDocsFromCache, limit, query, waitForPendingWrites,
 } from 'firebase/firestore'
 import { leavePage, prepareToLeave } from '../navigation'
 import { getPendingPhotoPaths } from '../photos/data'
@@ -7,6 +7,14 @@ import { clearPreparations } from '../offline/preparation-record'
 import { trips } from '../trips/data'
 import { saveCacheClearResult, type CacheClearResult } from './cache-clear-result'
 import { db } from './client'
+
+export async function hasOfflineTripData() {
+  for (const kind of ['days', 'places', 'legs', 'legOptions', 'photos']) {
+    const snapshot = await getDocsFromCache(query(collectionGroup(db, kind), limit(1)))
+    if (!snapshot.empty) return true
+  }
+  return false
+}
 
 export async function pendingCacheChanges(waiting: Promise<void>, uid: string) {
   let synced = false

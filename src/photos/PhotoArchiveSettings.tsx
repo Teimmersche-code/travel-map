@@ -67,7 +67,7 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
       {count === undefined ? <CardAction {...networkProps} disabled={action.busy}
         onClick={() => run(async () => setCount(await photoArchiveCount(trip.id)))}>釋放照片空間{!online && <small>需要網路</small>}</CardAction>
         : <>
-          <p>會先把這個行程的所有照片打包成 zip 存到手機，確認存好後再從雲端刪除。之後可用這個 zip 還原。</p>
+          <p>會先把這個行程的所有照片打包成 zip 存到這台裝置，確認存好後再從雲端刪除。之後可用這個 zip 還原。</p>
           <p>照片 {count} 張</p>
           <p>重新產生的 zip 只包含雲端剩下的照片。請保留所有 zip，還原時全部選取即可。</p>
             <CardAction {...networkProps} disabled={action.busy} onClick={() => run(async () => {

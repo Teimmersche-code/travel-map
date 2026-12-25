@@ -13,10 +13,12 @@ import { isCountryList } from './countries'
 import { serverDocuments } from './server-data'
 import { normalizeRegions } from '../offline/regions'
 import { removePreparation } from '../offline/preparation-record'
+import { profileCopyChanges, type PersonalProfile } from './profile-copy'
 
 export const trips = collection(db, 'trips')
 export const memberTrips = (uid: string) => query(trips, where('memberUids', 'array-contains', uid))
 export const tripRef = (id: string) => doc(trips, id)
+export const profileRef = (uid: string) => doc(db, 'users', uid)
 // A deletion transaction retries if a child is added after it reads the trip.
 export function markTripChildCreated(batch: WriteBatch, id: string) {
   batch.update(tripRef(id), { updatedAt: serverTimestamp() })
@@ -66,7 +68,8 @@ export async function setTripArchived(trip: TripEntry, archived: boolean) {
   }), '行程 ' + trip.name)
 }
 
-export function joinTrip(id: string, code: string, user: User, name: string, avatar?: string) {
+export function joinTrip(id: string, code: string, user: User, profile: PersonalProfile, createProfile: boolean) {
+  const { name, avatar } = profile
   const ref = tripRef(id)
   const batch = writeBatch(db)
   batch.update(ref,
@@ -76,6 +79,9 @@ export function joinTrip(id: string, code: string, user: User, name: string, ava
     new FieldPath('memberLastSeen', user.uid), serverTimestamp(),
     ...(avatar ? [new FieldPath('memberAvatars', user.uid), avatar] : []))
   batch.delete(doc(ref, 'invites', code))
+  if (createProfile) {
+    batch.set(profileRef(user.uid), { name, ...(avatar && { avatar }), updatedAt: serverTimestamp() })
+  }
   return observeResult('寫入', ref.path, batch.commit())
 }
 export function removeMember(trip: TripEntry, uid: string) {
@@ -94,14 +100,28 @@ export function removeMember(trip: TripEntry, uid: string) {
 export async function saveMemberProfile(uid: string, name: string, chosen?: string) {
   const snapshot = await serverDocuments(memberTrips(uid), trips.path)
   const active = snapshot.docs.filter(row => row.get('status') === 'active')
-  if (!active.length) throw new Error('目前沒有可套用的未封存行程。')
   if (!navigator.onLine) throw new Error(offlineHint)
   const batch = writeBatch(db)
+  batch.set(profileRef(uid), { name, ...(chosen && { avatar: chosen }), updatedAt: serverTimestamp() })
   for (const row of active) {
     batch.update(row.ref, new FieldPath('memberNames', uid), name,
       ...(chosen ? [new FieldPath('memberAvatars', uid), chosen] : []))
   }
   await observeResult('寫入', trips.path, batch.commit())
+}
+
+export async function refreshProfileCopy(id: string, uid: string) {
+  const ref = tripRef(id)
+  await runTransaction(db, async transaction => {
+    const profile = await transaction.get(profileRef(uid))
+    const trip = await transaction.get(ref)
+    const changes = profileCopyChanges(uid, trip.data() as Trip | undefined, profile.data() as PersonalProfile | undefined)
+    if (!changes) return
+    const fields = []
+    if (changes.name) fields.push(new FieldPath('memberNames', uid), changes.name)
+    if (changes.avatar) fields.push(new FieldPath('memberAvatars', uid), changes.avatar)
+    transaction.update(ref, fields[0] as FieldPath, fields[1], ...fields.slice(2))
+  })
 }
 
 const day = 86400000

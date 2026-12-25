@@ -72,6 +72,7 @@ export async function verifyFix4A({ page, context, origin, tripId, archiveId, sc
     const offline = group('離線')
     const data = group('資料')
     await data.getByRole('button', { name: /^匯出行程/ }).waitFor()
+    assert.equal(await page.getByLabel('編輯個人資料').count(), 0)
     if (id === archiveId) await data.getByRole('button', { name: '釋放照片空間', exact: true }).waitFor()
     assert.equal(await data.getByRole('heading', { name: '照片空間' }).count(), 0)
     assert.equal(await data.getByRole('button', { name: '釋放照片空間', exact: true }).count(), id === archiveId ? 1 : 0)
@@ -96,10 +97,13 @@ export async function verifyFix4A({ page, context, origin, tripId, archiveId, sc
   }
 
   await go('/settings')
+  await page.getByRole('heading', { name: /^這台裝置上的資料/ }).waitFor()
   const usage = group('雲端用量')
   await usage.getByRole('button', { name: '計算', exact: true }).click()
   await usage.locator('summary').click()
   await usage.getByRole('button', { name: '重新計算', exact: true }).waitFor()
+  await page.getByRole('button', { name: /^清除離線行程資料/ }).waitFor()
+  await page.locator('.storage-usage-row').first().getByText('這台裝置打開過的行程與照片').waitFor()
   await usage.evaluate(element => element.scrollIntoView({ block: 'center' }))
   const edges = await usage.evaluate(element => {
     const left = node => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingInlineStart)
