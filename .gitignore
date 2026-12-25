@@ -171,3 +171,4 @@ dist-tiles/
 /.map-tiles/
 # 地圖原始資料
 *.osm.pbf
+dist-manual/
