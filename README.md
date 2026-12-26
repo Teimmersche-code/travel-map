@@ -1,6 +1,6 @@
-# 旅遊地圖
+# GuideMap
 
-旅遊地圖是供 1–3 人共同規劃旅行的 iPhone 網頁 App。擁有者可建立行程並分享邀請連結，旅伴可用 Google 或主畫面 App 的邀請碼加入、共同編輯行程與查看地圖。
+GuideMap 是供 1–3 人共同規劃旅行的 iPhone 網頁 App。擁有者可建立行程並分享邀請連結，旅伴可用 Google 或主畫面 App 的邀請碼加入、共同編輯行程與查看地圖。
 
 ## 開發
 
@@ -30,16 +30,32 @@ npm run preview
 
 ## 部署
 
-部署需先取得擁有者核准。使用已登入的 Firebase CLI 確認目前專案與專案清單都包含正確的部署目標 `travel-map-ba5ce`。
+每次部署都要先取得擁有者核准。完整步驟、核對與退版方式見[架構文件](docs/architecture.md)第 6、7 節，以下只列指令。
+
+1. 測試全部通過，並確認部署目標是 `travel-map-ba5ce`。Rules 有改時必須跑 `npm run test:rules`。
 
 ```powershell
 npm test
-npm run build
+npm run test:worker
+npm run test:rules
 firebase use
 firebase projects:list
-npm run test:rules
-firebase deploy --only firestore:rules,hosting --project travel-map-ba5ce
 ```
+
+2. 記下目前的 Hosting 版本與 Rules 規則集編號，再執行 `npm run build`，並確認 `dist/` 沒有 `.pmtiles`。
+
+3. 只部署有變更的項目，順序固定為 **Worker → Rules → App 網站**。
+
+```powershell
+# Worker：在 worker/ 目錄，先確認帳號內的 Worker 名稱。
+# 未確認：這行指令沒有實際部署紀錄，首次使用前請先核對
+npx wrangler@4.168.0 deploy
+
+firebase deploy --only firestore:rules --project travel-map-ba5ce
+firebase deploy --only hosting:travel-map-ba5ce --project travel-map-ba5ce
+```
+
+索引設定有改時，另外部署 `firestore:indexes`。地圖網站由私人 repo 部署，不從這裡部署。
 
 ## iOS 與底圖來源
 
@@ -47,4 +63,7 @@ firebase deploy --only firestore:rules,hosting --project travel-map-ba5ce
 
 線上底圖由 OpenFreeMap 提供，使用 OpenMapTiles 資料結構及 OpenStreetMap 貢獻者的資料。地圖內顯示並連結三方署名。[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 
-專案規格與進度：[規格書](docs/SPEC.md) · [專案狀態](docs/STATUS.md)
+## 文件
+
+- 規格與進度：[規格書](docs/SPEC.md) · [專案狀態](docs/STATUS.md)
+- 開發與維護：[架構](docs/architecture.md) · [資料契約](docs/data-contract.md) · [踩坑清單](docs/pitfalls.md)
