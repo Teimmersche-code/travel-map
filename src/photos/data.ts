@@ -109,11 +109,13 @@ function photoWriteLabel(place: string, action: string) {
   return `「${place}」${action}`
 }
 
-export async function addPhotos(ref: CollectionReference, photos: ProcessedPhoto[], place: string, ownerDiagnostics: boolean) {
+export async function addPhotos(ref: CollectionReference, photos: ProcessedPhoto[], place: string, ownerDiagnostics: boolean, signal?: AbortSignal) {
   const uid = auth.currentUser?.uid
   if (!navigator.onLine) throw new Error('此功能需要網路')
   if (!uid) throw new Error('請先登入再加入照片')
   const current = sortedPhotos(await getDocsFromCache(ref))
+  signal?.throwIfAborted()
+  if (auth.currentUser?.uid !== uid) throw new Error('請先登入再加入照片')
   const { orders, changes } = appendPhotoOrders(current, photos.length)
   const existingIds = new Set(current.map(photo => photo.id))
   // Concurrent uploads choosing the same slot cannot overwrite its immutable fields.
@@ -127,7 +129,7 @@ export async function addPhotos(ref: CollectionReference, photos: ProcessedPhoto
   }))
   await observePhotoWrite(ref, [...slots.slice(0, photos.length), ...changes.map(change => change.id)], batch.commit(), photoWriteLabel(place, '加入照片'))
   const last = photos.at(-1)!
-  if (ownerDiagnostics) recordPhotoUpload(last.data.length, last.width, last.height)
+  if (ownerDiagnostics && !signal?.aborted) recordPhotoUpload(last.data.length, last.width, last.height)
 }
 
 export function changePhotoCaption(ref: CollectionReference, id: string, caption: string, place: string) {

@@ -5,6 +5,7 @@ import type { Region } from '../model'
 import { isDatabaseClosingError } from '../navigation'
 import { memberTrips, trips, type TripEntry } from '../trips/data'
 import { offlineHint } from '../trips/online'
+import { useScreenSignal } from '../trips/ui'
 import { pendingAction } from '../trips/pending-action'
 import { serverDocuments } from '../trips/server-data'
 import { loadManifest, type Manifest } from './catalog'
@@ -53,7 +54,8 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
   const [progress, setProgress] = useState<DownloadProgress>()
   const [operation, setOperation] = useState<'build' | 'join' | 'download' | 'remove'>()
   const [waiting, setWaiting] = useState<string>()
-  const [waitForWrite] = useState(() => pendingAction(setWaiting))
+  const screen = useScreenSignal()
+  const [waitForWrite] = useState(() => pendingAction(setWaiting, screen))
   const [titles, setTitles] = useState<Record<string, Titles[number]>>({})
   const [labels, setLabels] = useState<Record<string, string>>({})
   const [tooLarge, setTooLarge] = useState(failedMapBounds)
@@ -115,7 +117,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     const refresh = () => { void refreshPhone(controller.signal) }
     refresh()
     const release = watchArchives(refresh)
-    return () => { controller.abort(); release(); active.current?.abort() }
+    return () => { controller.abort(); release(); active.current?.abort(); active.current = null }
   }, [trip.id])
 
   function acceptStatus(value: JobStatus | Error) {
@@ -241,7 +243,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     catch (reason) {
       if (!signal.aborted && !isDatabaseClosingError(reason)) report(message(reason, '離線地圖操作失敗。'))
     } finally {
-      if (active.current === controller) { active.current = null; setOperation(undefined) }
+      if (!signal.aborted && active.current === controller) { active.current = null; setOperation(undefined) }
     }
   }
 
@@ -290,7 +292,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
           sent = { request, sentAt: wanted.sentAt, previousId: wanted.previousId }
           return request
         }, signal)
-        if (!result) return
+        if (!result || signal.aborted) return
         if (result.outcome === 'uncertain' && (!sent || !isSubmittedJob(result, sent.request, sent))) {
           throw new Error(mapJobMessage({ code: 'network' }))
         }
@@ -335,6 +337,7 @@ export function usePrepareMaps(trip: TripEntry, user: User, planning: Partial<Pl
     if (!editable || host.fetchedAt === null || !plan || building) return
     void perform('join', async signal => {
       const latest = await loadManifest(signal)
+      signal.throwIfAborted()
       setManifest(latest)
       if (!latest.fresh) throw new Error(manifestError)
       let added: Region[] = []

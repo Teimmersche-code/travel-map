@@ -37,10 +37,13 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
     if (!online || !navigator.onLine) { action.setError(offlineHint); return }
     void action.run(async () => {
       setNotice('')
-      try { await operation() } finally { setProgress(undefined) }
+      try { await operation() } finally { if (!action.signal.aborted) setProgress(undefined) }
     }, error => failure + detail(error), target)
   }
-  const report = (label: string) => (value: number, total: number) => setProgress({ label, value, total })
+  const report = (label: string) => (value: number, total: number) => {
+    action.signal.throwIfAborted()
+    setProgress({ label, value, total })
+  }
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
   function chooseArchives() {
     if (!online || !navigator.onLine) action.setError(offlineHint)
@@ -50,6 +53,7 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
     run(async () => {
       report('正在檢查照片 zip')(0, 0)
       const archives = await readPhotoArchives(files)
+      action.signal.throwIfAborted()
       const otherTrips = [...new Set(archives.filter(archive => archive.manifest.tripId !== trip.id)
         .map(archive => archive.manifest.tripName))].sort()
       if (!confirmedTrips && otherTrips.length &&
@@ -58,25 +62,31 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
       setRestoreFiles(files)
       setRestoreResult(undefined)
       report('正在檢查照片與 Firestore 空間')(0, 0)
-      setRestoreResult(await restorePhotoBackup(trip.id, uid, archives, report('還原照片')))
+      const result = await restorePhotoBackup(trip.id, uid, archives, report('還原照片'))
+      if (action.signal.aborted) return
+      setRestoreResult(result)
       setRestoreFiles(undefined)
     }, '還原未完成。', 'restore-photos')
   }
   return <>
     {canPurge && <>
       {count === undefined ? <CardAction {...networkProps} disabled={action.busy}
-        onClick={() => run(async () => setCount(await photoArchiveCount(trip.id)))}>釋放照片空間{!online && <small>需要網路</small>}</CardAction>
+        onClick={() => run(async () => {
+          const count = await photoArchiveCount(trip.id)
+          if (!action.signal.aborted) setCount(count)
+        })}>釋放照片空間{!online && <small>需要網路</small>}</CardAction>
         : <>
           <p>會先把這個行程的所有照片打包成 zip 存到這台裝置，確認存好後再從雲端刪除。之後可用這個 zip 還原。</p>
           <p>照片 {count} 張</p>
           <p>重新產生的 zip 只包含雲端剩下的照片。請保留所有 zip，還原時全部選取即可。</p>
             <CardAction {...networkProps} disabled={action.busy} onClick={() => run(async () => {
               const result = await createPhotoBackup(trip, report('照片'))
+              if (action.signal.aborted) return
               setBackup(result); setCount(result.versions.size); setSaved(false); setConfirmed(false)
             }, '無法產生 zip。')}>產生 zip{!online && <small>需要網路</small>}</CardAction>
             {backup && <CardAction {...networkProps} disabled={action.busy}
               onClick={() => run(async () => {
-                try { await saveBackup(backup.file); setSaved(true) }
+                try { await saveBackup(backup.file, action.signal); if (!action.signal.aborted) setSaved(true) }
                 catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) throw error }
               }, '無法儲存 zip。')}>儲存 zip{!online && <small>需要網路</small>}</CardAction>}
           {saved && <label><span><input type="checkbox" checked={confirmed} disabled={action.busy}
@@ -84,6 +94,7 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
           {saved && backup && <><CardAction destructive className={networkProps.className} aria-describedby="photo-purge-hint"
             aria-disabled={!online || !confirmed} disabled={action.busy || (online && !confirmed)} onClick={() => run(async () => {
               await purgePhotos(trip.id, backup, report('刪除照片'))
+              if (action.signal.aborted) return
               setBackup(undefined); setCount(undefined); setSaved(false); setConfirmed(false)
               setNotice('已釋放照片空間。')
             }, '刪除照片未完成。保留已存好的 zip，連網後可繼續。', 'purge-photos')}>刪除照片{!online && <small>需要網路</small>}</CardAction>
@@ -107,7 +118,7 @@ export default function PhotoArchiveSettings({ trip, uid, online, action }: {
           <CardAction {...networkProps} disabled={action.busy} onClick={chooseArchives}>再選 zip{!online && <small>需要網路</small>}</CardAction>
           <CardAction {...networkProps} disabled={action.busy} onClick={() => run(async () => {
             await finishPhotoRestore(trip.id, uid)
-            setNotice('照片還原完成。')
+            if (!action.signal.aborted) setNotice('照片還原完成。')
           }, '無法完成還原。', 'finish-restore')}>完成還原{!online && <small>需要網路</small>}</CardAction>
           <ServerWait action={action} target="finish-restore" />
       </>}

@@ -1,6 +1,7 @@
 import { FirebaseError } from 'firebase/app'
 import type { User } from 'firebase/auth'
-import { useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { beginOperation } from '../app-update'
 import { deleteTrip } from './data'
 import { offlineHint } from './online'
 import type { prepareTripImport } from './trip-transfer'
@@ -25,27 +26,42 @@ export function TripImport({ user, online, profile, children }: {
   const action = useAction()
   const [job, setJob] = useState<Job>()
   const [name, setName] = useState('')
-  const dismiss = useFormDismiss(name, job ? defaultImportName(job.summary.name) : '')
   const [confirming, setConfirming] = useState(false)
+  const dismiss = useFormDismiss(confirming ? name : '', confirming && job ? defaultImportName(job.summary.name) : '')
   const [completed, setCompleted] = useState(false)
   const [progress, setProgress] = useState<{ value: number; total: number }>()
   const [deleted, setDeleted] = useState<number>()
   const [notice, setNotice] = useState('')
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
 
+  // Hold the update across the gaps between file parsing, confirmation and retries.
+  const finishImport = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    if (job && (!completed || job.movedPlaces.length)) return
+    finishImport.current?.()
+    finishImport.current = null
+  }, [job, completed])
+  useLayoutEffect(() => () => finishImport.current?.(), [])
+
   async function resume(next: Job) {
     setNotice('')
     setProgress({ value: 0, total: 0 })
     try {
-      await next.resume(name.trim(), (value, total) => setProgress({ value, total }))
-      setCompleted(true)
-    } finally { setProgress(undefined) }
+      await next.resume(name.trim(), (value, total) => {
+        action.signal.throwIfAborted()
+        setProgress({ value, total })
+      })
+      if (!action.signal.aborted) setCompleted(true)
+    } finally { if (!action.signal.aborted) setProgress(undefined) }
   }
   function start(file: File) {
     void action.run(async () => {
       setNotice('')
       const { prepareTripImport } = await import('./trip-transfer')
+      action.signal.throwIfAborted()
       const next = await prepareTripImport(user, file, profile)
+      if (action.signal.aborted) return
+      finishImport.current ??= beginOperation()
       setJob(next)
       setName(defaultImportName(next.summary.name))
       setCompleted(false)
@@ -62,10 +78,11 @@ export function TripImport({ user, online, profile, children }: {
     void action.run(async () => {
       setDeleted(0)
       try {
-        await deleteTrip(next.ref.id, setDeleted)
+        await deleteTrip(next.ref.id, count => { if (!action.signal.aborted) setDeleted(count) })
+        if (action.signal.aborted) return
         setJob(undefined)
         setNotice('已刪除未完成的行程。')
-      } finally { setDeleted(undefined) }
+      } finally { if (!action.signal.aborted) setDeleted(undefined) }
     }, error => '刪除未完成。' + reason(error), 'delete')
   }
 

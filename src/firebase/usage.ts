@@ -10,8 +10,9 @@ export async function countPhotos(target: ReturnType<typeof collection>) {
   return (await observeResult('讀取', target.path, getCountFromServer(target))).data().count
 }
 
-export async function estimateUsage(uid: string) {
+export async function estimateUsage(uid: string, signal?: AbortSignal) {
   const owned = await serverDocuments(query(trips, where('memberUids', 'array-contains', uid)), trips.path)
+  signal?.throwIfAborted()
   const cached = await getDocsFromCache(collectionGroup(db, 'photos'))
   const sample = { count: 0, bytes: 0 }
   for (const photo of cached.docs) {
@@ -23,13 +24,17 @@ export async function estimateUsage(uid: string) {
   }
   const input: UsageInput[] = []
   for (const trip of owned.docs) {
+    signal?.throwIfAborted()
     if (trip.get('ownerUid') !== uid) continue
     const [places, ...groups] = await Promise.all(['places', 'days', 'legs', 'legOptions', 'invites'].map(kind => {
       const target = collection(trip.ref, kind)
       return serverDocuments(target, target.path)
     }))
     let photos = 0
-    for (const place of places.docs) photos += await countPhotos(collection(place.ref, 'photos'))
+    for (const place of places.docs) {
+      signal?.throwIfAborted()
+      photos += await countPhotos(collection(place.ref, 'photos'))
+    }
     const documents = [trip, ...places.docs, ...groups.flatMap(group => group.docs)]
     input.push({
       id: trip.id, name: trip.get('name'), photos,

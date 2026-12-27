@@ -1,13 +1,15 @@
+import { ReloadNotice, lazyScreen } from './ui/lazy-screen'
+import { initAppUpdates } from './app-update'
 import { isAppleMobile, isStandalone } from './trips/invite'
 import { terminate } from 'firebase/firestore'
 import { WriteNotices } from './firebase/WriteNotices'
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { Suspense, useState, useSyncExternalStore } from 'react'
 import type { User } from 'firebase/auth'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Account'
 import { databaseStartup, db } from './firebase/client'
 import { recordEvent } from './firebase/diagnostics'
-import { initNavigation, leavePage } from './navigation'
+import { currentUrl, initNavigation, leavePage, subscribeNavigation } from './navigation'
 import AccountMaps from './offline/AccountMaps'
 import { Join } from './trips/Join'
 import { parseInvitation } from './trips/invite'
@@ -20,7 +22,7 @@ import './app.css'
 import './trips/workspace.css'
 import './trips/settings.css'
 
-const AccountStorage = lazy(() => import('./AccountStorage'))
+const AccountStorage = lazyScreen(() => import('./AccountStorage'), '無法讀取裝置儲存資訊。')
 function AccountSettings({ user, restoreError }: { user: User; restoreError?: string }) {
   const [maps, setMaps] = useState(false)
   if (maps) return <AccountMaps user={user} close={() => setMaps(false)} />
@@ -35,28 +37,30 @@ function AccountSettings({ user, restoreError }: { user: User; restoreError?: st
 function App() {
   const account = useAccount()
   const user = account.user ?? null
-  const tripWorkspace = /^\/trips\/[\w-]{1,128}\/?$/.test(location.pathname)
+  const url = new URL(useSyncExternalStore(subscribeNavigation, currentUrl))
+  const tripWorkspace = /^\/trips\/[\w-]{1,128}\/?$/.test(url.pathname)
   const stalled = useSyncExternalStore(databaseStartup.subscribe, databaseStartup.getStalled)
   return <>
+    <ReloadNotice />
     {stalled && <div className="database-warning"><WarningLine>本機資料庫沒有回應，請關閉 App 並將裝置重新開機後再打開。</WarningLine></div>}
-    <Content account={account} />
+    <Content account={account} url={url} />
     {user && !tripWorkspace && <WriteNotices uid={user.uid} />}
   </>
 }
-function Content({ account }: { account: ReturnType<typeof useAccount> }) {
+function Content({ account, url }: { account: ReturnType<typeof useAccount>; url: URL }) {
   const user = account.user ?? null
-  const path = location.pathname
+  const path = url.pathname
   const trip = /^\/trips\/([\w-]{1,128})(\/settings)?\/?$/.exec(path)
   const incoming = path.startsWith('/join/') ? parseInvitation(path.slice(6)) : undefined
-  if (path === '/map' || (path === '/' && location.hash.startsWith('#map='))) {
+  if (path === '/map' || (path === '/' && url.hash.startsWith('#map='))) {
     return <div className="standalone-map"><Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense></div>
   }
-  if (trip && account.ready) return <TripScreen user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
-  return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
+  if (trip && account.ready) return <TripScreen key={trip[1]} user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
+  return <main key={path} className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? user ? <AccountSettings key={user.uid} user={user} restoreError={account.error} /> :
         <><h1>帳號設定</h1><AccountActions user={null} restoreError={account.error} /><AccountFooter /></>
-      : incoming ? <Join invitation={incoming} user={user} restoreError={account.error} />
+      : incoming ? <Join key={path} invitation={incoming} user={user} restoreError={account.error} />
       : path === '/' ? <TripList user={user} restoreError={account.error} />
       : <><h1>無法開啟連結</h1>{account.error && <WarningLine>{account.error}</WarningLine>}
         <p>請確認網址是否完整，或回到我的行程。</p></>}
@@ -68,6 +72,7 @@ initNavigation(() => terminate(db), recordEvent)
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   void leavePage('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash, { replace: true })
 } else {
+  initAppUpdates()
   initFontSize()
   if (isStandalone()) document.documentElement.dataset.standalone = ''
   void navigator.storage?.persist?.().catch(() => {})

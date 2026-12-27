@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase/firestore'
 import type { PlaceEntry } from '../places/data'
 import type { LegOption, Segment } from '../model'
 import { isDatabaseClosingError } from '../navigation'
+import { useScreenSignal } from '../trips/ui'
 import { offlineHint, useNetworkMessage } from '../trips/online'
 import {
   addOption, deleteLeg, deleteOption, legId, replaceOption, saveLeg, setPrimary, updateDraft, updateOptionDetails, updateOptionRoute,
@@ -24,6 +25,7 @@ type Results = {
 const emptyOptions: Options = { valid: [], invalid: [] }
 
 export function useRoutes(tripId: string, uid: string, timezone: string, places: readonly PlaceEntry[] | undefined) {
+  const signal = useScreenSignal()
   const [legs, setLegs] = useState<LegEntry[]>()
   const [options, setOptions] = useState<Options>()
   const [pendingLegs, setPendingLegs] = useState(0)
@@ -83,7 +85,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
   }
 
   function showFailure(error: unknown, message: string) {
-    if (!isDatabaseClosingError(error)) setMessage(message)
+    if (!signal.aborted && !isDatabaseClosingError(error)) setMessage(message)
   }
 
   function writeDeletion(count: number, action: () => Promise<void>, failure: string) {
@@ -91,7 +93,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
       // Deleted documents disappear from query snapshots before the server acknowledges the write.
       setPendingDeletes(value => value + count)
       try { await action() }
-      finally { setPendingDeletes(value => value - count) }
+      finally { if (!signal.aborted) setPendingDeletes(value => value - count) }
     }, failure)
   }
 
@@ -109,6 +111,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     if (!navigator.onLine) return
     void runRouteQuery(async ({ walking, transit }) => {
       const draft = await walking(from, to)
+      signal.throwIfAborted()
       const update = updateDraft(tripId, uid, id, draft)
       void update.catch(error => {
         if (openRef.current === id) showFailure(error, '無法儲存步行草稿，請稍後重試。')
@@ -116,9 +119,10 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
       if (!returnBasis || !navigator.onLine) return
       const now = new Date()
       const window = queryWindow(returnBasis, await placeTimezone(from, timezone), now)
+      signal.throwIfAborted()
       const options = await transit(from, to, window)
-      if (openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.fromDate(now) })
-    }).catch(error => {
+      if (!signal.aborted && openRef.current === id) setResults({ legId: id, window, options, fetchedAt: Timestamp.fromDate(now) })
+    }, signal).catch(error => {
       if (openRef.current === id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
@@ -137,9 +141,10 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     const now = new Date()
     void runRouteQuery(async ({ transit }) => {
       const window = queryWindow(basis, await placeTimezone(from, timezone), now)
+      signal.throwIfAborted()
       const options = await transit(from, to, window)
-      if (openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.fromDate(now), replaceId })
-    }).catch(error => {
+      if (!signal.aborted && openRef.current === leg.id) setResults({ legId: leg.id, window, options, fetchedAt: Timestamp.fromDate(now), replaceId })
+    }, signal).catch(error => {
       if (openRef.current === leg.id) showFailure(error, '無法查詢大眾運輸，請稍後重試。')
     })
   }
@@ -149,10 +154,11 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
     const to = placeById.get(leg.toPlaceId)
     if (!from || !to || !checkNetwork()) return
     setMessage('')
-    void runRouteQuery(({ walking }) => walking(from, to)).then(draft => {
+    void runRouteQuery(({ walking }) => walking(from, to), signal).then(draft => {
+      signal.throwIfAborted()
       if (draft.draftKind === 'pending' && openRef.current === leg.id) setMessage('無法查詢步行路線，請稍後重試。')
-      void updateDraft(tripId, uid, leg.id, draft).catch(error => showFailure(error, '無法儲存步行草稿，請稍後重試。'))
-    })
+      return updateDraft(tripId, uid, leg.id, draft)
+    }).catch(error => showFailure(error, '無法儲存步行草稿，請稍後重試。'))
   }
 
   function optionsFor(id: string) { return validOptions.filter(option => option.legId === id) }
@@ -176,7 +182,7 @@ export function useRoutes(tripId: string, uid: string, timezone: string, places:
       try {
         await addOption(tripId, uid, leg.id, { ...fields, durationMin, distanceM, kind: 'transit' }, !optionsFor(leg.id).length)
       } catch (error) {
-        markSaved(false)
+        if (!signal.aborted) markSaved(false)
         throw error
       }
     })

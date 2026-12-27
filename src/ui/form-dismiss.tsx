@@ -1,37 +1,27 @@
-import { createContext, useContext, useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { beginOperation } from '../app-update'
+import { confirmExit, guardNavigation } from '../navigation'
 import { BottomSheet, CardAction, GroupCard } from './controls'
 import { hasFormChanges } from './form-changes'
 
 export type FormExit = (leave: () => void) => void
-export const FormDismissContext = createContext<RefObject<Set<FormExit>> | null>(null)
-
-export function useFormExit(): FormExit {
-  const scope = useContext(FormDismissContext)
-  return leave => {
-    const guard = scope && Array.from(scope.current).at(-1)
-    if (guard) guard(leave)
-    else leave()
-  }
-}
+export const useFormExit = () => confirmExit
 
 export function useFormDismiss(values: unknown, defaultValues?: unknown) {
   const [opened] = useState(() => values)
   const [exit, setExit] = useState<() => void>()
-  const scope = useContext(FormDismissContext)
   const changed = hasFormChanges(defaultValues ?? opened, values)
   const request: FormExit = leave => {
     if (changed) setExit(() => leave)
     else leave()
   }
 
-  // Workspace controls outside forms can also close a modified inline editor.
   useLayoutEffect(() => {
-    if (!scope || !changed) return
-    const guard: FormExit = leave => setExit(() => leave)
-    const guards = scope.current
-    guards.add(guard)
-    return () => { guards.delete(guard) }
-  }, [scope, changed])
+    if (!changed) return
+    const release = guardNavigation(leave => setExit(() => leave))
+    const finish = beginOperation()
+    return () => { release(); finish() }
+  }, [changed])
 
   const keepEditing = () => setExit(undefined)
   return {

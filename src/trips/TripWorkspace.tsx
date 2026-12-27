@@ -1,6 +1,7 @@
+import { lazyScreen } from '../ui/lazy-screen'
 import { listStored, readBlob, watchArchives } from '../offline/storage'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
-import { FormDismissContext, type FormExit } from '../ui/form-dismiss'
+import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { useFormExit } from '../ui/form-dismiss'
 import { formatDateRange } from '../ui/date-label'
 import { flushSync } from 'react-dom'
 import type { Map } from 'maplibre-gl'
@@ -28,12 +29,12 @@ import { PlacePhotos } from '../photos/PlacePhotos'
 import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
 import { isRegionList } from '../offline/regions'
 import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError } from '../navigation'
 import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
 import { dismissTip, readSeenTips, tipText } from './tips'
-import { ServerWait, useAction } from './ui'
+import { ServerWait, useAction, useScreenSignal } from './ui'
 
 let loadedPicker: typeof import('../places/LocationPicker').LocationPicker | undefined
 async function loadPicker() {
@@ -41,10 +42,10 @@ async function loadPicker() {
   loadedPicker = LocationPicker
   return { default: LocationPicker }
 }
-const LazyLocationPicker = lazy(loadPicker)
-const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
-const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
-const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
+const LazyLocationPicker = lazyScreen(loadPicker, '地點搜尋服務暫時無法使用。')
+const TripMarkers = lazyScreen(async () => ({ default: (await import('../map/TripMarkers')).TripMarkers }))
+const TripRoutes = lazyScreen(async () => ({ default: (await import('../map/TripRoutes')).TripRoutes }))
+const RouteSketch = lazyScreen(async () => ({ default: (await import('../legs/RouteSketch')).RouteSketch }))
 
 function EditingDate({ date }: { date: string }) {
   const line = useRef<HTMLSpanElement>(null)
@@ -100,12 +101,8 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const [seenTips, setSeenTips] = useState(readSeenTips)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
-  const formGuards = useRef(new Set<FormExit>())
-  const guardExit = useCallback<FormExit>(leave => {
-    const guard = Array.from(formGuards.current).at(-1)
-    if (guard) guard(leave)
-    else leave()
-  }, [])
+  const guardExit = useFormExit()
+  const signal = useScreenSignal()
   const online = useOnline()
   const [archives, setArchives] = useState<Set<string> | null>()
   useEffect(() => {
@@ -142,7 +139,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const pendingPhotos = new Set(cachedPendingPhotos)
   for (const path of writingPhotos) if (path.startsWith(`${uid}/trips/${trip.id}/`)) pendingPhotos.add(path.slice(uid.length + 1))
   const pendingChanges = pending + pendingDays + routes.pending + pendingPhotos.size
-  useEffect(() => registerWriteNames(path => {
+  useLayoutEffect(() => registerWriteNames(path => {
     const [, tripId, kind, id] = path.split('/')
     if (tripId !== trip.id) return
     if (!kind) return '行程 ' + trip.name
@@ -231,7 +228,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     if (relocation.busy) return
     void relocation.run(async () => {
       await updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng })
-      setRelocatedPlaceId(place.id)
+      if (!relocation.signal.aborted) setRelocatedPlaceId(place.id)
     }, '無法儲存地點，請確認行程權限後重試。', 'submit')
     setFocus({ place: point })
     closeEditor()
@@ -253,7 +250,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   }
   function write(operation: Promise<void>, failure = '無法儲存地點，請確認行程權限後重試。') {
     setMessage('')
-    void operation.catch(error => { if (!isDatabaseClosingError(error)) setMessage(failure) })
+    void operation.catch(error => { if (!signal.aborted && !isDatabaseClosingError(error)) setMessage(failure) })
   }
   function networkAction(operation: () => void) {
     setMessage(online ? '' : offlineHint)
@@ -279,6 +276,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   async function saveNew(fields: PlaceFields) {
     if (!navigator.onLine) throw new Error(offlineHint)
     const id = await addPlace(trip.id, uid, { ...fields, order: nextPlaceOrder(places ?? [], fields.dayId) })
+    if (signal.aborted) return
     if (fields.category === 'lodging') setFilter({ kind: fields.checkInDate ? 'all' : 'candidates' })
     else changeFilter(fields.dayId ? { kind: 'day', id: fields.dayId } : { kind: 'candidates' })
     setPlaceId(id)
@@ -382,15 +380,10 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     : undefined
   const hasRouteSources = layer === 'connection' || layer === 'results'
   const LocationPicker = pickerComponent.current
-  return <FormDismissContext.Provider value={formGuards}><main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
+  return <main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
     data-map-tool={tool === 'confirm' || tool === 'adjust' || undefined}>
-    <div className="trip-heading" onClickCapture={event => {
-      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
-      if (!formGuards.current.size || !link || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      event.preventDefault()
-      guardExit(() => { void leavePage(link.href) })
-    }}><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
-      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
+    <div className="trip-heading"><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
+      leading={<a className="ui-button ui-icon-button" href="/" data-back aria-label="返回我的行程"><Icon name="back" /></a>}
       title={<h1>{canEdit ? tripTitle :
         <a className="trip-title-link" href={tripSettings} aria-label={`行程設定 · ${trip.name}`}>{tripTitle}</a>}</h1>}
       actions={editable && <ActionButton variant="icon" aria-label={canEdit ? '完成' : '編輯行程內容'}
@@ -534,5 +527,5 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
         if (filter.kind === 'day' && filter.id === day.id) chooseDay({ kind: 'all' })
         if (days.length === 1) setOverview(false)
       }} />)}
-  </main></FormDismissContext.Provider>
+  </main>
 }

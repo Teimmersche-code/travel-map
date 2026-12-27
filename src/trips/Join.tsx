@@ -11,7 +11,7 @@ import { chosenPortrait } from './portraits'
 import { inviteText, isAppleMobile, isStandalone, parseInvitation, type Invitation } from './invite'
 import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError, navigate } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { myProfile, useMemberTrips, usePersonalProfile } from './member-profile'
 import { inviteMembership } from './invite-membership'
@@ -23,8 +23,9 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
   const [edited, setEdited] = useState<string>()
   const [message, setMessage] = useNetworkMessage()
   const generation = useRef(0)
+  useEffect(() => () => { generation.current++ }, [])
   const value = edited ?? prefill
-  const dismiss = useFormDismiss(value, prefill)
+  const dismiss = useFormDismiss(open ? value : prefill, prefill)
   const invite = parseInvitation(value)
   async function paste() {
     const requestId = ++generation.current
@@ -53,7 +54,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
     {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
       generation.current++
-      if (invite) void leavePage('/join/' + inviteText(invite))
+      if (invite) navigate('/join/' + inviteText(invite))
       else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
       <GroupCard rows><div className="ui-field-row invite-paste-row">
@@ -94,22 +95,28 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
     signedIn: !!uid, fromServer, listed: rows?.some(row => row.id === invitation.tripId) ?? false,
     offline: !online, timedOut: !!uid && timedOutUid === uid, submitting: action.busy,
   })
+  const defaultName = profile?.name.slice(0, 60) ?? ''
+  const dismiss = useFormDismiss(joined || personal?.data || membership === 'member' ? defaultName : name, defaultName)
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
     if (!navigator.onLine) { action.setError(offlineHint); return }
     if (!confirmed || !name.trim() || (!google && !standalone)) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
+    action.signal.throwIfAborted()
     const saved = (await optionalServerDocument(profileRef(current.uid))).data()
+    action.signal.throwIfAborted()
+    if (auth.currentUser?.uid !== current.uid) return
     try {
       await joinTrip(invitation.tripId, invitation.code, current, {
         name: saved?.name ?? name.trim(),
         avatar: saved ? chosenPortrait(saved.avatar)?.code : profile?.chosen,
       }, !saved)
     } catch (reason) {
-      if (isDatabaseClosingError(reason)) return
+      if (action.signal.aborted || isDatabaseClosingError(reason)) return
       // A retried submission may already have reached Firestore.
       const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)
+      if (action.signal.aborted) return
       if (!existing?.data()?.memberUids.includes(current.uid)) {
         if (reason && typeof reason === 'object' && 'code' in reason && reason.code === 'permission-denied') {
           action.setError('這個邀請已被使用或已失效，請向擁有者索取新的邀請連結')
@@ -118,7 +125,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
         throw reason
       }
     }
-    setJoined(true)
+    if (!action.signal.aborted) setJoined(true)
   }
   if (joined) return <><h1>已加入行程</h1>
     {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}
@@ -156,5 +163,6 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
       <ServerWait action={action} />
       {action.error && <p role="alert">{action.error}</p>}
     </form>}
+    {dismiss.confirmation}
   </>
 }

@@ -1,3 +1,4 @@
+import { lazyScreen } from '../ui/lazy-screen'
 import { offlineHint, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { ensureAppCheck, receivedServerSnapshot } from '../firebase/client'
@@ -5,7 +6,7 @@ import { finishMembershipUpgrade } from '../firebase/account'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, refreshProfileCopy, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
@@ -14,9 +15,9 @@ import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
-import { ServerWait, ShellHeader, useAction } from './ui'
+import { ServerWait, ShellHeader, useAction, useScreenSignal } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError, returnAfterDeletion } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
@@ -27,9 +28,9 @@ import { tripAvatars } from './portraits'
 import { PrepareOfflineEntry } from '../offline/PrepareOfflineEntry'
 import { removePreparation } from '../offline/preparation-record'
 
-export const TravelMap = lazy(() => import('../map/TravelMap'))
-const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
-const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
+export const TravelMap = lazyScreen(() => import('../map/TravelMap'))
+const PhotoArchiveSettings = lazyScreen(() => import('../photos/PhotoArchiveSettings'))
+const PrepareOffline = lazyScreen(() => import('../offline/PrepareOffline'), '無法確認行程資料，請確認網路後重試。')
 
 function lastSeen(time: Timestamp) {
   const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))
@@ -138,7 +139,7 @@ function TripSettings({ trip, user, personal, restoreError }: {
   }
   return <main className="sheet settings-sheet">
     <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
-      leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} aria-label="返回行程地圖"><Icon name="back" /></a>} />
+      leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} data-back aria-label="返回行程地圖"><Icon name="back" /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard title="行程">
       <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
@@ -188,9 +189,10 @@ function TripSettings({ trip, user, personal, restoreError }: {
           setDeleted(0)
           try {
             if (!editable) { await setTripArchived(trip, false); unarchived = true }
-            await deleteTrip(trip.id, setDeleted)
-            await leavePage('/', { replace: true })
-          } finally { setDeleted(undefined) }
+            action.signal.throwIfAborted()
+            await deleteTrip(trip.id, count => { if (!action.signal.aborted) setDeleted(count) })
+            if (!action.signal.aborted) returnAfterDeletion(trip.id)
+          } finally { if (!action.signal.aborted) setDeleted(undefined) }
         }, () => unarchived
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
           : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
@@ -203,6 +205,7 @@ function TripSettings({ trip, user, personal, restoreError }: {
 }
 
 function MemberView({ id, settings, user, restoreError }: { id: string, settings: boolean, user: User, restoreError?: string }) {
+  const signal = useScreenSignal()
   const personal = usePersonalProfile(user.uid)
   const online = useOnline()
   const attempted = useRef(new Set<string>())
@@ -212,7 +215,6 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
   const [retrying, setRetrying] = useState(false)
   useEffect(() => {
     let visited = !navigator.onLine
-    let active = true
     const ref = tripRef(id)
     const stop = watchSnapshots<DocumentSnapshot>(ref.path, (next, fail) =>
       onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
@@ -223,10 +225,10 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       setFromServer(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
-        void recordVisit(entry, user.uid).catch(error => {
-          if (active && navigator.onLine && !isDatabaseClosingError(error)) setVisitError(true)
+        void recordVisit(entry, user.uid, signal).catch(error => {
+          if (!signal.aborted && navigator.onLine && !isDatabaseClosingError(error)) setVisitError(true)
         })
-        void finishMembershipUpgrade(user).catch(() => {})
+        void finishMembershipUpgrade(user, signal).catch(() => {})
       }
     }, retrying => {
       setRetrying(retrying)
@@ -237,6 +239,7 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
         // A denied document read alone cannot distinguish lost membership from
         // failed attestation. An authorized, filtered server query can.
         await ensureAppCheck(true)
+        signal.throwIfAborted()
         const membership = query(trips, where('memberUids', 'array-contains', user.uid))
         const result = await getDocsFromServer(membership)
         if (!result.metadata.fromCache) receivedServerSnapshot()
@@ -244,8 +247,8 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       },
       lost: () => { removePreparation(user.uid, id); setTrip(null); setRetrying(false) },
     })
-    return () => { active = false; stop() }
-  }, [id, user.uid])
+    return stop
+  }, [id, user.uid, signal])
   useEffect(() => {
     if (!online || !fromServer || !personal?.fromServer || !trip) return
     const uid = user.uid
@@ -257,8 +260,10 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
     ])
     if (attempted.current.has(difference)) return
     attempted.current.add(difference)
-    void refreshProfileCopy(id, uid).catch(error => recordFailure('寫入', tripRef(id).path, error))
-  }, [online, fromServer, personal, trip, id, user.uid])
+    void refreshProfileCopy(id, uid, signal).catch(error => {
+      if (!signal.aborted) recordFailure('寫入', tripRef(id).path, error)
+    })
+  }, [online, fromServer, personal, trip, id, user.uid, signal])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}

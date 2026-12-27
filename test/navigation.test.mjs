@@ -28,9 +28,28 @@ async function browser(t, terminate) {
     replace(url) { calls.push(['replace', url]) },
     reload() { calls.push(['reload']) },
   }
+  const entries = []
+  let index = 0
+  function update(url, state) {
+    const next = new URL(url ?? location.href, location.href)
+    Object.assign(location, { href: next.href, pathname: next.pathname, search: next.search, hash: next.hash })
+    history.state = state
+    entries[index] = { url: next.href, state }
+  }
+  const history = {
+    state: null,
+    replaceState(state, _, url) { update(url, state) },
+    pushState(state, _, url) { entries.length = ++index; update(url, state) },
+    back() { this.go(-1) },
+    go(delta) {
+      index += delta
+      update(entries[index].url, entries[index].state)
+      listeners.get('popstate')({ state: history.state })
+    },
+  }
   const addEventListener = (type, listener) => listeners.set(type, listener)
   for (const [name, value] of Object.entries({
-    Element: FakeLink, location, document: { addEventListener }, window: { addEventListener },
+    Element: FakeLink, location, history, document: { addEventListener }, window: { addEventListener, scrollTo() {} },
   })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, name)
     Object.defineProperty(globalThis, name, { value, configurable: true })
@@ -127,13 +146,89 @@ test('document navigation only intercepts ordinary same-origin links after other
   }
   assert.equal(nav.isLeavingPage(), false)
   assert.equal(nav.click(link), true)
-  await nav.prepareToLeave()
-  assert.deepEqual(nav.calls, [['assign', 'https://app.example/settings']])
+  assert.equal(nav.currentUrl(), 'https://app.example/settings')
+  assert.equal(nav.isLeavingPage(), false)
+  assert.equal(nav.close.mock.callCount(), 0)
+  assert.deepEqual(nav.calls, [])
 })
 
-test('all app navigation goes through leavePage (SPEC CK)', async () => {
+test('app navigation publishes push, back, forward and parent replacement without closing Firestore', async t => {
+  const nav = await browser(t, async () => {})
+  const paths = []
+  nav.subscribeNavigation(() => paths.push(nav.location.pathname))
+  nav.navigate('/trips/star')
+  nav.navigate('/trips/star/settings')
+  nav.navigate('/trips/star', { back: true })
+  history.go(1)
+  nav.navigate('/', { back: true })
+  assert.deepEqual(paths, ['/trips/star', '/trips/star/settings', '/trips/star', '/trips/star/settings', '/'])
+  assert.equal(history.state.index, 2)
+  assert.equal(nav.close.mock.callCount(), 0)
+})
+
+test('a guarded browser traversal restores the original URL until confirmed', async t => {
+  const nav = await browser(t, async () => {})
+  nav.navigate('/trips/star')
+  nav.navigate('/trips/star/settings')
+  let discard
+  nav.guardNavigation(leave => { discard = leave })
+  history.go(-2)
+  assert.equal(nav.location.pathname, '/trips/star/settings')
+  assert.equal(nav.currentUrl(), nav.location.href)
+  history.back()
+  discard()
+  assert.equal(nav.location.pathname, '/trips/star')
+  assert.equal(nav.isLeavingPage(), false)
+})
+
+test('same-page fragments and map hashes do not publish a screen change', async t => {
+  const nav = await browser(t, async () => {})
+  const change = t.mock.fn()
+  nav.subscribeNavigation(change)
+  history.replaceState(history.state, '', '/#map=4/1/2')
+  nav.listeners.get('popstate')({ state: history.state })
+  assert.equal(change.mock.callCount(), 0)
+})
+
+test('an activated worker waits for the list and all operations before reloading once', async t => {
+  const nav = await browser(t, async () => {})
+  const workers = new EventTarget()
+  workers.controller = { state: 'activated' }
+  const storage = new Map()
+  const cache = { keys: async () => [{ url: 'https://app.example/index.html?__WB_REVISION__=new' }] }
+  for (const [name, value] of Object.entries({
+    navigator: { serviceWorker: workers, onLine: true },
+    sessionStorage: { getItem: key => storage.get(key), setItem: (key, version) => storage.set(key, version) },
+    caches: { keys: async () => ['workbox-precache-v2-https://app.example/'], open: async () => cache },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => original ? Object.defineProperty(globalThis, name, original) : Reflect.deleteProperty(globalThis, name))
+  }
+  window.caches = caches
+  document.querySelector = () => null
+  const core = await import('../src/navigation.ts')
+  core.initNavigation(nav.close, () => {})
+  const update = await import('../src/app-update.ts')
+  update.initAppUpdates()
+  const finishEdit = update.beginOperation()
+  const finishDownload = update.beginOperation()
+  workers.dispatchEvent(new Event('controllerchange'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(nav.close.mock.callCount(), 0)
+  update.setListVisible(true)
+  finishEdit()
+  assert.equal(nav.close.mock.callCount(), 0)
+  finishDownload()
+  await core.prepareToLeave()
+  assert.equal(nav.close.mock.callCount(), 1)
+  assert.deepEqual(nav.calls, [['replace', location.href]])
+})
+
+test('only approved files may use full-document navigation (SPEC CK and DM)', async () => {
   const root = new URL('../src/', import.meta.url)
   const violations = []
+  const allowed = new Set(['main.tsx', 'Account.tsx', 'firebase/account.ts', 'firebase/clear-cache.ts', 'app-update.ts', 'ui/lazy-screen.tsx'])
   const forbiddenMethods = new Set(['assign', 'replace', 'reload'])
   function property(node) {
     if (ts.isPropertyAccessExpression(node)) return node.name.text
@@ -144,6 +239,8 @@ test('all app navigation goes through leavePage (SPEC CK)', async () => {
     if (file === 'navigation.ts' || !/\.tsx?$/.test(file) || /(?:^|[\\/])(?:__tests__|tests?)[\\/]|\.(?:test|spec)\.tsx?$/.test(file)) continue
     const source = ts.createSourceFile(file, await readFile(new URL(file.replaceAll('\\', '/'), root), 'utf8'), ts.ScriptTarget.Latest, true)
     function visit(node) {
+      if (ts.isCallExpression(node) && ['leavePage', 'prepareToLeave'].includes(node.expression.getText(source)) &&
+          !allowed.has(file.replaceAll('\\', '/'))) violations.push(file)
       const access = ts.isCallExpression(node) ? node.expression
         : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken ? node.left : undefined
       if (access && (ts.isPropertyAccessExpression(access) || ts.isElementAccessExpression(access))) {
@@ -156,5 +253,5 @@ test('all app navigation goes through leavePage (SPEC CK)', async () => {
     }
     visit(source)
   }
-  assert.deepEqual(violations, [], '換頁請用 leavePage（SPEC 決策 CK）')
+  assert.deepEqual(violations, [], '換頁請用 navigation.ts（SPEC 決策 CK、DM）')
 })

@@ -30,12 +30,15 @@ export function authError(error: unknown) {
 }
 
 // Keep unfinished upgrades across reloads. A retry skips trips already updated.
-export async function finishMembershipUpgrade(user: User) {
+export async function finishMembershipUpgrade(user: User, signal?: AbortSignal) {
   const key = pendingMembership(user.uid)
   if (user.isAnonymous || !localStorage.getItem(key)) return
   try {
     await user.getIdToken(true)
+    signal?.throwIfAborted()
     const trips = await observeResult('讀取', 'trips', getDocsFromServer(query(collection(db, 'trips'), where('memberUids', 'array-contains', user.uid))))
+    if (auth.currentUser?.uid !== user.uid) return
+    signal?.throwIfAborted()
     const remaining = trips.docs.filter(trip => trip.get(new FieldPath('memberAuth', user.uid)) === 'code')
     await Promise.all(remaining.filter(trip => trip.get('status') === 'active')
       .map(trip => observeResult('寫入', trip.ref.path, updateDoc(trip.ref, new FieldPath('memberAuth', user.uid), 'google'))))

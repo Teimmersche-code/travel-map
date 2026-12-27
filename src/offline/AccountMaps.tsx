@@ -156,7 +156,7 @@ function HostMaps({ uid, client, regions, setRegions, online }: {
           sentAt = Date.now()
           return request
         }, signal)
-        if (!result) return
+        if (!result || signal.aborted) return
         if (result.outcome === 'uncertain' && !isSubmittedJob(result, request, { previousId, sentAt })) {
           throw new Error(mapJobMessage({ code: 'network' }))
         }

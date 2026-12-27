@@ -70,6 +70,7 @@ export function usePreparePhotos(tripId: string, uid: string, owner: boolean, on
         const collections = prepareCollections(tripId)
         await waitForServerSnapshots([ref.path, ...Object.values(collections).map(item => item.path)], withDeadline(signal))
         const places = await whileActive(getDocsFromCache(collections.places), withDeadline(signal))
+        signal.throwIfAborted()
         setData(true)
         next = places.docs.map(row => ({ id: row.id, count: 0, state: 'waiting' }))
         setRows(next)
@@ -98,6 +99,7 @@ export function usePreparePhotos(tripId: string, uid: string, owner: boolean, on
           update({ ...row, count, state: 'failed' })
         }
       }
+      signal.throwIfAborted()
       savePreparation(uid, tripId, {
         photos: summarize(true, next),
         completedAt: next.every(row => row.state === 'ready') ? Date.now() : undefined,

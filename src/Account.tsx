@@ -1,3 +1,4 @@
+import { beginOperation } from './app-update'
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { authError, googleAccount, restoreAccount, takeRedirectError } from './firebase/account'
@@ -45,11 +46,12 @@ export function AccountActions({ user, part = 'both', children, restoreError, si
   const [error, setError] = useState<string>()
   async function perform(action: () => Promise<void>) {
     setError('')
+    const finish = beginOperation()
     setBusy(true)
     try { await action() } catch (reason) {
       if (!isDatabaseClosingError(reason)) setError(authError(reason))
     }
-    finally { setBusy(false) }
+    finally { setBusy(false); finish() }
   }
   const action = user?.isAnonymous ? '改用 Google 帳號保存身分' : '使用 Google 登入'
   const canSignIn = part !== 'sign-out' && (!user || user.isAnonymous)
@@ -82,7 +84,7 @@ export function AccountProfile({ user, restoreError }: { user: User; restoreErro
   const editor = useProfileEdit(user.uid, profile, !!personal?.fromServer && (personal.data !== null || fromServer))
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
-      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
+      leading={<a className="ui-button ui-icon-button" href="/" data-back aria-label="返回我的行程"><Icon name="back" /></a>} />
     {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard><div className="profile-line"><Avatar avatar={profile.avatar} /><div className="profile-name"><strong>{profile.name}</strong>
       <div className="ui-fine-print">{user.isAnonymous ? '只存在這台裝置' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div>

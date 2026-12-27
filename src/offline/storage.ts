@@ -1,3 +1,4 @@
+import { beginOperation } from '../app-update'
 import { recordEvent } from '../firebase/diagnostics.ts'
 import type { Region } from '../model/index.ts'
 import { deletedFromHost, downloadDay, loadManifest, type Manifest } from './catalog.ts'
@@ -365,6 +366,7 @@ export async function downloadMaps(regions: readonly Region[], operationSignal: 
   const onPageHide = () => page.abort()
   const signal = AbortSignal.any([operationSignal, page.signal])
   window.addEventListener('pagehide', onPageHide)
+  const finish = beginOperation()
   const release = keepScreenAwake()
   try {
     if (!navigator.locks) throw new DownloadError(downloadFailure({ online: navigator.onLine, aborted: true }), companion)
@@ -433,6 +435,7 @@ export async function downloadMaps(regions: readonly Region[], operationSignal: 
   } finally {
     window.removeEventListener('pagehide', onPageHide)
     release()
+    finish()
   }
 }
 
