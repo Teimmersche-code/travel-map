@@ -1,3 +1,4 @@
+import { setListVisible } from '../app-update'
 import { offlineHint, useNetworkMessage, useOnline } from './online'
 import type { User } from 'firebase/auth'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -100,6 +101,11 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const [creating, setCreating] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
   const ready = !!rows
+  useLayoutEffect(() => {
+    if (!ready || creating) return
+    setListVisible(true)
+    return () => setListVisible(false)
+  }, [ready, creating])
   const restoring = useRef(false)
   useLayoutEffect(() => {
     const list = scroll.current

@@ -9,7 +9,21 @@ import { createServer, preview } from 'vite'
 const projectId = 'demo-travel-map'
 const apiKey = (await readFile('src/firebase/config.ts', 'utf8')).match(/apiKey: '([^']+)'/)[1]
 const [uid] = JSON.parse((await readFile('firestore.rules', 'utf8')).match(/function tripCreators\(\)\s*\{\s*return (\[[^\]]+\])/)[1])
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const worker = await readFile('dist/sw.js', 'utf8')
+let revision
+const server = await preview({
+  preview: { host: '127.0.0.1', port: 0 },
+  plugins: [{
+    name: 'simulate-update',
+    configurePreviewServer(server) {
+      server.middlewares.use('/sw.js', (req, res) => {
+        res.setHeader('Content-Type', 'text/javascript')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(revision ? worker.replace(/index.html",revision:"[^"]+"/, 'index.html",revision:"' + revision + '"') : worker)
+      })
+    },
+  }],
+})
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port
 const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080 } })
 const browser = await chromium.launch({
@@ -39,9 +53,9 @@ async function auth(path, body, admin = false) {
   return response.json()
 }
 
-async function device(identity, base = origin) {
+async function device(identity, base = origin, serviceWorkers = 'block') {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
   })
   await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
@@ -179,6 +193,18 @@ async function checkRoutes(page) {
   await page.goForward()
   await page.getByLabel('返回行程地圖').click()
   await settings.waitFor()
+  await page.evaluate(() => {
+    const anchor = document.createElement('a')
+    anchor.href = '/trips/star/settings#invite-traveler'
+    document.body.append(anchor)
+    anchor.click()
+    anchor.remove()
+  })
+  await page.waitForFunction(() => {
+    const invite = document.getElementById('invite-traveler')
+    return invite && invite.getBoundingClientRect().top < innerHeight
+  })
+  await page.getByLabel('返回行程地圖').click()
   await button(page, '編輯行程內容').click()
   await text(page, '星河小屋').first().click()
   await button(page, /^編輯資訊/).click()
@@ -334,6 +360,139 @@ async function checkCleanup(owner) {
   }
 }
 
+async function checkUpdates(owner) {
+  const page = await device(owner, origin, 'allow')
+  const documents = []
+  page.on('request', request => {
+    if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname)
+  })
+  await go(page, '/?diag=1')
+  await tripLink(page, 'star').waitFor()
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await tripLink(page, 'star').click()
+  await button(page, '編輯行程內容').click()
+  await text(page, '星河小屋').first().click()
+  await button(page, /^編輯資訊/).click()
+  await page.getByLabel('名稱', { exact: true }).fill('尚未儲存')
+  revision = 'pr10-simulated-update'
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }))
+    await registration.update()
+    await changed
+  })
+  await page.waitForTimeout(250)
+  assert.equal(await page.getByLabel('名稱', { exact: true }).inputValue(), '尚未儲存')
+  assert.deepEqual(documents, ['/'])
+  await page.goBack()
+  await button(page, '繼續編輯').click()
+  assert.equal(new URL(page.url()).pathname, '/trips/star')
+  await page.goBack()
+  await button(page, '放棄').click()
+  await page.waitForFunction(() => sessionStorage.getItem('travel-map:reloaded-version')?.includes('pr10-simulated-update'))
+  await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].name.endsWith('/?diag=1'))
+  await tripLink(page, 'star').waitFor()
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  await page.waitForTimeout(300)
+  assert.deepEqual(documents, ['/', '/'])
+  const events = await page.evaluate(() => JSON.parse(localStorage.getItem('travel-map:sync-diagnostics:events')))
+  assert.equal(events.filter(row => row.message.startsWith('離開頁面：關閉資料庫')).length, 1)
+  console.log('通過 7 新版啟用時保留編輯，返回列表先關閉 Firestore 並只重新載入一次')
+  await page.context().close()
+}
+
+async function checkLazyFailures(owner) {
+  for (const online of [true, false]) {
+    const page = await device(owner)
+    await page.route('**/assets/AccountStorage-*.js', route => route.abort())
+    await go(page, '/')
+    await tripLink(page, 'star').waitFor()
+    if (!online) await page.evaluate(() => {
+      Object.defineProperty(navigator, 'onLine', { value: false })
+      window.dispatchEvent(new Event('offline'))
+    })
+    await page.getByLabel('帳號設定').click()
+    if (online) {
+      await page.getByText('App 有新版本，請重新載入。').waitFor()
+      await page.unroute('**/assets/AccountStorage-*.js')
+      await button(page, '重新載入').click()
+      await page.locator('.storage-usage-row').first().waitFor()
+    } else {
+      await page.getByText('無法讀取裝置儲存資訊。').waitFor()
+      assert.equal(await button(page, '重新載入').count(), 0)
+    }
+    await page.context().close()
+  }
+  console.log('通過延遲載入失敗的線上與離線提示')
+}
+
+async function checkRedirects() {
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const page = await context.newPage()
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin === origin) return route.continue()
+    if (url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) {
+      if (url.pathname === '/emulator/auth/handler') return route.fulfill({ body: 'Fixture' })
+      return route.continue()
+    }
+    if (url.hostname === 'travel-map-ba5ce.firebaseapp.com' && url.pathname === '/fixture') return route.fulfill({ body: 'Fixture' })
+    if (url.hostname === 'travel-map-ba5ce.firebaseapp.com' && url.pathname !== '/sw.js') {
+      const path = url.pathname.startsWith('/assets/') ? url.pathname : '/index.html'
+      return route.fulfill({ response: await context.request.get(origin + path) })
+    }
+    if (url.hostname === 'travel-map-ba5ce.web.app' && route.request().isNavigationRequest()) {
+      return route.fulfill({ body: 'Fixture' })
+    }
+    return route.abort()
+  })
+  try {
+    await go(page, '/?diag=1')
+    await button(page, '使用 Google 登入').click()
+    await page.waitForURL(/\/emulator\/auth\/handler/)
+    await go(page, '/')
+    const events = await page.evaluate(() => JSON.parse(localStorage.getItem('travel-map:sync-diagnostics:events')))
+    assert.ok(events.some(row => /^離開頁面：關閉資料庫（\d+ ms）$/.test(row.message)))
+    const suffix = '/trips/star/settings?diag=1#invite-traveler'
+    await page.goto('https://travel-map-ba5ce.firebaseapp.com' + suffix)
+    await page.waitForURL('https://travel-map-ba5ce.web.app' + suffix)
+    await page.goto('https://travel-map-ba5ce.firebaseapp.com/fixture', { waitUntil: 'commit' })
+    const old = await page.evaluate(() => JSON.parse(localStorage.getItem('travel-map:sync-diagnostics:events')))
+    assert.ok(old.some(row => /^離開頁面：關閉資料庫（\d+ ms）$/.test(row.message)))
+    console.log('通過 Google 模擬器轉址及舊網址轉址前關閉 Firestore')
+  } finally {
+    await context.close()
+  }
+}
+
+async function checkFullLoads(owner) {
+  const page = await device(owner)
+  await go(page, '/settings?diag=1')
+  await page.locator('.storage-usage-row').first().waitFor()
+  const checkClose = async () => {
+    const events = await page.evaluate(() => JSON.parse(localStorage.getItem('travel-map:sync-diagnostics:events')))
+    assert.ok(events.some(row => /^離開頁面：關閉資料庫（\d+ ms）$/.test(row.message)))
+  }
+  const time = await page.evaluate(() => performance.timeOrigin)
+  await page.getByRole('switch').click()
+  await page.waitForURL('**/settings?diag=0')
+  await page.locator('.storage-usage-row').first().waitFor()
+  assert.notEqual(await page.evaluate(() => performance.timeOrigin), time)
+  await page.getByRole('switch').click()
+  await page.waitForURL('**/settings?diag=1')
+  await page.locator('.storage-usage-row').first().waitFor()
+  await page.getByLabel('返回我的行程').click()
+  await tripLink(page, 'star').click()
+  await text(page, '星河小屋').first().waitFor()
+  await page.getByLabel('返回我的行程').click()
+  await page.getByLabel('帳號設定').click()
+  await button(page, /^清除離線行程資料/).click()
+  await page.getByText(/^已清除。/).waitFor()
+  await checkClose()
+  console.log('通過同步診斷與清除離線行程資料的整頁載入')
+  await page.context().close()
+}
+
 async function checkDeletion(page) {
   await tripLink(page, 'moon').click()
   await page.locator('.trip-title-link').click()
@@ -358,12 +517,14 @@ try {
   await seed()
   const page = await device(owner)
   await go(page, '/')
-  if (!process.argv.includes('--cleanup')) {
-    await measure(page)
-    await checkRoutes(page)
-  }
+  await measure(page)
+  await checkRoutes(page)
   await checkCleanup(owner)
-  if (!process.argv.includes('--cleanup')) await checkDeletion(page)
+  await checkDeletion(page)
+  await checkUpdates(owner)
+  await checkLazyFailures(owner)
+  await checkFullLoads(owner)
+  await checkRedirects()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

@@ -11,8 +11,9 @@
 ### 1. 換頁後資料庫打不開，要重開機
 - **現象**：iPad 主畫面 App 整頁跳轉後，下一頁讀不到資料。
 - **原因**：離開前沒關 Firestore，iPadOS 沒有釋放本機資料庫（推測）。
-- **做法**：程式跳轉一律用 `leavePage`，Google 轉址前用 `prepareToLeave`。`test/navigation.test.mjs` 會掃描。
-- **依據**：CK、SPEC §8。「改成 App 內換畫面」當時評估過，因改動大未採用。
+- **做法**：App 內用 `navigate` 或一般連結切換畫面。整頁載入用 `leavePage`，Google 轉址前用 `prepareToLeave`。`test/navigation.test.mjs` 會掃描。
+- **依據**：CK、DM、SPEC §8。
+- **新版接手時的時序**：Service Worker 的 `controllerchange` 可能早於 Workbox 清除舊首頁。等新版進入 `activated` 再讀快取版本，避免記下舊版本。
 
 ### 2. 主畫面 App 收不到 Google 登入結果
 - **現象**：登入完又回到登入畫面。

@@ -24,7 +24,8 @@ iPhone / iPad 主畫面 App、電腦瀏覽器（React PWA，單一網站）
 | 位置 | 責任 |
 |---|---|
 | `src/main.tsx` | 入口。依網址決定畫面，啟動換頁保護與字級 |
-| `src/navigation.ts` | 所有整頁跳轉的唯一出口（先關資料庫再離開） |
+| `src/navigation.ts` | 處理 App 內換頁、返回、未儲存詢問與整頁載入 |
+| `src/app-update.ts`、`src/ui/lazy-screen.tsx` | 偵測新版、等候操作結束、提示重新載入 |
 | `src/model/index.ts` | 全部資料的 TypeScript 型別 |
 | `src/firebase/` | 連線設定、登入、App Check、監聽與重連、寫入失敗提示、連帶刪除、用量估計、診斷 |
 | `src/trips/` | 行程列表、主畫面、設定、邀請、成員資料、匯出匯入 |
@@ -44,7 +45,9 @@ iPhone / iPad 主畫面 App、電腦瀏覽器（React PWA，單一網站）
 
 ### 網址
 
-沒有路由套件，由 `main.tsx` 判斷 `location.pathname`。每次換頁都是整頁重新載入。
+沒有路由套件。`main.tsx` 訂閱 `navigation.ts` 的網址，依路徑切換畫面。App 內連結與 `navigate` 更新瀏覽器歷史紀錄，保留 Firestore。返回按鈕在上一筆就是上層時回上一頁，其他情況取代目前這筆。瀏覽器上一頁、下一頁和滑回手勢都走 `popstate`。有未儲存的內容時，先回復原網址，確認放棄才繼續。
+
+行程依 ID 和帳號重建。離開時解除監聽、取消查詢、停止下載、移除地圖並釋放照片網址。Firestore 已排隊的寫入照常送出。列表記住捲動位置，回來時等資料顯示後還原。
 
 | 網址 | 畫面 |
 |---|---|
@@ -53,9 +56,15 @@ iPhone / iPad 主畫面 App、電腦瀏覽器（React PWA，單一網站）
 | `/trips/<行程 ID>/settings` | 行程設定、準備離線 |
 | `/settings` | 帳號設定、這台裝置上的地圖 |
 | `/join/<行程 ID>/<邀請碼>` | 加入行程 |
-| `/map` | 只有底圖 |
+| `/map`、`/#map=…` | 只有底圖，MapLibre 更新位置時維持同一畫面 |
 
 `firebase.json` 把 `__`、`tiles`、`basemap`、`assets` 以外的路徑都轉到 `index.html`。
+
+### 換上新版
+
+Service Worker 沿用 `autoUpdate`。新版接手後，`app-update.ts` 讀取 Workbox 預先快取的首頁版本。回到前景或恢復網路時也會檢查。等行程列表已顯示、沒有未儲存內容、操作或下載時，記錄這個分頁已載入的版本，再呼叫 `leavePage`。同一版本只自動重新載入一次。
+
+延遲載入的檔案失敗時，線上顯示重新載入按鈕，離線顯示該畫面的失敗提示。換上新版、Google 登入轉址、清除離線行程資料、同步診斷切換與舊網址轉址都先關閉 Firestore，最多等 3 秒。
 
 ## 3. 資料流
 
@@ -169,7 +178,7 @@ firebase deploy --only hosting:travel-map-ba5ce --project travel-map-ba5ce
 ```
 
 6. 讀回 Rules 內容與 Hosting 版本，核對首頁、入口程式與 `sw.js`。
-7. 關閉 App 再打開，確認是新版。
+7. 連網回到行程列表，等操作與下載結束，確認 App 自動重新載入新版。
 
 - 索引設定有改時，另外部署 `firestore:indexes`。
 - 地圖網站由私人 repo 部署，不從這裡部署（SPEC §9.1）。

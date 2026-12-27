@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
+import { beginOperation } from '../app-update'
 import { confirmExit, guardNavigation } from '../navigation'
 import { BottomSheet, CardAction, GroupCard } from './controls'
 import { hasFormChanges } from './form-changes'
@@ -16,7 +17,10 @@ export function useFormDismiss(values: unknown, defaultValues?: unknown) {
   }
 
   useLayoutEffect(() => {
-    if (changed) return guardNavigation(leave => setExit(() => leave))
+    if (!changed) return
+    const release = guardNavigation(leave => setExit(() => leave))
+    const finish = beginOperation()
+    return () => { release(); finish() }
   }, [changed])
 
   const keepEditing = () => setExit(undefined)

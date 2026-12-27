@@ -190,10 +190,45 @@ test('same-page fragments and map hashes do not publish a screen change', async 
   assert.equal(change.mock.callCount(), 0)
 })
 
+test('an activated worker waits for the list and all operations before reloading once', async t => {
+  const nav = await browser(t, async () => {})
+  const workers = new EventTarget()
+  workers.controller = { state: 'activated' }
+  const storage = new Map()
+  const cache = { keys: async () => [{ url: 'https://app.example/index.html?__WB_REVISION__=new' }] }
+  for (const [name, value] of Object.entries({
+    navigator: { serviceWorker: workers, onLine: true },
+    sessionStorage: { getItem: key => storage.get(key), setItem: (key, version) => storage.set(key, version) },
+    caches: { keys: async () => ['workbox-precache-v2-https://app.example/'], open: async () => cache },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => original ? Object.defineProperty(globalThis, name, original) : Reflect.deleteProperty(globalThis, name))
+  }
+  window.caches = caches
+  document.querySelector = () => null
+  const core = await import('../src/navigation.ts')
+  core.initNavigation(nav.close, () => {})
+  const update = await import('../src/app-update.ts')
+  update.initAppUpdates()
+  const finishEdit = update.beginOperation()
+  const finishDownload = update.beginOperation()
+  workers.dispatchEvent(new Event('controllerchange'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(nav.close.mock.callCount(), 0)
+  update.setListVisible(true)
+  finishEdit()
+  assert.equal(nav.close.mock.callCount(), 0)
+  finishDownload()
+  await core.prepareToLeave()
+  assert.equal(nav.close.mock.callCount(), 1)
+  assert.deepEqual(nav.calls, [['replace', location.href]])
+})
+
 test('only approved files may use full-document navigation (SPEC CK and DM)', async () => {
   const root = new URL('../src/', import.meta.url)
   const violations = []
-  const allowed = new Set(['main.tsx', 'Account.tsx', 'firebase/account.ts', 'firebase/clear-cache.ts', 'app-update.ts'])
+  const allowed = new Set(['main.tsx', 'Account.tsx', 'firebase/account.ts', 'firebase/clear-cache.ts', 'app-update.ts', 'ui/lazy-screen.tsx'])
   const forbiddenMethods = new Set(['assign', 'replace', 'reload'])
   function property(node) {
     if (ts.isPropertyAccessExpression(node)) return node.name.text

@@ -1,5 +1,6 @@
+import { lazyScreen } from '../ui/lazy-screen'
 import { listStored, readBlob, watchArchives } from '../offline/storage'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { useFormExit } from '../ui/form-dismiss'
 import { formatDateRange } from '../ui/date-label'
 import { flushSync } from 'react-dom'
@@ -41,10 +42,10 @@ async function loadPicker() {
   loadedPicker = LocationPicker
   return { default: LocationPicker }
 }
-const LazyLocationPicker = lazy(loadPicker)
-const TripMarkers = lazy(() => import('../map/TripMarkers').then(module => ({ default: module.TripMarkers })))
-const TripRoutes = lazy(() => import('../map/TripRoutes').then(module => ({ default: module.TripRoutes })))
-const RouteSketch = lazy(() => import('../legs/RouteSketch').then(module => ({ default: module.RouteSketch })))
+const LazyLocationPicker = lazyScreen(loadPicker, '地點搜尋服務暫時無法使用。')
+const TripMarkers = lazyScreen(async () => ({ default: (await import('../map/TripMarkers')).TripMarkers }))
+const TripRoutes = lazyScreen(async () => ({ default: (await import('../map/TripRoutes')).TripRoutes }))
+const RouteSketch = lazyScreen(async () => ({ default: (await import('../legs/RouteSketch')).RouteSketch }))
 
 function EditingDate({ date }: { date: string }) {
   const line = useRef<HTMLSpanElement>(null)

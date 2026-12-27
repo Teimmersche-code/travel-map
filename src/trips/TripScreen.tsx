@@ -1,3 +1,4 @@
+import { lazyScreen } from '../ui/lazy-screen'
 import { offlineHint, useOnline } from './online'
 import { observeResult } from '../firebase/operations'
 import { ensureAppCheck, receivedServerSnapshot } from '../firebase/client'
@@ -5,7 +6,7 @@ import { finishMembershipUpgrade } from '../firebase/account'
 import { watchQuery, watchSnapshots } from '../firebase/subscriptions'
 import type { User } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDocsFromServer, onSnapshot, query, where, type DocumentSnapshot, type Timestamp } from 'firebase/firestore'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { AccountActions, AccountFooter } from '../Account'
 import type { Invite } from '../model'
 import { createInvite, deleteTrip, editTrip, readTrip, recordVisit, refreshProfileCopy, removeMember, setTripArchived, tripRef, trips, type TripEntry } from './data'
@@ -27,9 +28,9 @@ import { tripAvatars } from './portraits'
 import { PrepareOfflineEntry } from '../offline/PrepareOfflineEntry'
 import { removePreparation } from '../offline/preparation-record'
 
-export const TravelMap = lazy(() => import('../map/TravelMap'))
-const PhotoArchiveSettings = lazy(() => import('../photos/PhotoArchiveSettings'))
-const PrepareOffline = lazy(() => import('../offline/PrepareOffline'))
+export const TravelMap = lazyScreen(() => import('../map/TravelMap'))
+const PhotoArchiveSettings = lazyScreen(() => import('../photos/PhotoArchiveSettings'))
+const PrepareOffline = lazyScreen(() => import('../offline/PrepareOffline'), '無法確認行程資料，請確認網路後重試。')
 
 function lastSeen(time: Timestamp) {
   const days = Math.max(0, Math.floor((Date.now() - time.toMillis()) / 86400000))

@@ -1,7 +1,9 @@
+import { ReloadNotice, lazyScreen } from './ui/lazy-screen'
+import { initAppUpdates } from './app-update'
 import { isAppleMobile, isStandalone } from './trips/invite'
 import { terminate } from 'firebase/firestore'
 import { WriteNotices } from './firebase/WriteNotices'
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { Suspense, useState, useSyncExternalStore } from 'react'
 import type { User } from 'firebase/auth'
 import { createRoot } from 'react-dom/client'
 import { AccountActions, AccountFooter, AccountProfile, useAccount } from './Account'
@@ -20,7 +22,7 @@ import './app.css'
 import './trips/workspace.css'
 import './trips/settings.css'
 
-const AccountStorage = lazy(() => import('./AccountStorage'))
+const AccountStorage = lazyScreen(() => import('./AccountStorage'), '無法讀取裝置儲存資訊。')
 function AccountSettings({ user, restoreError }: { user: User; restoreError?: string }) {
   const [maps, setMaps] = useState(false)
   if (maps) return <AccountMaps user={user} close={() => setMaps(false)} />
@@ -39,6 +41,7 @@ function App() {
   const tripWorkspace = /^\/trips\/[\w-]{1,128}\/?$/.test(url.pathname)
   const stalled = useSyncExternalStore(databaseStartup.subscribe, databaseStartup.getStalled)
   return <>
+    <ReloadNotice />
     {stalled && <div className="database-warning"><WarningLine>本機資料庫沒有回應，請關閉 App 並將裝置重新開機後再打開。</WarningLine></div>}
     <Content account={account} url={url} />
     {user && !tripWorkspace && <WriteNotices uid={user.uid} />}
@@ -69,6 +72,7 @@ initNavigation(() => terminate(db), recordEvent)
 if (location.origin === 'https://travel-map-ba5ce.firebaseapp.com') {
   void leavePage('https://travel-map-ba5ce.web.app' + location.pathname + location.search + location.hash, { replace: true })
 } else {
+  initAppUpdates()
   initFontSize()
   if (isStandalone()) document.documentElement.dataset.standalone = ''
   void navigator.storage?.persist?.().catch(() => {})

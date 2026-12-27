@@ -1,3 +1,4 @@
+import { beginOperation } from './app-update'
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { authError, googleAccount, restoreAccount, takeRedirectError } from './firebase/account'
@@ -45,11 +46,12 @@ export function AccountActions({ user, part = 'both', children, restoreError, si
   const [error, setError] = useState<string>()
   async function perform(action: () => Promise<void>) {
     setError('')
+    const finish = beginOperation()
     setBusy(true)
     try { await action() } catch (reason) {
       if (!isDatabaseClosingError(reason)) setError(authError(reason))
     }
-    finally { setBusy(false) }
+    finally { setBusy(false); finish() }
   }
   const action = user?.isAnonymous ? '改用 Google 帳號保存身分' : '使用 Google 登入'
   const canSignIn = part !== 'sign-out' && (!user || user.isAnonymous)
