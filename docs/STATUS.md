@@ -843,6 +843,10 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 部署完成（2026-12-27 11:38:16，臺北時間，Codex，[PR #19](https://github.com/Teimmersche-code/travel-map/pull/19)）**。經擁有者核准，從 `claude/project-thread-8lkl5u` 的 `26b0313`（程式 `0b77384`）只發布 [App 網站](https://travel-map-ba5ce.web.app/)。工作目錄乾淨，`npm run build` 通過，`dist/` 無 `tiles/` 或 `.pmtiles`。
+  - 讀回 `travel-map-ba5ce` 正式 Hosting 版本，部署前為 `8086b6a8fb22aad8`，部署後為 `2b1f067f20f521fb`。Rules 規則集仍為 `99162db6-8ee8-46c5-8e9f-26c414ce9b6d`。未部署 Rules、Worker 或離線地圖網站，未合併。
+  - 正式首頁、`/assets/index-BvAx3RlG.js` 與 `/sw.js` 均回 HTTP 200，逐檔與本機建置位元組完全相同。首頁 954 bytes，SHA-256 為 `33af5db53c4ac762aeefedbd5f646976be606eab4d83b87b3027c83d704aa674`。待 iPhone 與 iPad 實機驗收。
+
 - **PR 10 修正 1 完成（2026-12-27，Codex，[PR #19](https://github.com/Teimmersche-code/travel-map/pull/19)）**。已將 `0b77384` 推送至 `claude/project-thread-8lkl5u`，更新 PR 說明。依 SPEC v10.1 §8 決策 DM，匯入確認、等待重試或刪除時延後新版自動載入。成功後若列出「已移到候選的地點」，等離開行程列表才解除等待。延遲載入失敗時保留紀錄，恢復網路後顯示重新載入提示與按鈕。
   - `npm run build`、`npm test` 220／220、`scripts/pr10-checks.mjs` 原有 7 項及新增 3 項均通過。以 Edge 與本機模擬器確認匯入面板取消後只重新載入一次，行程建立後地點寫入被拒時可繼續匯入，候選清單保留至離開列表。離線載入失敗後恢復網路，按「重新載入」可正常顯示帳號設定的儲存資訊。待 Claude 複查，未合併、未部署。
 
