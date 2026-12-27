@@ -1,14 +1,17 @@
-export function pendingAction<T>(onWait: (target: T | undefined) => void) {
+export function pendingAction<T>(onWait: (target: T | undefined) => void, signal?: AbortSignal) {
   let busy = false
   return async (operation: () => Promise<void>, target?: T) => {
     if (busy) return
     busy = true
     const timer = target === undefined ? undefined : setTimeout(() => onWait(target), 15_000)
+    const cancel = () => clearTimeout(timer)
+    signal?.addEventListener('abort', cancel, { once: true })
     try {
       await operation()
     } finally {
-      clearTimeout(timer)
-      onWait(undefined)
+      signal?.removeEventListener('abort', cancel)
+      cancel()
+      if (!signal?.aborted) onWait(undefined)
       busy = false
     }
   }

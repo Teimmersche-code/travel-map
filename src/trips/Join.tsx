@@ -23,6 +23,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
   const [edited, setEdited] = useState<string>()
   const [message, setMessage] = useNetworkMessage()
   const generation = useRef(0)
+  useEffect(() => () => { generation.current++ }, [])
   const value = edited ?? prefill
   const dismiss = useFormDismiss(open ? value : prefill, prefill)
   const invite = parseInvitation(value)
@@ -90,27 +91,32 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
   const [copied, setCopied] = useState('')
   const [joined, setJoined] = useState(false)
   const action = useAction()
-  const dismiss = useFormDismiss(editedName === undefined ? '' : name, editedName === undefined ? '' : profile?.name.slice(0, 60) ?? '')
   const membership = inviteMembership({
     signedIn: !!uid, fromServer, listed: rows?.some(row => row.id === invitation.tripId) ?? false,
     offline: !online, timedOut: !!uid && timedOutUid === uid, submitting: action.busy,
   })
+  const defaultName = profile?.name.slice(0, 60) ?? ''
+  const dismiss = useFormDismiss(joined || personal?.data || membership === 'member' ? defaultName : name, defaultName)
   const google = !!user && !user.isAnonymous
   const value = inviteText(invitation)
   async function accept() {
     if (!navigator.onLine) { action.setError(offlineHint); return }
     if (!confirmed || !name.trim() || (!google && !standalone)) return
     const current = auth.currentUser ?? (await signInAnonymously(auth)).user
+    action.signal.throwIfAborted()
     const saved = (await optionalServerDocument(profileRef(current.uid))).data()
+    action.signal.throwIfAborted()
+    if (auth.currentUser?.uid !== current.uid) return
     try {
       await joinTrip(invitation.tripId, invitation.code, current, {
         name: saved?.name ?? name.trim(),
         avatar: saved ? chosenPortrait(saved.avatar)?.code : profile?.chosen,
       }, !saved)
     } catch (reason) {
-      if (isDatabaseClosingError(reason)) return
+      if (action.signal.aborted || isDatabaseClosingError(reason)) return
       // A retried submission may already have reached Firestore.
       const existing = await observeResult('讀取', tripRef(invitation.tripId).path, getDocFromServer(tripRef(invitation.tripId))).catch(() => null)
+      if (action.signal.aborted) return
       if (!existing?.data()?.memberUids.includes(current.uid)) {
         if (reason && typeof reason === 'object' && 'code' in reason && reason.code === 'permission-denied') {
           action.setError('這個邀請已被使用或已失效，請向擁有者索取新的邀請連結')
@@ -119,7 +125,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
         throw reason
       }
     }
-    setJoined(true)
+    if (!action.signal.aborted) setJoined(true)
   }
   if (joined) return <><h1>已加入行程</h1>
     {apple && !standalone && <p>{install}在主畫面 App 登入同一個 Google 帳號即可開啟行程。</p>}

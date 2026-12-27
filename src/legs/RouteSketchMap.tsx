@@ -73,6 +73,7 @@ export function RouteSketchMap({ map, from, to, turns, complete, walking, editab
     return () => {
       map.off('style.load', onLoad)
       map.off('idle', onLoad)
+      if (!map.getContainer().isConnected) return
       if (doubleClickZoom) map.doubleClickZoom.enable()
       if (map.getStyle()) {
         if (map.getLayer(tailId)) map.removeLayer(tailId)

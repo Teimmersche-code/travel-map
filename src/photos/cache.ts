@@ -40,6 +40,7 @@ export async function synchronizePhotos(collection: CollectionReference, {
   signal?.throwIfAborted()
 
   const incoming = await getDocsFromServer(plan.kind === 'delta' ? newerPhotos(collection, plan.since) : collection)
+  signal?.throwIfAborted()
   const incomingVersions = incoming.docs.map(photoVersion)
   received?.(incomingVersions.filter(doc => !doc.pending).length)
   signal?.throwIfAborted()
@@ -54,6 +55,7 @@ export async function synchronizePhotos(collection: CollectionReference, {
 
   const full = plan.kind === 'delta' || needsFullPhotoRefresh([], incomingVersions, count)
     ? await getDocsFromServer(collection) : incoming
+  signal?.throwIfAborted()
   const fullVersions = full.docs.map(photoVersion)
   if (full !== incoming) received?.(fullVersions.filter(doc => !doc.pending).length)
   const visibleIds = new Set(full.docs.map(doc => doc.id))
@@ -62,6 +64,7 @@ export async function synchronizePhotos(collection: CollectionReference, {
   // Read only the missing cached IDs by reference to cache Firestore's deletion markers.
   await Promise.all(cached.docs.filter(doc => !visibleIds.has(doc.id)).map(async doc => {
     const current = await getDocFromServer(doc.ref)
+    signal?.throwIfAborted()
     if (current.exists() && !current.metadata.hasPendingWrites) received?.(1)
   }))
   signal?.throwIfAborted()

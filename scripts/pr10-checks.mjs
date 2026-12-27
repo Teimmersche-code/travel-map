@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { Bytes, doc, getDocFromServer, Timestamp, writeBatch } from 'firebase/firestore'
 import { chromium } from 'playwright-core'
-import { preview } from 'vite'
+import { createServer, preview } from 'vite'
 
 // After npm run build, run with firebase emulators:exec --only auth,firestore --project demo-travel-map "node scripts/pr10-checks.mjs"
 const projectId = 'demo-travel-map'
@@ -39,7 +39,7 @@ async function auth(path, body, admin = false) {
   return response.json()
 }
 
-async function device(identity) {
+async function device(identity, base = origin) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
@@ -47,8 +47,8 @@ async function device(identity) {
   await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
-    if (url.origin === origin && url.pathname === '/fixture') return route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' })
-    if (url.origin === origin || url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) return route.continue()
+    if (url.origin === base && url.pathname === '/fixture') return route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' })
+    if (url.origin === base || url.hostname === '127.0.0.1' && ['8080', '9099'].includes(url.port)) return route.continue()
     const headers = { 'access-control-allow-origin': '*' }
     if (url.pathname === '/manifest.json') return route.fulfill({ headers, json: [] })
     if (url.pathname === '/maps/job') {
@@ -72,7 +72,7 @@ async function device(identity) {
   page.setDefaultTimeout(15_000)
   page.on('pageerror', error => errors.push(error.message))
   page.on('dialog', dialog => dialog.accept())
-  await go(page, '/fixture')
+  await page.goto(base + '/fixture')
   await page.evaluate(async ({ identity, apiKey, rawId }) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('firebaseLocalStorageDb', 1)
@@ -235,6 +235,105 @@ async function checkRoutes(page) {
   console.log('通過 1、4 站內換頁、上一頁與下一頁、返回、捲動、未儲存詢問')
 }
 
+async function checkCleanup(owner) {
+  // Use the unbundled SDK to inspect the live listener registry. The production
+  // bundle minifies these private field names. Timing uses preview in both runs.
+  const dev = await createServer({ server: { host: '127.0.0.1', port: 5174, hmr: false } })
+  await dev.listen()
+  const base = 'http://127.0.0.1:' + dev.httpServer.address().port
+  const page = await device(owner, base)
+  try {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext
+      window.contexts = new Set()
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        const context = original.apply(this, args)
+        if (context?.isContextLost && this.classList.contains('maplibregl-canvas')) window.contexts.add(context)
+        return context
+      }
+    })
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 })
+    const counts = async () => page.evaluate(async () => {
+      const { db } = await import('/src/firebase/client.ts')
+      const queries = db._firestoreClient._onlineComponents.eventManager.queries
+      let listeners = 0
+      queries.forEach((_, info) => { listeners += info.bu.length })
+      return {
+        listeners, maps: document.querySelectorAll('.maplibregl-map').length,
+        canvases: document.querySelectorAll('canvas.maplibregl-canvas').length,
+        webgl: [...window.contexts].filter(context => !context.isContextLost()).length,
+        photos: document.querySelectorAll('.photo-strip img').length,
+      }
+    })
+    let baseline
+    for (let i = 0; i < 20; i++) {
+      const id = trips[i % 2]
+      const label = labels[id]
+      const other = labels[trips[1 - i % 2]]
+      await tripLink(page, id).click()
+      await page.locator('.trip-workspace').waitFor()
+      await page.locator('.maplibregl-canvas').waitFor()
+      await text(page, label + '河小屋').first().click()
+      await page.getByLabel('開啟照片 1：' + label + '河照片').waitFor()
+      await page.locator('.photo-strip img').waitFor()
+      assert.match(await page.locator('.trip-heading').innerText(), new RegExp(label + '河行程'))
+      assert.doesNotMatch(await page.locator('.trip-workspace').innerText(), new RegExp(other + '河'))
+      assert.equal(await page.getByLabel('開啟照片 1：' + other + '河照片').count(), 0)
+      const active = await counts()
+      assert.equal(active.maps, 1)
+      assert.equal(active.webgl, 1)
+      assert.equal(active.canvases, 1)
+      assert.equal(active.photos, 1)
+      await page.getByLabel('返回我的行程').click()
+      await tripLink(page, id).waitFor()
+      const deadline = Date.now() + 5000
+      let after
+      do {
+        after = await counts()
+        if (!after.maps && !after.canvases && !after.webgl && !after.photos && after.listeners === 2) break
+        await page.waitForTimeout(50)
+      } while (Date.now() < deadline)
+      assert.deepEqual(after, { listeners: 2, maps: 0, canvases: 0, webgl: 0, photos: 0 })
+      baseline ??= after
+      assert.deepEqual(after, baseline)
+      await page.evaluate(() => window.contexts.clear())
+    }
+    console.log('通過 2、3 交替進出 20 次，離開後', baseline)
+    await page.context().setOffline(true)
+    await page.waitForFunction(() => !navigator.onLine)
+    for (const id of trips) {
+      await tripLink(page, id).click()
+      await text(page, labels[id] + '河小屋').first().click()
+      await page.getByLabel('開啟照片 1：' + labels[id] + '河照片').waitFor()
+      if (id === 'moon') {
+        await button(page, '編輯行程內容').click()
+        await button(page, /^編輯資訊/).click()
+        await page.getByLabel('名稱', { exact: true }).fill('月河離線小屋')
+        await button(page, '儲存').click()
+      }
+      await page.getByLabel('返回我的行程').click()
+      await tripLink(page, 'star').waitFor()
+    }
+    assert.equal((await read('trips/moon/places/one')).name, '月河小屋')
+    await page.context().setOffline(false)
+    const deadline = Date.now() + 15000
+    while ((await read('trips/moon/places/one')).name !== '月河離線小屋') {
+      assert.ok(Date.now() < deadline, '離線修改未送出')
+      await page.waitForTimeout(300)
+    }
+    assert.equal((await read('trips/star/places/one')).name, '星河小屋')
+    console.log('通過 5 離線讀取兩個行程與照片，離開後重新連線送出修改')
+    await page.getByLabel('帳號設定').evaluate(link => link.click())
+    await button(page, '登出').click()
+    await button(page, '使用 Google 登入').waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(), /星河|月河|虛構旅人/)
+    console.log('通過登出後清除畫面')
+  } finally {
+    await page.context().close()
+    await dev.close()
+  }
+}
+
 async function checkDeletion(page) {
   await tripLink(page, 'moon').click()
   await page.locator('.trip-title-link').click()
@@ -259,9 +358,12 @@ try {
   await seed()
   const page = await device(owner)
   await go(page, '/')
-  await measure(page)
-  await checkRoutes(page)
-  await checkDeletion(page)
+  if (!process.argv.includes('--cleanup')) {
+    await measure(page)
+    await checkRoutes(page)
+  }
+  await checkCleanup(owner)
+  if (!process.argv.includes('--cleanup')) await checkDeletion(page)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

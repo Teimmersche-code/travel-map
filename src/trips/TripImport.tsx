@@ -37,15 +37,20 @@ export function TripImport({ user, online, profile, children }: {
     setNotice('')
     setProgress({ value: 0, total: 0 })
     try {
-      await next.resume(name.trim(), (value, total) => setProgress({ value, total }))
-      setCompleted(true)
-    } finally { setProgress(undefined) }
+      await next.resume(name.trim(), (value, total) => {
+        action.signal.throwIfAborted()
+        setProgress({ value, total })
+      })
+      if (!action.signal.aborted) setCompleted(true)
+    } finally { if (!action.signal.aborted) setProgress(undefined) }
   }
   function start(file: File) {
     void action.run(async () => {
       setNotice('')
       const { prepareTripImport } = await import('./trip-transfer')
+      action.signal.throwIfAborted()
       const next = await prepareTripImport(user, file, profile)
+      if (action.signal.aborted) return
       setJob(next)
       setName(defaultImportName(next.summary.name))
       setCompleted(false)
@@ -62,10 +67,11 @@ export function TripImport({ user, online, profile, children }: {
     void action.run(async () => {
       setDeleted(0)
       try {
-        await deleteTrip(next.ref.id, setDeleted)
+        await deleteTrip(next.ref.id, count => { if (!action.signal.aborted) setDeleted(count) })
+        if (action.signal.aborted) return
         setJob(undefined)
         setNotice('已刪除未完成的行程。')
-      } finally { setDeleted(undefined) }
+      } finally { if (!action.signal.aborted) setDeleted(undefined) }
     }, error => '刪除未完成。' + reason(error), 'delete')
   }
 

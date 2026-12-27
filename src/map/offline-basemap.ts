@@ -106,6 +106,7 @@ export function monitorBasemap(map: TravelMap) {
   const stop = watchArchives(changed)
   return () => {
     mounted = false
+    archives = undefined
     clearTimeout(timer); checking?.abort(); stop()
     map.off('style.load', sync); map.off('error', sourceError); map.off('sourcedata', success)
     window.removeEventListener('offline', offline); window.removeEventListener('online', online)

@@ -110,11 +110,12 @@ export async function saveMemberProfile(uid: string, name: string, chosen?: stri
   await observeResult('寫入', trips.path, batch.commit())
 }
 
-export async function refreshProfileCopy(id: string, uid: string) {
+export async function refreshProfileCopy(id: string, uid: string, signal?: AbortSignal) {
   const ref = tripRef(id)
   await runTransaction(db, async transaction => {
     const profile = await transaction.get(profileRef(uid))
     const trip = await transaction.get(ref)
+    signal?.throwIfAborted()
     const changes = profileCopyChanges(uid, trip.data() as Trip | undefined, profile.data() as PersonalProfile | undefined)
     if (!changes) return
     const fields = []
@@ -125,12 +126,13 @@ export async function refreshProfileCopy(id: string, uid: string) {
 }
 
 const day = 86400000
-export async function recordVisit(trip: TripEntry, uid: string) {
+export async function recordVisit(trip: TripEntry, uid: string, signal?: AbortSignal) {
   if (trip.status !== 'active' || !navigator.onLine || Date.now() - trip.memberLastSeen[uid].toMillis() <= day) return
   // Transactions require a live server and retry against a fresh read on concurrent visits.
   const ref = tripRef(trip.id)
   await observeResult('寫入', ref.path, runTransaction(db, async transaction => {
     const current = await transaction.get(ref)
+    signal?.throwIfAborted()
     const seen = current.get(new FieldPath('memberLastSeen', uid)) as Timestamp | undefined
     if (navigator.onLine && current.get('status') === 'active' && seen && Date.now() - seen.toMillis() > day) {
       transaction.update(ref, new FieldPath('memberLastSeen', uid), serverTimestamp())

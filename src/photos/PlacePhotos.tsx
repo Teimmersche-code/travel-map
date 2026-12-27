@@ -139,14 +139,15 @@ export function PlacePhotos({ tripId, placeId, place, editable, online, owner, p
       for (const file of files) {
         setProgress(`處理照片 ${processed.length + 1}/${files.length}…`)
         processed.push(await processPhoto(file))
+        if (uploadAction.signal.aborted) return
       }
       setProgress(`上傳 ${processed.length} 張照片…`)
-      await uploadAction.run(() => addPhotos(ref, processed, place, owner), error => error instanceof Error && !('code' in error)
+      await uploadAction.run(() => addPhotos(ref, processed, place, owner, uploadAction.signal), error => error instanceof Error && !('code' in error)
         ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。', 'submit')
     } catch (error) {
-      showFailure(error, error instanceof Error && !('code' in error) ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。')
+      if (!uploadAction.signal.aborted) showFailure(error, error instanceof Error && !('code' in error) ? error.message : '無法上傳照片，請確認網路與剩餘張數後重試。')
     } finally {
-      setProgress('')
+      if (!uploadAction.signal.aborted) setProgress('')
       uploadLock.current = false
     }
   }

@@ -14,7 +14,7 @@ import { inviteLink } from './invite'
 import { TripExport } from './TripExport'
 import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
-import { ServerWait, ShellHeader, useAction } from './ui'
+import { ServerWait, ShellHeader, useAction, useScreenSignal } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
 import { isDatabaseClosingError, returnAfterDeletion } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
@@ -188,9 +188,10 @@ function TripSettings({ trip, user, personal, restoreError }: {
           setDeleted(0)
           try {
             if (!editable) { await setTripArchived(trip, false); unarchived = true }
-            await deleteTrip(trip.id, setDeleted)
-            returnAfterDeletion(trip.id)
-          } finally { setDeleted(undefined) }
+            action.signal.throwIfAborted()
+            await deleteTrip(trip.id, count => { if (!action.signal.aborted) setDeleted(count) })
+            if (!action.signal.aborted) returnAfterDeletion(trip.id)
+          } finally { if (!action.signal.aborted) setDeleted(undefined) }
         }, () => unarchived
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'
           : editable ? '刪除未完成，請連網後再次刪除剩下的資料。'
@@ -203,6 +204,7 @@ function TripSettings({ trip, user, personal, restoreError }: {
 }
 
 function MemberView({ id, settings, user, restoreError }: { id: string, settings: boolean, user: User, restoreError?: string }) {
+  const signal = useScreenSignal()
   const personal = usePersonalProfile(user.uid)
   const online = useOnline()
   const attempted = useRef(new Set<string>())
@@ -212,7 +214,6 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
   const [retrying, setRetrying] = useState(false)
   useEffect(() => {
     let visited = !navigator.onLine
-    let active = true
     const ref = tripRef(id)
     const stop = watchSnapshots<DocumentSnapshot>(ref.path, (next, fail) =>
       onSnapshot(ref, { includeMetadataChanges: true }, next, fail), snap => {
@@ -223,10 +224,10 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       setFromServer(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)
       if (!visited && entry.status === 'active' && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
         visited = true
-        void recordVisit(entry, user.uid).catch(error => {
-          if (active && navigator.onLine && !isDatabaseClosingError(error)) setVisitError(true)
+        void recordVisit(entry, user.uid, signal).catch(error => {
+          if (!signal.aborted && navigator.onLine && !isDatabaseClosingError(error)) setVisitError(true)
         })
-        void finishMembershipUpgrade(user).catch(() => {})
+        void finishMembershipUpgrade(user, signal).catch(() => {})
       }
     }, retrying => {
       setRetrying(retrying)
@@ -237,6 +238,7 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
         // A denied document read alone cannot distinguish lost membership from
         // failed attestation. An authorized, filtered server query can.
         await ensureAppCheck(true)
+        signal.throwIfAborted()
         const membership = query(trips, where('memberUids', 'array-contains', user.uid))
         const result = await getDocsFromServer(membership)
         if (!result.metadata.fromCache) receivedServerSnapshot()
@@ -244,8 +246,8 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
       },
       lost: () => { removePreparation(user.uid, id); setTrip(null); setRetrying(false) },
     })
-    return () => { active = false; stop() }
-  }, [id, user.uid])
+    return stop
+  }, [id, user.uid, signal])
   useEffect(() => {
     if (!online || !fromServer || !personal?.fromServer || !trip) return
     const uid = user.uid
@@ -257,8 +259,10 @@ function MemberView({ id, settings, user, restoreError }: { id: string, settings
     ])
     if (attempted.current.has(difference)) return
     attempted.current.add(difference)
-    void refreshProfileCopy(id, uid).catch(error => recordFailure('寫入', tripRef(id).path, error))
-  }, [online, fromServer, personal, trip, id, user.uid])
+    void refreshProfileCopy(id, uid, signal).catch(error => {
+      if (!signal.aborted) recordFailure('寫入', tripRef(id).path, error)
+    })
+  }, [online, fromServer, personal, trip, id, user.uid, signal])
   if (!trip) return <main className="sheet"><ShellHeader /><h1>行程</h1>
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     {trip === null ? <p role="alert">無法開啟這個行程。請確認登入帳號與成員資格。</p> : <p role="status">{retrying ? '正在重新連線…' : '正在讀取行程…'}</p>}

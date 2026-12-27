@@ -15,6 +15,7 @@ import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
 import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
+import { useScreenSignal } from './ui'
 import { navigate } from '../navigation'
 import { dateInputValue, formatDate } from '../ui/date-label'
 
@@ -95,6 +96,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const [host, setHost] = useState(() => savedManifest()?.regions)
   const online = useOnline()
   const [notice, setNotice] = useNetworkMessage()
+  const signal = useScreenSignal()
   const [creating, setCreating] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
   const ready = !!rows
@@ -139,7 +141,7 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details, profile)
-    navigate('/trips/' + ref.id)
+    if (!signal.aborted) navigate('/trips/' + ref.id)
   }} />
   const canAdd = canCreate(user)
   const list = (invite: () => void, pick?: () => void, importing?: boolean, feedback?: ReactNode) => <div className="trip-list-page">

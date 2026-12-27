@@ -33,7 +33,7 @@ import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
 import { dismissTip, readSeenTips, tipText } from './tips'
-import { ServerWait, useAction } from './ui'
+import { ServerWait, useAction, useScreenSignal } from './ui'
 
 let loadedPicker: typeof import('../places/LocationPicker').LocationPicker | undefined
 async function loadPicker() {
@@ -101,6 +101,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const guardExit = useFormExit()
+  const signal = useScreenSignal()
   const online = useOnline()
   const [archives, setArchives] = useState<Set<string> | null>()
   useEffect(() => {
@@ -137,7 +138,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const pendingPhotos = new Set(cachedPendingPhotos)
   for (const path of writingPhotos) if (path.startsWith(`${uid}/trips/${trip.id}/`)) pendingPhotos.add(path.slice(uid.length + 1))
   const pendingChanges = pending + pendingDays + routes.pending + pendingPhotos.size
-  useEffect(() => registerWriteNames(path => {
+  useLayoutEffect(() => registerWriteNames(path => {
     const [, tripId, kind, id] = path.split('/')
     if (tripId !== trip.id) return
     if (!kind) return '行程 ' + trip.name
@@ -226,7 +227,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     if (relocation.busy) return
     void relocation.run(async () => {
       await updatePlace(trip.id, place.id, uid, { lat: point.lat, lng: point.lng })
-      setRelocatedPlaceId(place.id)
+      if (!relocation.signal.aborted) setRelocatedPlaceId(place.id)
     }, '無法儲存地點，請確認行程權限後重試。', 'submit')
     setFocus({ place: point })
     closeEditor()
@@ -248,7 +249,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   }
   function write(operation: Promise<void>, failure = '無法儲存地點，請確認行程權限後重試。') {
     setMessage('')
-    void operation.catch(error => { if (!isDatabaseClosingError(error)) setMessage(failure) })
+    void operation.catch(error => { if (!signal.aborted && !isDatabaseClosingError(error)) setMessage(failure) })
   }
   function networkAction(operation: () => void) {
     setMessage(online ? '' : offlineHint)
@@ -274,6 +275,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   async function saveNew(fields: PlaceFields) {
     if (!navigator.onLine) throw new Error(offlineHint)
     const id = await addPlace(trip.id, uid, { ...fields, order: nextPlaceOrder(places ?? [], fields.dayId) })
+    if (signal.aborted) return
     if (fields.category === 'lodging') setFilter({ kind: fields.checkInDate ? 'all' : 'candidates' })
     else changeFilter(fields.dayId ? { kind: 'day', id: fields.dayId } : { kind: 'candidates' })
     setPlaceId(id)

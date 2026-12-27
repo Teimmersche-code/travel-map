@@ -66,12 +66,14 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
   const inputField = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const resultScroll = useRef(0)
+  const scrollFrame = useRef<number>(undefined)
   const selectResult = useCallback((index: number) => {
     active.current?.abort()
     setBusy(false)
     setSelected(index)
     setCamera({ showAll: false })
-    requestAnimationFrame(() => list.current?.children[index]?.scrollIntoView({ block: 'nearest' }))
+    if (scrollFrame.current !== undefined) cancelAnimationFrame(scrollFrame.current)
+    scrollFrame.current = requestAnimationFrame(() => list.current?.children[index]?.scrollIntoView({ block: 'nearest' }))
   }, [])
   const [restored, setRestored] = useState(false)
   const [searched, setSearched] = useState('')
@@ -109,7 +111,12 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
     return () => cancelAnimationFrame(frame)
   }, [stage, restored, map])
 
-  useEffect(() => () => active.current?.abort(), [])
+  useLayoutEffect(() => () => {
+    if (scrollFrame.current !== undefined) cancelAnimationFrame(scrollFrame.current)
+    active.current?.abort()
+    active.current = null
+    suggestionRequest.current?.abort()
+  }, [])
   useEffect(() => {
     if (!online) {
       active.current?.abort()
@@ -178,6 +185,7 @@ export function LocationPicker({ map, online, countries, relocate, confirm, canc
     }
     return () => {
       touches.abort()
+      if (!map.getContainer().isConnected) return
       if (panSuspended) dragPan.enable()
       if (scrollEnabled) {
         scrollZoom.disable()

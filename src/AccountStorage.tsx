@@ -76,18 +76,20 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
   async function checkQueue() {
     const waiting = waitForCacheWrites()
     const count = await pendingCacheChanges(waiting, uid)
+    if (action.signal.aborted) return false
     setPending(count)
-    if (count > 0) void waiting.then(() => setPending(0)).catch(() => {})
+    if (count > 0) void waiting.then(() => { if (!action.signal.aborted) setPending(0) }).catch(() => {})
     return count === 0
   }
 
   function clear() {
     if (!online || !navigator.onLine) { action.setError(offlineHint); return }
     void action.run(async () => {
-      if (!await checkQueue()) return
+      if (!await checkQueue() || action.signal.aborted) return
       if (!window.confirm('清除後，所有行程在沒有網路時都將無法查看，直到重新執行「準備離線」。雲端資料不受影響；離線地圖不會被清除。')) return
       const membership = query(trips, where('memberUids', 'array-contains', uid))
       const rows = await serverDocuments(membership, trips.path)
+      action.signal.throwIfAborted()
       const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
       const traveling = rows.docs.some(trip => {
         const start = trip.get('startDate')
@@ -96,7 +98,7 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
       })
       if (traveling && !window.confirm('目前在旅途中，建議改為只刪除特定的離線地圖。仍要清除嗎？')) return
       if (!navigator.onLine) { action.setError(offlineHint); return }
-      if (!await checkQueue()) return
+      if (!await checkQueue() || action.signal.aborted) return
       setClearing(true)
       try { await clearTripCache() } finally { setClearing(false) }
     }, '無法清除離線行程資料，請確認連線後再試一次。')
@@ -107,11 +109,14 @@ export default function AccountStorage({ user, openMaps }: { user: User; openMap
     void action.run(async () => {
       setUsageError('')
       setCalculating(true)
-      try { setUsage(await estimateUsage(uid)) }
-      catch (error) {
-        if (!isDatabaseClosingError(error)) setUsageError('無法計算 Firestore 用量，請確認連線後再試一次。')
+      try {
+        const value = await estimateUsage(uid, action.signal)
+        if (!action.signal.aborted) setUsage(value)
       }
-      finally { setCalculating(false) }
+      catch (error) {
+        if (!action.signal.aborted && !isDatabaseClosingError(error)) setUsageError('無法計算 Firestore 用量，請確認連線後再試一次。')
+      }
+      finally { if (!action.signal.aborted) setCalculating(false) }
     }, '無法計算 Firestore 用量，請確認連線後再試一次。')
   }
 

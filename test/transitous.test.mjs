@@ -3,6 +3,20 @@ import test from 'node:test'
 import { queryWindow } from '../src/legs/journeys.ts'
 import { routeQueryBusy, runRouteQuery, subscribeRouteQuery } from '../src/legs/transitous.ts'
 
+test('leaving the trip cancels walking without returning a draft and releases the lock', async t => {
+  const controller = new AbortController()
+  const started = Promise.withResolvers()
+  mockBrowser(t, true, async (_, { signal }) => {
+    started.resolve()
+    await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+  })
+  const operation = runRouteQuery(({ walking }) => walking(from, to), controller.signal)
+  await started.promise
+  controller.abort()
+  await assert.rejects(operation, { name: 'AbortError' })
+  assert.equal(routeQueryBusy(), false)
+})
+
 const from = { lat: 12, lng: 34 }
 const to = { lat: 12.01, lng: 34 }
 const window = queryWindow('now', 'UTC', new Date('2027-04-05T10:00:00Z'))
