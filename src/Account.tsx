@@ -82,7 +82,7 @@ export function AccountProfile({ user, restoreError }: { user: User; restoreErro
   const editor = useProfileEdit(user.uid, profile, !!personal?.fromServer && (personal.data !== null || fromServer))
   return <>
     <TopBar className="page-topbar" title={<h1>帳號設定</h1>}
-      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>} />
+      leading={<a className="ui-button ui-icon-button" href="/" data-back aria-label="返回我的行程"><Icon name="back" /></a>} />
     {!user.isAnonymous && restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard><div className="profile-line"><Avatar avatar={profile.avatar} /><div className="profile-name"><strong>{profile.name}</strong>
       <div className="ui-fine-print">{user.isAnonymous ? '只存在這台裝置' : [user.email, 'Google'].filter(Boolean).join(' · ')}</div></div>

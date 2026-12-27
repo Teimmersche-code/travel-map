@@ -16,7 +16,7 @@ import { TripForm } from './TripForm'
 import { TripWorkspace } from './TripWorkspace'
 import { ServerWait, ShellHeader, useAction } from './ui'
 import { ActionButton, CardAction, GroupCard, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError, returnAfterDeletion } from '../navigation'
 import { formatDate, formatDateRange, formatDateTime } from '../ui/date-label'
 import { countryName } from './countries'
 import { timezoneDifference, timezoneName } from '../ui/timezone'
@@ -138,7 +138,7 @@ function TripSettings({ trip, user, personal, restoreError }: {
   }
   return <main className="sheet settings-sheet">
     <TopBar className="page-topbar" title={<h1>行程設定</h1>} subtitle={!editable ? '已封存 · 唯讀' : undefined}
-      leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} aria-label="返回行程地圖"><Icon name="back" /></a>} />
+      leading={<a className="ui-button ui-icon-button" href={'/trips/' + trip.id} data-back aria-label="返回行程地圖"><Icon name="back" /></a>} />
     {restoreError && <WarningLine>{restoreError}</WarningLine>}
     <GroupCard title="行程">
       <div className="inline-item"><strong>{trip.name}</strong>{editable && <ActionButton variant="small" disabled={!online} onClick={() => setEditing(trip)}>編輯{networks}</ActionButton>}</div>
@@ -189,7 +189,7 @@ function TripSettings({ trip, user, personal, restoreError }: {
           try {
             if (!editable) { await setTripArchived(trip, false); unarchived = true }
             await deleteTrip(trip.id, setDeleted)
-            await leavePage('/', { replace: true })
+            returnAfterDeletion(trip.id)
           } finally { setDeleted(undefined) }
         }, () => unarchived
           ? '刪除未完成，行程已取消封存。請連網後再次刪除剩下的資料。'

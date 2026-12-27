@@ -53,6 +53,7 @@ let current: Entry
 let url: string
 let restoring: number | undefined
 let replaying = false
+const deletedTrips = new Set<string>()
 
 export const currentUrl = () => url
 export function subscribeNavigation(listener: () => void) {
@@ -65,7 +66,7 @@ export function guardNavigation(guard: Guard) {
   return () => { guards.delete(guard) }
 }
 
-function confirmExit(leave: () => void) {
+export function confirmExit(leave: () => void) {
   const guard = Array.from(guards).at(-1)
   if (guard) guard(leave)
   else leave()
@@ -92,6 +93,11 @@ export function navigate(target: string, options?: { replace?: boolean; back?: b
   if (entry === current) history.replaceState(entry, '', next)
   else history.pushState(entry, '', next)
   show(entry)
+}
+
+export function returnAfterDeletion(id: string) {
+  deletedTrips.add(id)
+  if (location.pathname.startsWith('/trips/' + id + '/')) navigate('/', { replace: true })
 }
 
 function onPopState(event: PopStateEvent) {
@@ -125,6 +131,8 @@ function onPopState(event: PopStateEvent) {
     return
   }
   replaying = false
+  const tripId = /^\/(?:trips|join)\/([^/]+)/.exec(location.pathname)?.[1]
+  if (tripId && deletedTrips.has(tripId)) history.replaceState(entry, '', '/')
   show(entry)
 }
 

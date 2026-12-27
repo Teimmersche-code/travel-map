@@ -53,7 +53,7 @@ function Content({ account, url }: { account: ReturnType<typeof useAccount>; url
     return <div className="standalone-map"><Suspense fallback={<p>正在開啟地圖…</p>}><TravelMap /></Suspense></div>
   }
   if (trip && account.ready) return <TripScreen key={trip[1]} user={user} id={trip[1]} settings={!!trip[2]} restoreError={account.error} />
-  return <main className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
+  return <main key={path} className="sheet settings-sheet">{(incoming || path !== '/' && path !== '/settings') && <ShellHeader />}
     {!account.ready ? <p role="status">正在確認登入身分…</p>
       : path === '/settings' ? user ? <AccountSettings key={user.uid} user={user} restoreError={account.error} /> :
         <><h1>帳號設定</h1><AccountActions user={null} restoreError={account.error} /><AccountFooter /></>

@@ -1,6 +1,6 @@
 import { listStored, readBlob, watchArchives } from '../offline/storage'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
-import { FormDismissContext, type FormExit } from '../ui/form-dismiss'
+import { useFormExit } from '../ui/form-dismiss'
 import { formatDateRange } from '../ui/date-label'
 import { flushSync } from 'react-dom'
 import type { Map } from 'maplibre-gl'
@@ -28,7 +28,7 @@ import { PlacePhotos } from '../photos/PlacePhotos'
 import { getPendingPhotoPaths, subscribePendingPhotoPaths } from '../photos/data'
 import { isRegionList } from '../offline/regions'
 import { ActionButton, BottomSheet, CardAction, FinePrint, GroupCard, Icon, TopBar, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError } from '../navigation'
 import { readEditMode, saveEditMode } from './edit-mode'
 import { TripPanel, type PanelHeight } from './TripPanel'
 import { TripStatus } from './TripStatus'
@@ -100,12 +100,7 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
   const [seenTips, setSeenTips] = useState(readSeenTips)
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const panel = useRef<HTMLElement>(null)
-  const formGuards = useRef(new Set<FormExit>())
-  const guardExit = useCallback<FormExit>(leave => {
-    const guard = Array.from(formGuards.current).at(-1)
-    if (guard) guard(leave)
-    else leave()
-  }, [])
+  const guardExit = useFormExit()
   const online = useOnline()
   const [archives, setArchives] = useState<Set<string> | null>()
   useEffect(() => {
@@ -382,15 +377,10 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
     : undefined
   const hasRouteSources = layer === 'connection' || layer === 'results'
   const LocationPicker = pickerComponent.current
-  return <FormDismissContext.Provider value={formGuards}><main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
+  return <main className="trip-workspace" data-panel-height={panelHeight} data-tool={tool} data-route-sources={hasRouteSources || undefined}
     data-map-tool={tool === 'confirm' || tool === 'adjust' || undefined}>
-    <div className="trip-heading" onClickCapture={event => {
-      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
-      if (!formGuards.current.size || !link || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      event.preventDefault()
-      guardExit(() => { void leavePage(link.href) })
-    }}><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
-      leading={<a className="ui-button ui-icon-button" href="/" aria-label="返回我的行程"><Icon name="back" /></a>}
+    <div className="trip-heading"><TopBar className={'trip-header' + (canEdit ? ' is-editing' : '')}
+      leading={<a className="ui-button ui-icon-button" href="/" data-back aria-label="返回我的行程"><Icon name="back" /></a>}
       title={<h1>{canEdit ? tripTitle :
         <a className="trip-title-link" href={tripSettings} aria-label={`行程設定 · ${trip.name}`}>{tripTitle}</a>}</h1>}
       actions={editable && <ActionButton variant="icon" aria-label={canEdit ? '完成' : '編輯行程內容'}
@@ -534,5 +524,5 @@ export function TripWorkspace({ trip, uid, MapView, notice, restoreError }: {
         if (filter.kind === 'day' && filter.id === day.id) chooseDay({ kind: 'all' })
         if (days.length === 1) setOverview(false)
       }} />)}
-  </main></FormDismissContext.Provider>
+  </main>
 }

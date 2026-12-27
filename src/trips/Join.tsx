@@ -11,7 +11,7 @@ import { chosenPortrait } from './portraits'
 import { inviteText, isAppleMobile, isStandalone, parseInvitation, type Invitation } from './invite'
 import { ServerWait, useAction } from './ui'
 import { ActionButton, BottomSheet, GroupCard, WarningLine } from '../ui/controls'
-import { isDatabaseClosingError, leavePage } from '../navigation'
+import { isDatabaseClosingError, navigate } from '../navigation'
 import { useFormDismiss } from '../ui/form-dismiss'
 import { myProfile, useMemberTrips, usePersonalProfile } from './member-profile'
 import { inviteMembership } from './invite-membership'
@@ -24,7 +24,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
   const [message, setMessage] = useNetworkMessage()
   const generation = useRef(0)
   const value = edited ?? prefill
-  const dismiss = useFormDismiss(value, prefill)
+  const dismiss = useFormDismiss(open ? value : prefill, prefill)
   const invite = parseInvitation(value)
   async function paste() {
     const requestId = ++generation.current
@@ -53,7 +53,7 @@ export function InviteEntry({ trigger }: { trigger?: (open: () => void) => React
     {open && <BottomSheet title="我有邀請碼" close={() => dismiss.request(close)}><form className="sheet-form" onSubmit={event => {
       event.preventDefault()
       generation.current++
-      if (invite) void leavePage('/join/' + inviteText(invite))
+      if (invite) navigate('/join/' + inviteText(invite))
       else setMessage('邀請格式不正確，請貼上完整連結或含行程編號的邀請碼。')
     }}>
       <GroupCard rows><div className="ui-field-row invite-paste-row">
@@ -90,6 +90,7 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
   const [copied, setCopied] = useState('')
   const [joined, setJoined] = useState(false)
   const action = useAction()
+  const dismiss = useFormDismiss(editedName === undefined ? '' : name, editedName === undefined ? '' : profile?.name.slice(0, 60) ?? '')
   const membership = inviteMembership({
     signedIn: !!uid, fromServer, listed: rows?.some(row => row.id === invitation.tripId) ?? false,
     offline: !online, timedOut: !!uid && timedOutUid === uid, submitting: action.busy,
@@ -156,5 +157,6 @@ export function Join({ invitation, user, restoreError }: { invitation: Invitatio
       <ServerWait action={action} />
       {action.error && <p role="alert">{action.error}</p>}
     </form>}
+    {dismiss.confirmation}
   </>
 }

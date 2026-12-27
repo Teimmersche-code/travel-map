@@ -109,12 +109,13 @@ async function seed() {
     for (const id of trips) {
       const label = labels[id]
       const trip = doc(db, 'trips', id)
-      batch.set(trip, {
+      const data = {
         name: label + '河行程', startDate: null, endDate: null, timezone: 'Asia/Taipei', countries: [],
         ownerUid: uid, memberUids: [uid], memberNames: { [uid]: '虛構旅人' }, memberAuth: { [uid]: 'google' },
         memberLastSeen: { [uid]: stamp }, status: 'active', archivedAt: null, photosPurged: false,
         offlineRegions: [], createdAt: stamp, updatedAt: stamp,
-      })
+      }
+      batch.set(trip, data)
       batch.set(doc(trip, 'days', 'first'), { title: label + '河第一天', date: null, color: '#112233', order: 0 })
       const place = doc(trip, 'places', 'one')
       batch.set(place, {
@@ -147,6 +148,106 @@ async function measure(page) {
   console.log('列表至行程（ms）', samples, '中位數', samples.toSorted((a, b) => a - b)[2])
 }
 
+async function checkRoutes(page) {
+  const back = page.getByLabel('返回我的行程')
+  const settings = page.locator('.trip-title-link')
+  const list = page.locator('.trip-list-scroll')
+  const documentId = await page.evaluate(() => performance.timeOrigin)
+  const checkDocument = async () => assert.equal(await page.evaluate(() => performance.timeOrigin), documentId)
+  const openTrip = async id => {
+    await tripLink(page, id).click()
+    await text(page, labels[id] + '河小屋').first().waitFor()
+  }
+  const editTrip = async () => {
+    await button(page, '編輯').click()
+    await page.getByLabel('行程名稱').fill('未儲存的行程')
+  }
+  const confirm = async choice => {
+    await button(page, choice).click()
+    await button(page, choice).waitFor({ state: 'hidden' })
+  }
+  await openTrip('star')
+  await settings.click()
+  await editTrip()
+  await page.goBack()
+  await confirm('繼續編輯')
+  assert.equal(new URL(page.url()).pathname, '/trips/star/settings')
+  assert.equal(await page.getByLabel('行程名稱').inputValue(), '未儲存的行程')
+  await page.goBack()
+  await confirm('放棄')
+  await settings.waitFor()
+  await page.goForward()
+  await page.getByLabel('返回行程地圖').click()
+  await settings.waitFor()
+  await button(page, '編輯行程內容').click()
+  await text(page, '星河小屋').first().click()
+  await button(page, /^編輯資訊/).click()
+  await page.getByLabel('名稱', { exact: true }).fill('未儲存的地點')
+  await button(page, '取消').click()
+  await confirm('繼續編輯')
+  assert.equal(new URL(page.url()).pathname, '/trips/star')
+  // The mobile editor covers the workspace header. Exercise its link handler directly.
+  await back.evaluate(link => link.click())
+  await confirm('放棄')
+  await tripLink(page, 'star').waitFor()
+  await page.getByLabel('帳號設定').evaluate(link => link.click())
+  await button(page, '編輯個人資料').click()
+  await page.getByLabel('顯示名稱').fill('未儲存的名稱')
+  await page.goBack()
+  await confirm('放棄')
+  await button(page, '新增行程').click()
+  await page.getByLabel('行程名稱').fill('未儲存的新行程')
+  await page.goForward()
+  await confirm('繼續編輯')
+  assert.equal(new URL(page.url()).pathname, '/')
+  await button(page, '取消').click()
+  await confirm('放棄')
+  await env.withSecurityRulesDisabled(async admin => {
+    const db = admin.firestore()
+    const batch = writeBatch(db)
+    const data = await read('trips/star')
+    for (let i = 0; i < 10; i++) batch.set(doc(db, 'trips', 'extra' + i), { ...data, name: '虛構旅程' + i })
+    await batch.commit()
+  })
+  await tripLink(page, 'extra9').waitFor()
+  await list.evaluate(async el => {
+    el.scrollTop = 220
+    await new Promise(resolve => requestAnimationFrame(resolve))
+  })
+  const top = await list.evaluate(el => el.scrollTop)
+  assert.ok(top > 0)
+  await page.getByLabel('帳號設定').click()
+  await back.click()
+  await tripLink(page, 'star').waitFor()
+  assert.equal(await list.evaluate(el => el.scrollTop), top)
+  await list.evaluate(el => { el.scrollTop = 0 })
+  await page.locator('.list-topbar summary').click()
+  await button(page, '我有邀請碼').click()
+  await page.getByLabel('邀請連結或邀請碼').fill('star/abcdefghijklmnopqrstuv')
+  await button(page, '確認邀請').click()
+  await text(page, '你已經是這個行程的成員').waitFor()
+  await page.getByRole('link', { name: '開啟行程' }).click()
+  await button(page, '完成').click()
+  await settings.waitFor()
+  await back.click()
+  await tripLink(page, 'star').waitFor()
+  await checkDocument()
+  console.log('通過 1、4 站內換頁、上一頁與下一頁、返回、捲動、未儲存詢問')
+}
+
+async function checkDeletion(page) {
+  await tripLink(page, 'moon').click()
+  await page.locator('.trip-title-link').click()
+  await button(page, '刪除行程').click()
+  await tripLink(page, 'star').waitFor()
+  assert.equal(new URL(page.url()).pathname, '/')
+  await page.goBack()
+  await tripLink(page, 'star').waitFor()
+  assert.equal(new URL(page.url()).pathname, '/')
+  assert.equal(await read('trips/moon'), undefined)
+  console.log('通過 6 刪除後上一頁回到列表')
+}
+
 try {
   await auth('projects/' + projectId + '/accounts:batchCreate', { users: [{
     localId: uid, email, displayName: '虛構擁有者', emailVerified: true,
@@ -159,6 +260,8 @@ try {
   const page = await device(owner)
   await go(page, '/')
   await measure(page)
+  await checkRoutes(page)
+  await checkDeletion(page)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

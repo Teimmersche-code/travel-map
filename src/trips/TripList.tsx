@@ -15,7 +15,7 @@ import { TripForm } from './TripForm'
 import { TripImport } from './TripImport'
 import { countryName } from './countries'
 import { ActionButton, Icon, MoreMenu, TopBar, WarningLine } from '../ui/controls'
-import { leavePage } from '../navigation'
+import { navigate } from '../navigation'
 import { dateInputValue, formatDate } from '../ui/date-label'
 
 function CountriesLine({ names, count }: { names: string[]; count: number }) {
@@ -87,6 +87,8 @@ function TripCards({ rows, installed, today, uid, host }: {
     </a></li>
   })}</ul>
 }
+let listPosition: { uid: string; top: number; archived: boolean } | undefined
+
 function MembersTrips({ user, restoreError }: { user: User; restoreError?: string }) {
   const { rows, error } = useMemberTrips(user.uid)
   const [installed, setInstalled] = useState<Map<string, Region> | null>()
@@ -94,6 +96,20 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const online = useOnline()
   const [notice, setNotice] = useNetworkMessage()
   const [creating, setCreating] = useState(false)
+  const scroll = useRef<HTMLDivElement>(null)
+  const ready = !!rows
+  const restoring = useRef(false)
+  useLayoutEffect(() => {
+    const list = scroll.current
+    if (!list || !ready) return
+    const details = list.querySelector<HTMLDetailsElement>('details.archived-trips')
+    if (listPosition?.uid === user.uid) {
+      restoring.current = true
+      if (details) details.open = listPosition.archived
+      list.scrollTop = listPosition.top
+      restoring.current = list.scrollTop < listPosition.top
+    }
+  }, [ready, user.uid, creating, rows?.length])
   useEffect(() => {
     let current = true
     let revision = 0
@@ -123,11 +139,16 @@ function MembersTrips({ user, restoreError }: { user: User; restoreError?: strin
   const archived = sorted?.filter(trip => trip.status === 'archived') ?? []
   if (creating) return <TripForm restoreError={restoreError} cancel={() => setCreating(false)} save={async details => {
     const ref = await createTrip(user, details, profile)
-    void leavePage('/trips/' + ref.id)
+    navigate('/trips/' + ref.id)
   }} />
   const canAdd = canCreate(user)
   const list = (invite: () => void, pick?: () => void, importing?: boolean, feedback?: ReactNode) => <div className="trip-list-page">
-    <div className="trip-list-scroll">
+    <div ref={scroll} className="trip-list-scroll" onScroll={event => {
+      const list = event.currentTarget
+      if (restoring.current && list.scrollTop === 0) return
+      restoring.current = false
+      listPosition = { uid: user.uid, top: list.scrollTop, archived: !!list.querySelector('details[open].archived-trips') }
+    }}>
     <TopBar className="page-topbar list-topbar" title={
       <MoreMenu title={<h1>我的行程<Icon name="chevronDown" /></h1>}>
         {pick && <button className={!online ? 'needs-network' : ''} aria-disabled={!online} disabled={importing}

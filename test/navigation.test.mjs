@@ -193,8 +193,7 @@ test('same-page fragments and map hashes do not publish a screen change', async 
 test('only approved files may use full-document navigation (SPEC CK and DM)', async () => {
   const root = new URL('../src/', import.meta.url)
   const violations = []
-  const allowed = new Set(['main.tsx', 'Account.tsx', 'firebase/account.ts', 'firebase/clear-cache.ts', 'app-update.ts',
-    'trips/Join.tsx', 'trips/TripList.tsx', 'trips/TripScreen.tsx', 'trips/TripWorkspace.tsx'])
+  const allowed = new Set(['main.tsx', 'Account.tsx', 'firebase/account.ts', 'firebase/clear-cache.ts', 'app-update.ts'])
   const forbiddenMethods = new Set(['assign', 'replace', 'reload'])
   function property(node) {
     if (ts.isPropertyAccessExpression(node)) return node.name.text
