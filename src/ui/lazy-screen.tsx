@@ -7,7 +7,7 @@ export function ReloadNotice() {
   const [failed, setFailed] = useState(false)
   const online = useOnline()
   useEffect(() => {
-    const onFailure = () => { if (navigator.onLine) setFailed(true) }
+    const onFailure = () => setFailed(true)
     window.addEventListener('vite:preloadError', onFailure)
     return () => window.removeEventListener('vite:preloadError', onFailure)
   }, [])

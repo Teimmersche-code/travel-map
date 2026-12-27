@@ -360,6 +360,17 @@ async function checkCleanup(owner) {
   }
 }
 
+async function activateUpdate(page, version) {
+  revision = version
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }))
+    await registration.update()
+    await changed
+  })
+  await page.waitForTimeout(250)
+}
+
 async function checkUpdates(owner) {
   const page = await device(owner, origin, 'allow')
   const documents = []
@@ -374,14 +385,7 @@ async function checkUpdates(owner) {
   await text(page, '星河小屋').first().click()
   await button(page, /^編輯資訊/).click()
   await page.getByLabel('名稱', { exact: true }).fill('尚未儲存')
-  revision = 'pr10-simulated-update'
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready
-    const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }))
-    await registration.update()
-    await changed
-  })
-  await page.waitForTimeout(250)
+  await activateUpdate(page, 'pr10-simulated-update')
   assert.equal(await page.getByLabel('名稱', { exact: true }).inputValue(), '尚未儲存')
   assert.deepEqual(documents, ['/'])
   await page.goBack()
@@ -401,29 +405,110 @@ async function checkUpdates(owner) {
   await page.context().close()
 }
 
+async function checkImportUpdates(owner) {
+  const page = await device(owner, origin, 'allow')
+  const documents = []
+  page.on('request', request => {
+    if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname)
+  })
+  const backup = {
+    format: 'travel-map-trip', version: 1, exportedAt: '2026-12-06T00:00:00Z',
+    trip: { name: '星灣散步', startDate: null, endDate: null, timezone: 'Asia/Taipei', offlineRegions: [], countries: [] },
+    days: [], legs: [], legOptions: [],
+    places: [{
+      id: 'house', name: '星灣小屋', lat: 1, lng: 1, category: 'sight', dayId: 'missing', order: 0,
+      plannedTime: null, stayMinutes: null, note: '', hours: '', price: '', links: [],
+      checkInDate: null, checkOutDate: null,
+    }],
+  }
+  const panel = page.getByRole('dialog', { name: '匯入行程' })
+  const name = panel.getByLabel('匯入後的行程名稱')
+  async function selectFile() {
+    await tripLink(page, 'star').waitFor()
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+    await page.locator('.list-topbar summary').click()
+    const chooser = page.waitForEvent('filechooser')
+    await button(page, '匯入行程').click()
+    await (await chooser).setFiles({
+      name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    })
+    await panel.waitFor()
+    assert.equal(await name.inputValue(), '星灣散步（匯入）')
+  }
+  async function expectReload(version, count) {
+    await page.waitForFunction(value => sessionStorage.getItem('travel-map:reloaded-version')?.includes(value), version)
+    await tripLink(page, 'star').waitFor()
+    await page.waitForTimeout(300)
+    assert.deepEqual(documents, Array(count).fill('/'))
+  }
+  try {
+    await go(page, '/')
+    await selectFile()
+    await activateUpdate(page, 'pr10-import-panel')
+    assert.deepEqual(documents, ['/'])
+    assert.equal(await name.inputValue(), '星灣散步（匯入）')
+    await button(panel, '關閉').click()
+    await expectReload('pr10-import-panel', 2)
+    console.log('通過匯入面板保留預設名稱，取消後只重新載入一次')
+
+    await selectFile()
+    // The parent uses the write stream. Reject the subsequent child transaction.
+    const commit = '**/documents:commit*'
+    await page.route(commit, route => route.fulfill({
+      status: 403, headers: { 'access-control-allow-origin': '*' },
+      json: { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Fixture write rejected' } },
+    }))
+    await button(panel, '匯入').click()
+    const resume = button(page, '繼續匯入')
+    await resume.waitFor()
+    await button(page, '刪除未完成的行程').waitFor()
+    await page.unroute(commit)
+    await activateUpdate(page, 'pr10-import-retry')
+    assert.deepEqual(documents, ['/', '/'])
+    assert.ok(await resume.isVisible())
+    await resume.click()
+    await text(page, '已移到候選的地點').waitFor()
+    await text(page, '星灣小屋').waitFor()
+    await page.waitForTimeout(250)
+    assert.deepEqual(documents, ['/', '/'])
+    await page.getByLabel('帳號設定').click()
+    await page.getByLabel('返回我的行程').click()
+    await expectReload('pr10-import-retry', 3)
+    console.log('通過匯入中途失敗保留重試，完成後保留候選清單，離開並返回列表才重新載入')
+  } finally {
+    await page.context().close()
+  }
+}
+
 async function checkLazyFailures(owner) {
   for (const online of [true, false]) {
     const page = await device(owner)
     await page.route('**/assets/AccountStorage-*.js', route => route.abort())
     await go(page, '/')
     await tripLink(page, 'star').waitFor()
-    if (!online) await page.evaluate(() => {
-      Object.defineProperty(navigator, 'onLine', { value: false })
-      window.dispatchEvent(new Event('offline'))
-    })
-    await page.getByLabel('帳號設定').click()
-    if (online) {
-      await page.getByText('App 有新版本，請重新載入。').waitFor()
-      await page.unroute('**/assets/AccountStorage-*.js')
-      await button(page, '重新載入').click()
-      await page.locator('.storage-usage-row').first().waitFor()
-    } else {
-      await page.getByText('無法讀取裝置儲存資訊。').waitFor()
-      assert.equal(await button(page, '重新載入').count(), 0)
+    if (!online) {
+      await page.context().setOffline(true)
+      await page.waitForFunction(() => !navigator.onLine)
     }
+    await page.getByLabel('帳號設定').click()
+    const notice = page.getByText('App 有新版本，請重新載入。')
+    if (!online) {
+      const offline = page.getByText('無法讀取裝置儲存資訊。')
+      await offline.waitFor()
+      assert.equal(await notice.count(), 0)
+      assert.equal(await button(page, '重新載入').count(), 0)
+      await page.context().setOffline(false)
+      await page.waitForFunction(() => navigator.onLine)
+      await offline.waitFor({ state: 'hidden' })
+    }
+    await notice.waitFor()
+    await page.unroute('**/assets/AccountStorage-*.js')
+    await button(page, '重新載入').click()
+    await page.locator('.storage-usage-row').first().waitFor()
+    assert.equal(await notice.count(), 0)
     await page.context().close()
   }
-  console.log('通過延遲載入失敗的線上與離線提示')
+  console.log('通過延遲載入失敗的線上、離線及恢復網路提示，重新載入後畫面正常')
 }
 
 async function checkRedirects() {
@@ -522,6 +607,7 @@ try {
   await checkCleanup(owner)
   await checkDeletion(page)
   await checkUpdates(owner)
+  await checkImportUpdates(owner)
   await checkLazyFailures(owner)
   await checkFullLoads(owner)
   await checkRedirects()

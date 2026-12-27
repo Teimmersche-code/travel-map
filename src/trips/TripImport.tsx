@@ -1,6 +1,7 @@
 import { FirebaseError } from 'firebase/app'
 import type { User } from 'firebase/auth'
-import { useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { beginOperation } from '../app-update'
 import { deleteTrip } from './data'
 import { offlineHint } from './online'
 import type { prepareTripImport } from './trip-transfer'
@@ -33,6 +34,15 @@ export function TripImport({ user, online, profile, children }: {
   const [notice, setNotice] = useState('')
   const networkProps = { className: online ? '' : 'needs-network', 'aria-disabled': !online }
 
+  // Hold the update across the gaps between file parsing, confirmation and retries.
+  const finishImport = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    if (job && (!completed || job.movedPlaces.length)) return
+    finishImport.current?.()
+    finishImport.current = null
+  }, [job, completed])
+  useLayoutEffect(() => () => finishImport.current?.(), [])
+
   async function resume(next: Job) {
     setNotice('')
     setProgress({ value: 0, total: 0 })
@@ -51,6 +61,7 @@ export function TripImport({ user, online, profile, children }: {
       action.signal.throwIfAborted()
       const next = await prepareTripImport(user, file, profile)
       if (action.signal.aborted) return
+      finishImport.current ??= beginOperation()
       setJob(next)
       setName(defaultImportName(next.summary.name))
       setCompleted(false)
