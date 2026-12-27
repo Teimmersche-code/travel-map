@@ -843,6 +843,9 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 修正 1 完成（2026-12-27，Codex，[PR #19](https://github.com/Teimmersche-code/travel-map/pull/19)）**。已將 `0b77384` 推送至 `claude/project-thread-8lkl5u`，更新 PR 說明。依 SPEC v10.1 §8 決策 DM，匯入確認、等待重試或刪除時延後新版自動載入。成功後若列出「已移到候選的地點」，等離開行程列表才解除等待。延遲載入失敗時保留紀錄，恢復網路後顯示重新載入提示與按鈕。
+  - `npm run build`、`npm test` 220／220、`scripts/pr10-checks.mjs` 原有 7 項及新增 3 項均通過。以 Edge 與本機模擬器確認匯入面板取消後只重新載入一次，行程建立後地點寫入被拒時可繼續匯入，候選清單保留至離開列表。離線載入失敗後恢復網路，按「重新載入」可正常顯示帳號設定的儲存資訊。待 Claude 複查，未合併、未部署。
+
 - **PR 10 換頁不重新載入完成（2026-12-27，Codex，PR #19）**。依 SPEC v10.1 決策 DM、CK，在 `claude/project-thread-8lkl5u` 分段推送 A `30deb3e`、B `be55bac`、C `9b64be3`、D `b8e2d0e`。App 內換頁保留 Firestore，支援返回、未儲存詢問、列表捲動還原與離開行程時清除資源。新版由 Service Worker 接手，等列表空閒時自動重新載入一次。
   - 正式建置、App 220/220、Rules Emulator 46/46、離線儲存瀏覽器測試、`scripts/pr10-checks.mjs` 7 項及 PR 9 回歸測試通過。兩個虛構行程交替進出 20 次，列表維持 2 個監聽，地圖、WebGL 畫布與照片均為 0。離線修改在恢復網路後送出。
   - 同一台 Windows 主機以 Edge 和本機模擬器量測，從點行程到天數與地點顯示，5 次中位數由 249 毫秒降為 118 毫秒。待 Claude 審查與擁有者核准。尚未合併、部署或進行 iPhone、iPad 實機驗收。
