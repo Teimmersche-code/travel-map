@@ -843,6 +843,10 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 換頁不重新載入完成（2026-12-27，Codex，PR #19）**。依 SPEC v10.1 決策 DM、CK，在 `claude/project-thread-8lkl5u` 分段推送 A `30deb3e`、B `be55bac`、C `9b64be3`、D `b8e2d0e`。App 內換頁保留 Firestore，支援返回、未儲存詢問、列表捲動還原與離開行程時清除資源。新版由 Service Worker 接手，等列表空閒時自動重新載入一次。
+  - 正式建置、App 220/220、Rules Emulator 46/46、離線儲存瀏覽器測試、`scripts/pr10-checks.mjs` 7 項及 PR 9 回歸測試通過。兩個虛構行程交替進出 20 次，列表維持 2 個監聽，地圖、WebGL 畫布與照片均為 0。離線修改在恢復網路後送出。
+  - 同一台 Windows 主機以 Edge 和本機模擬器量測，從點行程到天數與地點顯示，5 次中位數由 249 毫秒降為 118 毫秒。待 Claude 審查與擁有者核准。尚未合併、部署或進行 iPhone、iPad 實機驗收。
+
 - **PR 8b 部署完成（2026-12-24，Codex）**。依擁有者核准，從 `pr8b-offline-ui` 部署已複查的程式 `ead9980`。`npm run build` 通過，`dist/` 無 `/tiles/` 或 `.pmtiles`。
   - **Worker `travel-map-shortlink`**：退版版本 `2ab93322-b3f6-4035-80a4-eda3c30d4111` → 正式版本 `3261c1ee-a1e6-485a-9e5b-469c2791ff5d`（100% 流量）。正式 App 來源的短網址解析與地點搜尋均回 HTTP 200，未登入的 `/maps/job` 回 HTTP 401。部署前後的 secret 綁定名稱相同。
   - **App Hosting `travel-map-ba5ce`**：退版版本 `c2a8d4b9028fc349` → 正式版本 `3f3484bf4bec4140`。以 `--only hosting:travel-map-ba5ce` 部署。正式首頁與建置成品相同，`/tiles/manifest.json` 回 HTTP 404。地圖網站清單前後逐位元組相同，SHA-256 為 `c7cbedd70edd642d9b9acaf115157bebf164f042a9eed15106633923198f8012`。
