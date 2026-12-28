@@ -1,7 +1,7 @@
 # 專案狀態
 
 ## 目前階段
-**PR 10（換頁不重新載入）審查與修正 1 複查通過，待擁有者核准部署**（2026-12-27）：SPEC v10.1（決策 DM）、任務檔 `docs/tasks/pr10.md`、PR #19，工作分支 `claude/project-thread-8lkl5u`。Codex 實作（`144c603`）符合規格的主要項目，審查另外找到兩項少見情況的問題（`docs/tasks/pr10-fix1.md`），Codex 已修正（`0b77384`），Claude 複查通過。尚未部署、尚未實機驗收。
+**PR 10（換頁不重新載入）已部署，實機驗收進行中**（2026-12-27）：SPEC v10.1（決策 DM）、任務檔 `docs/tasks/pr10.md`、PR #19，工作分支 `claude/project-thread-8lkl5u`。Codex 實作（`144c603`）符合規格的主要項目，審查另外找到兩項少見情況的問題（`docs/tasks/pr10-fix1.md`），Codex 已修正（`0b77384`），Claude 複查通過。2026-12-27 由 Codex 部署 App 網站（Hosting `2b1f067f20f521fb`，退版版本 `8086b6a8fb22aad8`），Rules、Worker 未變。
 
 （以下為交接文件完成時的紀錄）
 **交接文件完成並合併**（2026-12-26，PR #18，`handover-docs` → `main`，擁有者審查通過並同意合併）：新增 `docs/architecture.md`、`docs/data-contract.md`、`docs/pitfalls.md` 與根目錄 `CLAUDE.md`，並更新「環境資訊」的過期內容；`AGENTS.md` 的必讀範圍改為與 `CLAUDE.md` 一致，`README.md` 改名為 GuideMap 並更新部署指令。App、Rules、Worker 未變，不需部署。**目前沒有進行中的 PR，也沒有工作分支；下一個工作單位由擁有者挑選，從 `main` 開新分支。**
@@ -36,7 +36,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**擁有者核准部署 PR 10**：由 Codex 從 `claude/project-thread-8lkl5u` 只部署 App 網站（Rules、Worker 不變），並記下部署前後的 Hosting 版本。部署後依任務檔在 iPhone 與 iPad 驗收 7 步，通過後由擁有者決定是否合併。
+**擁有者實機驗收 PR 10**：Claude 逐步帶，在 iPhone 與 iPad 主畫面 App 各做 SPEC §10.1 PR 10 的 7 步。全部通過後，由擁有者決定是否合併 PR #19。
 
 （以下為 PR 10 之前的紀錄）
 **擁有者挑選下一個工作單位**。候選（細節見「待確認議題」）：
@@ -319,7 +319,7 @@
 | 8a | 離線地圖：打包後台（SPEC §6.1、§7.4、§9.1，決策 BZ、CX–DA） | **已合併**（PR #14，2026-12-23）；驗收 8 項全部通過 |
 | 8b | 離線地圖：App 畫面（SPEC §7.7、§8，決策 BZ、DA–DH）＋PR 7b 兩項小修 | **已合併**（PR #15，2026-12-24）；階段 A–C、修正 1–7 完成；電腦 5 項、iPhone／iPad 10 步全部通過（正式站 `764c750803754aa2`） |
 | 9 | 試用調整：個人資料改存在帳號、「這台裝置上的資料」說明、畫面用語（SPEC §10.1，決策 DI–DK） | PR #16；程式審查完成（2026-12-25），**已合併**（PR #16，2026-12-25）；修正 1（決策 DL）完成；iPhone 驗收通過，旅伴加入與跨裝置更新採自動測試結果（正式站 `8086b6a8fb22aad8`） |
-| 10 | 換頁不重新載入（SPEC §8、§10.1，決策 DM） | PR #19；程式審查與修正 1（`pr10-fix1.md`）複查通過（2026-12-27），待核准部署 |
+| 10 | 換頁不重新載入（SPEC §8、§10.1，決策 DM） | PR #19；程式審查與修正 1（`pr10-fix1.md`）複查通過、已部署（2026-12-27，Hosting `2b1f067f20f521fb`），待 iPhone、iPad 驗收 |
 
 ### PR 7b 驗收進度（2026-12-06 起，正式站 `8fb0336e452f8501`）
 | # | 項目 | 狀態 |
