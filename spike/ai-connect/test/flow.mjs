@@ -26,13 +26,17 @@ export function flow(fetcher) {
     })
   }
 
-  function authorize(client_id, overrides = {}) {
+  function authorizePath(client_id, overrides = {}) {
     const query = new URLSearchParams({
       client_id, redirect_uri: redirect, response_type: 'code', scope: 'summary:read',
       code_challenge: challenge, code_challenge_method: 'S256',
       state: 'claude-state', resource: base + '/mcp', ...overrides,
     })
-    return send('/authorize?' + query)
+    return '/authorize?' + query
+  }
+
+  function authorize(clientId, overrides) {
+    return send(authorizePath(clientId, overrides))
   }
 
   async function consent(clientId) {
@@ -129,5 +133,5 @@ export function flow(fetcher) {
     return { client_id, code, issued, rotated }
   }
 
-  return { send, register, authorize, consent, approve, google, finish, codeFor, token, exchange, rpc, call, complete }
+  return { send, register, authorizePath, authorize, consent, approve, google, finish, codeFor, token, exchange, rpc, call, complete }
 }

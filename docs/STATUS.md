@@ -845,6 +845,8 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 修正 1 完成（2026-12-30，Codex）**。依 `docs/tasks/pr10-fix1.md`，只在 `/authorize` 的 CSP 移除 `form-action`，保留禁止內嵌的 `frame-ancestors 'none'`。Google 登入加上 `prompt=select_account`。隔離專案 `npm test` 11/11 通過。Chromium 直接載入本機 Worker 的同意頁，修正前重現兩個按鈕的轉址都被擋，修正後確認「同意並登入」送往 Google 選擇帳號，「取消」送回 Claude 並帶 `error=access_denied`。兩個外部請求均在連線前攔截。PR #20 待複審。
+
 - **PR 10 階段 A 完成（2026-12-30，Codex）**。依 SPEC v10.1 §10.3 與 `docs/tasks/pr10.md`，在 `spike/ai-connect/` 實作獨立測試 Worker、Claude OAuth 與 Google 登入、SQLite 虛構摘要、三個唯讀 MCP 動作、切版與模擬儲存入口、貼上測試頁。附操作說明、空白量測表及六張截圖。
   - 隔離專案 10/10、App 215/215、既有 Worker 41/41、TypeScript 檢查通過。本機 `wrangler dev` 以模擬 Google 和 CIMD 端點跑通 DCR、CIMD、憑證更新與三個動作。Chrome 在 390、820、1280 px 驗證預覽、勾選、手動貼上及惡意輸入。
   - PR #20 待 Claude 審查。尚未合併、部署、建立雲端資源或密鑰。正式登入、實機貼上、CPU 與用量留待擁有者核准後驗收。

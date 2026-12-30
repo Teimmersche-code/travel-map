@@ -67,6 +67,7 @@ async function startGoogle(request, env) {
     redirect_uri: new URL('/google/callback', request.url).href,
     response_type: 'code',
     scope: 'openid email',
+    prompt: 'select_account',
     state,
     nonce,
     code_challenge: encode(await hash(verifier)),

@@ -29,6 +29,17 @@ test('CIMD、DCR、S256 與唯讀資源探索', async () => {
   assert.equal(resource.resource, base + '/mcp')
 })
 
+test('同意頁允許表單轉址並禁止內嵌，貼上頁限制表單來源', async () => {
+  const client = (await (await api.register()).json()).client_id
+  const consent = await api.authorize(client)
+  assert.equal(consent.status, 200)
+  const policy = consent.headers.get('Content-Security-Policy')
+  assert.doesNotMatch(policy, /form-action/)
+  assert.match(policy, /frame-ancestors 'none'/)
+  const paste = await api.send('/paste')
+  assert.match(paste.headers.get('Content-Security-Policy'), /form-action 'self'/)
+})
+
 test('停用或缺少必要設定時只開放貼上頁與其資源', async () => {
   for (const key of ['TEST_ENABLED', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ALLOWED_EMAILS',
     'TEST_ADMIN_KEY', 'OAUTH_KV', 'SUMMARY']) {

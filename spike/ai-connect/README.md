@@ -16,8 +16,11 @@ npx wrangler dev --local --config test/wrangler.toml --persist-to .wrangler/loca
 
 ```powershell
 npm run local
+node --test test/consent.browser.mjs
 node test/screenshots.mjs
 ```
+
+同意頁測試用 Playwright 啟動本機 Chrome，直接載入 Worker 的 `/authorize`。按「同意並登入」時檢查 Google 請求的 `prompt=select_account`，按「取消」時檢查 Claude 回呼的 `error=access_denied`。測試會攔截兩個外部網域的請求。
 
 `npm test` 先執行 `node build.mjs`，再跑自動測試。若只跑本機服務，先執行建置。測試入口在 `test/worker.mjs`，正式設定只從 `src/worker.mjs` 建置。測試入口會攔截對外請求，正式入口固定使用 Google HTTPS 端點。
 

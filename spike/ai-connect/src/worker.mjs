@@ -67,7 +67,11 @@ export function createWorker(base = origin) {
       headers.set('X-Content-Type-Options', 'nosniff')
       headers.set('Referrer-Policy', 'no-referrer')
       headers.set('Cache-Control', 'no-store')
-      headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+      // Chromium also applies form-action to the redirects after consent or cancellation.
+      const formAction = path === '/authorize' ? '' : "form-action 'self'; "
+      headers.set('Content-Security-Policy',
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; " +
+        "base-uri 'none'; " + formAction + "frame-ancestors 'none'")
       console.log({ ...log, status: response.status })
       return new Response(response.body, { status: response.status, headers })
     },
