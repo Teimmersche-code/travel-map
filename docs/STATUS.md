@@ -843,6 +843,10 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 階段 A 完成（2026-12-30，Codex）**。依 SPEC v10.1 §10.3 與 `docs/tasks/pr10.md`，在 `spike/ai-connect/` 實作獨立測試 Worker、Claude OAuth 與 Google 登入、SQLite 虛構摘要、三個唯讀 MCP 動作、切版與模擬儲存入口、貼上測試頁。附操作說明、空白量測表及六張截圖。
+  - 隔離專案 10/10、App 215/215、既有 Worker 41/41、TypeScript 檢查通過。本機 `wrangler dev` 以模擬 Google 和 CIMD 端點跑通 DCR、CIMD、憑證更新與三個動作。Chrome 在 390、820、1280 px 驗證預覽、勾選、手動貼上及惡意輸入。
+  - PR #20 待 Claude 審查。尚未合併、部署、建立雲端資源或密鑰。正式登入、實機貼上、CPU 與用量留待擁有者核准後驗收。
+
 - **PR 8b 部署完成（2026-12-24，Codex）**。依擁有者核准，從 `pr8b-offline-ui` 部署已複查的程式 `ead9980`。`npm run build` 通過，`dist/` 無 `/tiles/` 或 `.pmtiles`。
   - **Worker `travel-map-shortlink`**：退版版本 `2ab93322-b3f6-4035-80a4-eda3c30d4111` → 正式版本 `3261c1ee-a1e6-485a-9e5b-469c2791ff5d`（100% 流量）。正式 App 來源的短網址解析與地點搜尋均回 HTTP 200，未登入的 `/maps/job` 回 HTTP 401。部署前後的 secret 綁定名稱相同。
   - **App Hosting `travel-map-ba5ce`**：退版版本 `c2a8d4b9028fc349` → 正式版本 `3f3484bf4bec4140`。以 `--only hosting:travel-map-ba5ce` 部署。正式首頁與建置成品相同，`/tiles/manifest.json` 回 HTTP 404。地圖網站清單前後逐位元組相同，SHA-256 為 `c7cbedd70edd642d9b9acaf115157bebf164f042a9eed15106633923198f8012`。

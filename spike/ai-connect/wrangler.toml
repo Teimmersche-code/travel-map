@@ -1,0 +1,34 @@
+name = "travel-map-ai-test"
+main = "dist/worker.js"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["global_fetch_strictly_public"]
+keep_vars = true
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node build.mjs"
+watch_dir = "src"
+
+[vars]
+TEST_ENABLED = "false"
+
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 1
+
+[durable_objects]
+bindings = [{ name = "SUMMARY", class_name = "Summary" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Summary"]
+
+# 階段 B 建立命名空間後再填入 ID
+# [[kv_namespaces]]
+# binding = "OAUTH_KV"
+# id = "..."

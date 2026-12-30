@@ -1,0 +1,19 @@
+name = "travel-map-ai-local"
+main = "worker.mjs"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[dev]
+ip = "127.0.0.1"
+port = 8793
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "local-only"
+
+[durable_objects]
+bindings = [{ name = "SUMMARY", class_name = "Summary" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Summary"]

@@ -1,0 +1,42 @@
+:root {
+  font: 17px/1.55 system-ui, sans-serif;
+  background: #f6f5ee;
+  color: #183b37;
+  accent-color: #096858;
+}
+main { max-width: 760px; margin: 6vh auto; padding: 0 16px; }
+h1 { font-size: 1.8rem; margin: 0 0 24px; text-wrap: balance; }
+h2 { font-size: 1.1rem; }
+.input { display: flex; align-items: flex-end; gap: 16px; }
+.input label { flex: 1; min-width: 0; }
+textarea {
+  display: block;
+  padding: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid #859d94;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+button, summary, article label { min-height: 44px; cursor: pointer; }
+button {
+  background: #096858;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 24px;
+  font: inherit;
+  font-weight: bold;
+}
+button[value=deny] { color: #183b37; background: #e1e9e2; }
+article { background: white; padding: 12px 20px; margin: 12px 0; border-radius: 12px; }
+article label { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+input { width: 22px; height: 22px; flex-shrink: 0; }
+pre, p, article, a { overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; font: inherit; }
+article p { margin: 6px 0; }
+a { color: #096858; }
+summary { padding-top: 12px; }
+#message, #unknown { color: #903e1e; }
+form { display: flex; gap: 12px; margin-top: 24px; }
