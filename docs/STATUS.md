@@ -1,7 +1,9 @@
 # 專案狀態
 
 ## 目前階段
-**PR 10（AI 連接可行性測試）規格與任務檔完成**（Claude，2026-12-30）：SPEC v10.1 §10.3（決策 DM）、任務檔 `docs/tasks/pr10.md`。擁有者 2026-12-30 同意開始測試；**合併與部署另外核准**。程式只放在 `spike/ai-connect/`，App、Rules、既有 Worker 不變。工作分支 `claude/project-thread-uwdyty`（從 `main` `aa0e359` 開出）。**下一步：Codex 實作階段 A，不部署。**
+**PR 10 階段 A 審查：1 項必修**（Claude，2026-12-30，審查 `ba520c7`）：同意頁的 `form-action 'self'` 讓瀏覽器擋下送出後的轉址，「同意並登入」「取消」都沒有反應。任務檔 `docs/tasks/pr10-fix1.md`。其他項目對照 §10.3 沒有發現問題；真實 Claude 登入、實機貼上、CPU 與用量要部署後才能驗證。**尚未部署、未合併，兩者另外核准。下一步：Codex 做修正 1。**
+
+**PR 10（AI 連接可行性測試）規格與任務檔完成**（Claude，2026-12-30）：SPEC v10.1 §10.3（決策 DM）、任務檔 `docs/tasks/pr10.md`。擁有者 2026-12-30 同意開始測試；**合併與部署另外核准**。程式只放在 `spike/ai-connect/`，App、Rules、既有 Worker 不變。工作分支 `claude/project-thread-uwdyty`（從 `main` `aa0e359` 開出）。
 
 （以下為交接文件完成時的紀錄）
 **交接文件完成並合併**（2026-12-26，PR #18，`handover-docs` → `main`，擁有者審查通過並同意合併）：新增 `docs/architecture.md`、`docs/data-contract.md`、`docs/pitfalls.md` 與根目錄 `CLAUDE.md`，並更新「環境資訊」的過期內容；`AGENTS.md` 的必讀範圍改為與 `CLAUDE.md` 一致，`README.md` 改名為 GuideMap 並更新部署指令。App、Rules、Worker 未變，不需部署。**目前沒有進行中的 PR，也沒有工作分支；下一個工作單位由擁有者挑選，從 `main` 開新分支。**
@@ -36,7 +38,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**Codex 實作 PR 10 階段 A**：依 `docs/tasks/pr10.md`，擁有者把指令貼給 Codex。完成後停下回報「PR 10 階段 A 完成」，Claude 審查；通過並經擁有者核准後才部署（階段 B），再由擁有者在電腦與 iPhone 的 Claude 測試（階段 C）。
+**Codex 做 PR 10 修正 1**：依 `docs/tasks/pr10-fix1.md`，擁有者把指令貼給 Codex。完成後停下回報「PR 10 修正 1 完成」，Claude 複審；通過並經擁有者核准後才部署（階段 B），再由擁有者在電腦與 iPhone 的 Claude 測試（階段 C）。
 
 （以下為 PR 10 開始前的紀錄）
 **擁有者挑選下一個工作單位**。候選（細節見「待確認議題」）：
@@ -1435,6 +1437,7 @@ const firebaseConfig = {
 ## 對話紀錄
 | 日期 | 主題 | 結果 |
 |---|---|---|
+| 2026-12-30 | PR 10 階段 A 審查 | `ba520c7` 有 1 項必修（登入頁按鈕被 CSP 擋住），附 1 項小改。下一步：Codex 修正 1（`pr10-fix1.md`） |
 | 2026-12-30 | AI 連接可行性測試 | SPEC v10.1 §10.3、任務檔 `pr10.md` 完成。下一步：Codex 階段 A |
 | 2026-12-26 | 交接文件 | 三份文件與 `CLAUDE.md` 完成，STATUS 環境資訊更新；App 215／215、Worker 41／41、型別檢查通過，Rules 測試因雲端抓不到模擬器未重跑。擁有者審查通過，補改 `AGENTS.md`、`README.md` 後合併（PR #18）。下一步：擁有者挑選下一個工作單位 |
 | 2026-12-25 | 使用手冊（開發者版） | 範圍選 B、形式為 repo 正本＋閱讀版網頁；初稿完成；擁有者同意先合併（PR #17），使用時再慢慢看、隨時回報。本對話收尾。下一步：擁有者挑選下一個工作單位 |
