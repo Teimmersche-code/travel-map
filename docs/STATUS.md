@@ -40,7 +40,7 @@
 - **收尾時**：Claude 直接 push 本檔，並回報 commit 編號；擁有者不需要轉交 STATUS 給 Codex。
 
 ## 下一步（只有一件）
-**PR 10 階段 C：在真正的 Claude 測試（進行中）**。三題都答對（第 1 題電腦，第 2、3 題 iPhone）。接著測貼上與重複登入，由 Codex 依 `docs/tasks/pr10-measure.md` 量測，隔天再測第 2 版摘要與登入維持。項目見 `docs/tasks/pr10.md` 階段 C。
+**PR 10 階段 C：在真正的 Claude 測試（進行中）**。三題都答對（第 1 題電腦，第 2、3 題 iPhone）。iPhone 主畫面版貼上通過，重複登入 4 次都成功。第一次量測：166 次請求沒有失敗，但 CPU 最高 24.12 ms，超過 10 ms 的步驟待確認。Codex 依 `docs/tasks/pr10-measure.md`「續做」完成量測，隔天再測第 2 版摘要與登入維持。項目見 `docs/tasks/pr10.md` 階段 C。
 
 （以下為 PR 10 開始前的紀錄）
 **擁有者挑選下一個工作單位**。候選（細節見「待確認議題」）：
