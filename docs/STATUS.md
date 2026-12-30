@@ -847,6 +847,7 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 補查完成（2026-12-31，Codex）**。依 `docs/tasks/pr10-measure.md` 查既有 GraphQL 資料，16:48:45、16:48:46 UTC 各有一次 KV 寫入，更新 token 的個別請求與 CPU 無法判定，17:17 的 iPhone 提問時段 CPU 最大 6.403 ms，未見 `exceededCpu` 或 5xx，結果已補入 `spike/ai-connect/REPORT.md`。
 - **PR 10 階段 C 量測完成（2026-12-31，Codex）**。依 `docs/tasks/pr10-measure.md` 續做，結果見 `spike/ai-connect/REPORT.md`。Workers Logs API 回 403，改用 GraphQL 與 Wrangler 即時取樣。疑似換 token 的 5 筆 CPU 均超過 10 ms，最大 24.120 ms，未見 `exceededCpu` 或 5xx。三題請求群平均約 9 次，歷史動作與段落代號無法逐筆核對。測試金鑰輪替後，兩組各 200 次儲存分別寫入 200 與 1,800 列，切至第 2 版另寫 1 列。`travel-map-ai-test` 保持開啟，供隔天測試。
 - **PR 10 修正 2 完成並已部署（2026-12-30，Codex）**。依 `docs/tasks/pr10-fix2.md`，在測試入口用 `new Request(url, options)` 重現 Google 回呼回傳 400（預期 302）。修正 `8791be2` 改用 `redirect: 'manual'`，同意與 Google 回呼拒絕時記錄固定原因代號。模擬 307 時拒絕登入、未建立授權，紀錄中沒有 email 或授權碼。隔離專案 `npm test` 12/12、Chromium 同意與取消轉址、`node test/local.mjs` 的 DCR 與 CIMD 完整流程均通過。
   - 依擁有者核准，核對 Wrangler 預演的綁定後，重新部署 `travel-map-ai-test` 版本 `fd104047-a272-4a6d-86f2-dca6fca7ac16`，以 `--var TEST_ENABLED:true` 維持開啟。部署後核對四個 secret 名稱均在，`/paste` 回 200，未登入的 `/mcp` 回 401。PR #20 待擁有者重新連接 Claude 驗證。
