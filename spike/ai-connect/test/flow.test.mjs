@@ -5,7 +5,9 @@ import { base, cimd, flow, redirect } from './flow.mjs'
 import { sections, sectionIds } from '../src/itinerary.mjs'
 import { parsePaste, format, sourceURL } from '../src/format.mjs'
 
+const logs = []
 const mf = new Miniflare(convertV4MiniflareOptions({
+  handleStructuredLogs: ({ message }) => logs.push(message),
   modules: [{ type: 'ESModule', path: 'test/worker.mjs' }, { type: 'ESModule', path: 'dist/worker.js' }],
   modulesRoot: process.cwd(),
   compatibilityDate: '2026-12-17',
@@ -90,6 +92,8 @@ test('只接受固定回呼與 S256，CIMD 其他回呼也拒絕', async () => {
 
 test('同意畫面跳脫輸入，拒絕跨瀏覽器、重複同意及取消後的登入', async () => {
   const client = (await (await api.register({ client_name: '<script>alert(1)</script>' })).json()).client_id
+  const start = logs.length
+  assert.equal((await api.authorize(client, { scope: 'write' })).status, 400)
   const consent = await api.consent(client)
   assert.doesNotMatch(consent.html, /<script>/)
   assert.match(consent.html, /claude.ai/)
@@ -101,12 +105,34 @@ test('同意畫面跳脫輸入，拒絕跨瀏覽器、重複同意及取消後�
   const once = await api.consent(client)
   await api.approve(once)
   assert.equal((await api.approve(once)).status, 400)
+  const entries = logs.slice(start).join('\n')
+  assert.match(entries, /reason.*invalid_request/)
+  assert.match(entries, /reason.*access_denied/)
+  assert.match(entries, /reason.*exception/)
+  assert.ok(!entries.includes(consent.handle))
+})
+
+test('Google 轉址時拒絕登入，紀錄只含步驟、原因與狀態碼', async () => {
+  const client = (await (await api.register()).json()).client_id
+  const login = await api.google(client, { tokenRedirect: true })
+  const before = await kv.list({ prefix: 'grant:' })
+  const start = logs.length
+  const response = await api.finish(login)
+  assert.equal(response.status, 400)
+  assert.equal(response.headers.get('location'), null)
+  assert.equal(await response.text(), '無法完成登入，請重新開始。')
+  assert.deepEqual(await kv.list({ prefix: 'grant:' }), before)
+  const entries = logs.slice(start).join('\n')
+  assert.match(entries, /reason.*google_token/)
+  assert.doesNotMatch(entries, /owner@example\.invalid/i)
+  assert.ok(!entries.includes(login.query.get('code')))
 })
 
 test('不合格的 Google 身分、state 與瀏覽器都不建立授權', async () => {
   const client = (await (await api.register()).json()).client_id
   const grants = async () => (await kv.list({ prefix: 'grant:' })).keys.length
   const initial = await grants()
+  const start = logs.length
   for (const overrides of [
     { email: 'guest@example.invalid' }, { email_verified: false }, { nonce: 'bad' },
     { iss: 'bad' }, { aud: 'bad' }, { exp: 1 }, { sub: '' },
@@ -120,6 +146,11 @@ test('不合格的 Google 身分、state 與瀏覽器都不建立授權', async 
   assert.equal((await api.finish(state)).status, 400)
   assert.equal((await api.finish({ ...await api.google(client), cookie: '' })).status, 400)
   assert.equal(await grants(), initial)
+  const entries = logs.slice(start).join('\n')
+  assert.match(entries, /reason.*not_allowed/)
+  assert.match(entries, /reason.*claims/)
+  assert.match(entries, /reason.*exception/)
+  assert.doesNotMatch(entries, /example\.invalid|wrong|authorization expired/i)
 })
 
 test('完整流程、授權碼重用、撤銷及失效更新', async () => {

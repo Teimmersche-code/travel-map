@@ -6,6 +6,7 @@ const encode = value => btoa(value).replaceAll('+', '-').replaceAll('/', '_').re
 
 // 僅測試入口載入。所有對外 fetch 都由這裡攔截。
 globalThis.fetch = async (url, options) => {
+  const request = new Request(url, options)
   if (String(url) === 'https://client.example/claude') {
     return Response.json({
       client_id: String(url),
@@ -15,6 +16,7 @@ globalThis.fetch = async (url, options) => {
     })
   }
   if (String(url) !== 'https://oauth2.googleapis.com/token') throw new Error('Unexpected fetch')
+  if (request.redirect !== 'manual') throw new Error('Unexpected redirect mode')
   const form = options.body
   const { nonce, challenge, overrides } = JSON.parse(atob(form.get('code')))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(form.get('code_verifier')))
@@ -33,7 +35,13 @@ globalThis.fetch = async (url, options) => {
     exp: Date.now() / 1000 + 600,
     ...overrides,
   }
-  return Response.json({ id_token: 'fixture.' + encode(JSON.stringify(claims)) + '.fixture' })
+  const id_token = 'fixture.' + encode(JSON.stringify(claims)) + '.fixture'
+  if (overrides.tokenRedirect) {
+    return Response.json({ id_token, email: claims.email }, {
+      status: 307, headers: { Location: 'https://example.invalid/token' },
+    })
+  }
+  return Response.json({ id_token })
 }
 
 export default {

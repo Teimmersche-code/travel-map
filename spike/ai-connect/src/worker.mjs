@@ -72,6 +72,9 @@ export function createWorker(base = origin) {
       headers.set('Content-Security-Policy',
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; " +
         "base-uri 'none'; " + formAction + "frame-ancestors 'none'")
+      if ((log.step === 'consent' || log.step === 'google') && response.status >= 400) {
+        log.reason ??= response.status === 503 ? 'unavailable' : 'exception'
+      }
       console.log({ ...log, status: response.status })
       return new Response(response.body, { status: response.status, headers })
     },
@@ -100,6 +103,9 @@ async function route(request, path, env, ctx, oauth, log) {
     if (params.has('scope') && params.get('scope') !== scope) {
       return Response.json({ error: 'invalid_scope' }, { status: 400 })
     }
+  }
+  if (log.step === 'consent' || log.step === 'google') {
+    return oauth.fetch(request, { ...env, loginLog: log }, ctx)
   }
   return oauth.fetch(request, env, ctx)
 }
