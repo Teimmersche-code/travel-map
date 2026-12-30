@@ -28,7 +28,6 @@ bindings = [{ name = "SUMMARY", class_name = "Summary" }]
 tag = "v1"
 new_sqlite_classes = ["Summary"]
 
-# 階段 B 建立命名空間後再填入 ID
-# [[kv_namespaces]]
-# binding = "OAUTH_KV"
-# id = "..."
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "e163f0aebb964b33a257707224662ab2"

@@ -847,6 +847,11 @@ const firebaseConfig = {
 
 ## 實作紀錄
 
+- **PR 10 階段 B 第一段部署完成，保持關閉（2026-12-30，Codex）**。依擁有者核准，核對 Cloudflare Workers 免費方案、`viatharos` 子網域及既有 4 個 Workers，確認無同名。建立測試專用 KV `travel-map-ai-test-oauth`，將 ID 填入 `spike/ai-connect/wrangler.toml` 的 `OAUTH_KV`。隔離專案 `npm test` 11/11、Wrangler 4.177.0 `deploy --dry-run` 通過。
+  - 僅部署 `travel-map-ai-test`，初始版本 `b9e9fe5f-1141-4850-9d87-c6aa5f6a45df`。主機產生 `TEST_ADMIN_KEY` 並直接寫入 secret，未顯示、存檔或提交。寫入後版本 `4ad03086-1d1d-4560-938a-2f5682341906` 承接 100% 流量。讀回確認 `TEST_ENABLED = "false"`、KV 與 SQLite 綁定、查詢字串遮蔽、invocation logs 及取樣率 1。Google 登入待擁有者設定，PR #20 尚未合併。
+  - [貼上頁](https://travel-map-ai-test.viatharos.workers.dev/paste) HTTP 200，`/mcp` GET、POST 均為 503。以正式 App 來源驗證既有 `travel-map-shortlink`，`/resolve` HTTP 200 且展開網址通過 App 驗證，`/nominatim/search` HTTP 200 且有座標。
+  - Cloudflare Analytics 全帳號共用用量，2026-12-30 UTC 00:00 起，部署前 09:57 查得 Workers 128 次（10 次 fetch、118 次 cron）、Durable Objects 寫入 36 列、KV 寫入 0 次。部署後 10:01 查得 131 次（13 次 fetch、118 次 cron）、36 列、0 次。統計有延遲，數字以當時 API 回報為準。每日上限依序為 100,000 次、100,000 列、1,000 次。
+
 - **PR 10 修正 1 完成（2026-12-30，Codex）**。依 `docs/tasks/pr10-fix1.md`，只在 `/authorize` 的 CSP 移除 `form-action`，保留禁止內嵌的 `frame-ancestors 'none'`。Google 登入加上 `prompt=select_account`。隔離專案 `npm test` 11/11 通過。Chromium 直接載入本機 Worker 的同意頁，修正前重現兩個按鈕的轉址都被擋，修正後確認「同意並登入」送往 Google 選擇帳號，「取消」送回 Claude 並帶 `error=access_denied`。兩個外部請求均在連線前攔截。PR #20 待複審。
 
 - **PR 10 階段 A 完成（2026-12-30，Codex）**。依 SPEC v10.1 §10.3 與 `docs/tasks/pr10.md`，在 `spike/ai-connect/` 實作獨立測試 Worker、Claude OAuth 與 Google 登入、SQLite 虛構摘要、三個唯讀 MCP 動作、切版與模擬儲存入口、貼上測試頁。附操作說明、空白量測表及六張截圖。
