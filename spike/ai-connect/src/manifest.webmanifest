@@ -1,0 +1,11 @@
+{
+  "name": "貼上測試",
+  "short_name": "貼上測試",
+  "start_url": "/paste",
+  "display": "standalone",
+  "background_color": "#f6f5ee",
+  "theme_color": "#f6f5ee",
+  "icons": [
+    { "src": "/paste/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

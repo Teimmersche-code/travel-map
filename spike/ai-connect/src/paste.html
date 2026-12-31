@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f5ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>貼上測試</title>
+<link rel="manifest" href="/paste/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/paste/icon.png">
+<link rel="stylesheet" href="/paste/page.css">
+<script type="module" src="/paste/page.js"></script>
+<main>
+  <h1>貼上測試</h1>
+  <section class="input">
+    <button id="paste">貼上</button>
+    <label>手動貼上<textarea id="input" rows="5" spellcheck="false" autocomplete="off"></textarea></label>
+  </section>
+  <p role="status" id="message"></p>
+  <h2 id="count">讀到 0 筆，已勾選 0 筆</h2>
+  <div id="entries"></div>
+  <section id="unknown" hidden><h2>看不懂的內容</h2><pre id="lines"></pre></section>
+  <details><summary>原文</summary><pre id="original"></pre></details>
+</main>
+</html>
